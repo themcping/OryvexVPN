@@ -1,6 +1,47 @@
 {
-  "updatedAt": "2026-12-29T00:00:00Z",
+  "updatedAt": "2026-12-29T22:39:13Z",
   "engine": "vpngate",
-  "serverCount": 0,
-  "places": []
+  "serverCount": 97,
+  "places": [
+    {
+      "code": "IN",
+      "country": "IN",
+      "name": "India"
+    },
+    {
+      "code": "ID",
+      "country": "ID",
+      "name": "Indonesia"
+    },
+    {
+      "code": "IT",
+      "country": "IT",
+      "name": "Italy"
+    },
+    {
+      "code": "JP",
+      "country": "JP",
+      "name": "Japan"
+    },
+    {
+      "code": "KR",
+      "country": "KR",
+      "name": "Korea Republic of"
+    },
+    {
+      "code": "RO",
+      "country": "RO",
+      "name": "Romania"
+    },
+    {
+      "code": "TH",
+      "country": "TH",
+      "name": "Thailand"
+    },
+    {
+      "code": "VN",
+      "country": "VN",
+      "name": "Viet Nam"
+    }
+  ]
 }

@@ -1,5 +1,36 @@
 {
-  "updatedAt": "2026-12-29T19:45:44Z",
+  "settings": [
+    {
+      "bridges": {
+        "type": "webtunnel",
+        "source": "bridgedb",
+        "bridge_strings": [
+          "webtunnel [2001:db8:a41d:377d:cbe7:43b4:4b57:8a79]:443 FDEFE612B3FFEB3D1AD9C7699679048B85137F44 url=https://ww2.buxnet.net/glHJZyvNDhneGdQUXokrEqef ver=0.0.5",
+          "webtunnel [2001:db8:31e:9425:1c13:573b:bd75:ba7b]:443 EC00B3C63FFB4394E141E684438741490C5751E4 url=https://uat.voynia.com/522406a9532d98dc6bdc107acc399c708472 ver=0.0.7"
+        ]
+      }
+    },
+    {
+      "bridges": {
+        "type": "snowflake",
+        "source": "bridgedb",
+        "bridge_strings": [
+          "snowflake 192.0.2.3:80 2B280B23E1107BB62ABFC40DDCC8824814F80A72 fingerprint=2B280B23E1107BB62ABFC40DDCC8824814F80A72 url=https://1098762253.rsc.cdn77.org front=www.phpmyadmin.net,cdn.zk.mk ice=stun:stun.antisip.com:3478,stun:stun.epygi.com:3478,stun:stun.uls.co.za:3478,stun:stun.voipgate.com:3478,stun:stun.mixvoip.com:3478,stun:stun.telnyx.com:3478,stun:stun.hot-chilli.net:3478,stun:stun.fitauto.ru:3478,stun:stun.m-online.net:3478 utls-imitate=hellorandomizedalpn",
+          "snowflake 192.0.2.4:80 8838024498816A039FCBBAB14E6F40A0843051FA fingerprint=8838024498816A039FCBBAB14E6F40A0843051FA url=https://1098762253.rsc.cdn77.org front=www.phpmyadmin.net,cdn.zk.mk ice=stun:stun.antisip.com:3478,stun:stun.epygi.com:3478,stun:stun.uls.co.za:3478,stun:stun.voipgate.com:3478,stun:stun.mixvoip.com:3478,stun:stun.telnyx.com:3478,stun:stun.hot-chilli.net:3478,stun:stun.fitauto.ru:3478,stun:stun.m-online.net:3478 utls-imitate=hellorandomizedalpn"
+        ]
+      }
+    },
+    {
+      "bridges": {
+        "type": "obfs4",
+        "source": "bridgedb",
+        "bridge_strings": [
+          "obfs4 5.39.108.29:443 DB89CB1277892E8F2E1850FE81C3B92C1CEA9C4C cert=Y0NfJgh84jZZmtpEVotS+EmKkMmKoVBEXpE7DBWi9D1rK7oQZEtxv5w/n+B+PUVNoYCBIQ iat-mode=0",
+          "obfs4 212.8.251.45:50703 79DFCB1551A3D208F9C5E466C2C2271DCA7F4FE5 cert=X/rlXxA6Y4Vuq8ZemvreJEP/XtNAxGW+e6sxXpR1rnljFnYn89CIHK9i1xzsHik62qRgRg iat-mode=0"
+        ]
+      }
+    }
+  ],
   "country": "ir",
-  "settings": []
+  "updatedAt": "2026-12-29T22:39:15Z"
 }

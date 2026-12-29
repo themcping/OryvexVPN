@@ -1,10 +1,23 @@
 {
-  "updatedAt": "2026-12-29T19:45:44Z",
-  "source": "https://raw.githubusercontent.com/TheMcPing/OryvexVPN/main/Mirror/opera-servers.json",
+  "updatedAt": "2026-12-29T22:39:14Z",
+  "engine": "opera",
   "regions": [
     "EU",
     "AM",
     "AS"
   ],
-  "locations": []
+  "places": [
+    {
+      "code": "EU",
+      "name": "Europe"
+    },
+    {
+      "code": "AM",
+      "name": "Americas"
+    },
+    {
+      "code": "AS",
+      "name": "Asia"
+    }
+  ]
 }
