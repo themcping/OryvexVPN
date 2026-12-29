@@ -1,4 +1,4 @@
-module github.com/m4hdisa/bridge-app/native/hello
+module github.com/TheMcPing/OryvexVPN/core/hello
 
 go 1.26.0
 

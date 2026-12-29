@@ -1,7 +1,7 @@
 // Writes Icons.kt for Bridge for Android from the icon sets the Windows app uses:
 // Lucide (ISC) for everything, Phosphor (MIT) for the navigation bar, as in the Windows sidebar.
 // Usage, with Bridge-app checked out and its packages installed:
-//   node tools/gen-icons.mjs ../Windows app/src/main/java/io/github/m4hdisa/bridge/ui/Icons.kt
+//   node tools/gen-icons.mjs ../Windows app/src/main/java/com/muvixo/oryvexvpn/ui/Icons.kt
 import { pathToFileURL } from 'node:url'
 import { writeFileSync } from 'node:fs'
 import { createRequire } from 'node:module'

@@ -785,7 +785,7 @@ export const ru: Record<string, string> = {
   'Join the channel': 'Подписаться на канал',
   'Telegram channel': 'Канал в Telegram',
   'Made by': 'Автор',
-  'Bridge by m4hdisa: github.com/m4hdisa/Bridge-app. Free software under the GPL-3.0 with added terms (ADDITIONAL-TERMS.md): a copy must keep this credit and have its own name and icon.': 'OryvexVPN создан Muvixo (github.com/TheMcPing/OryvexVPN). Все права защищены (Проприетарная лицензия).',
+  'OryvexVPN by Muvixo: github.com/TheMcPing/OryvexVPN. All rights reserved.': 'OryvexVPN создан Muvixo (github.com/TheMcPing/OryvexVPN). Все права защищены (Проприетарная лицензия).',
   'Let Bridge choose': 'Пусть выберет OryvexVPN',
   'Copy report': 'Копировать отчёт',
   'Report copied': 'Отчёт скопирован',

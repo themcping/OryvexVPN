@@ -210,7 +210,7 @@ class FoxCore private constructor(private val context: Context) {
         dns.put("fallback_to_system", true)
         file.writeText(o.toString(2))
         val found = now.joinToString(", ").ifEmpty { "none found" }
-        note("Bridge gave Firefox VPN the phone's DNS servers too: $found")
+        note("OryvexVPN gave Firefox VPN the phone's DNS servers too: $found")
         true
     }.getOrDefault(false)
 

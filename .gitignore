@@ -43,3 +43,5 @@ Windows/native/setup/ui/fonts/
 Windows/*.log
 Windows/*.tsbuildinfo
 Windows/src/renderer/public/fonts/yekan-bakh/
+__pycache__/
+*.pyc

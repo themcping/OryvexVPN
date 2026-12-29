@@ -41,7 +41,7 @@ async function sniListChecks() {
   const bundled = join(root, '..', 'Assets', 'sni.txt')
   const shipped = parseSniList(readFileSync(bundled, 'utf8'))
   check(shipped.length >= 100 && shipped.length === readFileSync(bundled, 'utf8').split(/\r?\n/).filter((l) => l.trim()).length, `the copy that ships with the app has ${shipped.length} names, all of them valid`)
-  const dir = mkdtempSync(join(tmpdir(), 'bridge-sni-'))
+  const dir = mkdtempSync(join(tmpdir(), 'oryvex-sni-'))
   try {
     const file = join(dir, 'core', 'sni-list.json')
     const list = new SniList(file, bundled)

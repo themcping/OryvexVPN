@@ -175,7 +175,7 @@ object Subscriptions {
             text.isEmpty() -> "The subscription is empty"
             text.startsWith("<") -> "The address answered with a web page, not a subscription. If it is a panel, copy the subscription link from inside it"
             Regex("\"(wireguard|WireGuard)\"").containsMatchIn(text) -> "This subscription only has WireGuard (WARP) configs, which OryvexVPN doesn't import"
-            else -> "The subscription has no links Bridge can read"
+            else -> "The subscription has no links OryvexVPN can read"
         }
     }
 

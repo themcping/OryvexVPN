@@ -281,7 +281,7 @@ export function SettingsPage({ state, status, update, run }: PageProps) {
                 {t('Join the channel')}
               </Button>
             </Row>
-            <Row title={t('Made by')} description={t('Bridge by m4hdisa: github.com/TheMcPing/OryvexVPN. Free software under the GPL-3.0 with added terms (ADDITIONAL-TERMS.md): a copy must keep this credit and have its own name and icon.')}>
+            <Row title={t('Made by')} description={t('OryvexVPN by Muvixo: github.com/TheMcPing/OryvexVPN. All rights reserved.')}>
               {null}
             </Row>
             <Row

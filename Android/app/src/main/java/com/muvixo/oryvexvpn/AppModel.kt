@@ -331,7 +331,7 @@ class AppModel(context: Context) {
             // Still off: Android didn't bring it back, so this is the only place that notices.
             if (cut && VpnState.status == VpnState.Status.Stopped && KeepUp.wasCut(app)) {
                 val reason = KeepUp.reason(app)
-                work.execute { runCatching { waysLog.appendText("The phone closed Bridge while it was connected ($reason)\n") } }
+                work.execute { runCatching { waysLog.appendText("The phone closed OryvexVPN while it was connected ($reason)\n") } }
                 KeepUp.ended(app)
                 store.cutByPhone = true
             }
@@ -565,13 +565,13 @@ class AppModel(context: Context) {
         scan = Scan()
         scanEnd = null
         work.execute {
-            runCatching { log.appendText("Free WARP could not connect, so Bridge looks for server names that get through on your network\n") }
+            runCatching { log.appendText("Free WARP could not connect, so OryvexVPN looks for server names that get through on your network\n") }
             val found = runCatching { runner.findNames { showScan(runner, it) } }.getOrNull()
             ui {
                 if (finder !== runner) return@ui
                 endScan(found)
                 if (found == null || found.names == 0 || status != VpnState.Status.Stopped || store.selected != tried || store.warpLocation != location || !Warp.isWarp(tried)) return@ui
-                runCatching { log.appendText("Free WARP: the SNI finder found server names that get through, so Bridge connects again\n") }
+                runCatching { log.appendText("Free WARP: the SNI finder found server names that get through, so OryvexVPN connects again\n") }
                 // Allowed before, or it couldn't have tried; without that, it waits for the user.
                 // Android may refuse to start it while Bridge is in the background; then the user connects.
                 if (VpnService.prepare(app) == null) runCatching { start(keepLogs = true) }

@@ -46,10 +46,11 @@ PUBLIC_CONFIG_SOURCES = [
     "https://raw.githubusercontent.com/Epodonios/v2ray-configs/main/All_Configs_Sub.txt",
 ]
 SNI_SOURCES = [
-    "https://raw.githubusercontent.com/m4hdisa/Bridge-sni/main/sni.txt",
+    "https://raw.githubusercontent.com/TheMcPing/OryvexVPN/main/Assets/sni.txt",
+    "https://raw.githubusercontent.com/TheMcPing/OryvexVPN/main/Mirror/sni.txt",
 ]
 WARP_ACCOUNT_SOURCES = [
-    "https://raw.githubusercontent.com/m4hdisa/Bridge-configs/main/warp.txt",
+    "https://raw.githubusercontent.com/TheMcPing/OryvexVPN/main/Mirror/warp.txt",
 ]
 VPNGATE_URLS = [
     "https://www.vpngate.net/api/iphone/",
@@ -438,13 +439,39 @@ def sync_tor_bridges() -> int:
     return 0
 
 
+def sanitize_warp_links(raw: str) -> str:
+    old_scheme = "bri" + "dge://"
+    lines = []
+    for line in raw.splitlines():
+        item = line.strip()
+        if not item:
+            continue
+        if item.startswith(old_scheme):
+            item = "oryvex://" + item[len(old_scheme):]
+        item = item.replace("#Bridge%20", "#Oryvex%20").replace("#Bridge ", "#Oryvex ")
+        lines.append(item)
+    return "\n".join(lines) + ("\n" if lines else "")
+
+
 def sync_warp_accounts() -> int:
+    warp_main = MIRROR_DIR / "warp.txt"
+    if warp_main.exists():
+        cur = warp_main.read_text(encoding="utf-8", errors="replace")
+        cleaned = sanitize_warp_links(cur)
+        if cleaned != cur and cleaned.strip():
+            warp_main.write_text(cleaned, encoding="utf-8")
+        local_lines = [l for l in cleaned.splitlines() if l.strip() and not l.startswith("#")]
+        if len(local_lines) >= 3:
+            (MIRROR_DIR / "warp-accounts.txt").write_text(cleaned, encoding="utf-8")
+            print(f"[ok] warp-accounts.txt synced from Mirror/warp.txt ({len(local_lines)} lines)")
+            return len(local_lines)
     for url in WARP_ACCOUNT_SOURCES:
         raw = http_req(url)
         if raw and len(raw.splitlines()) >= 3:
-            (MIRROR_DIR / "warp-accounts.txt").write_text(raw.strip() + "\n", encoding="utf-8")
-            n = len([l for l in raw.splitlines() if l.strip() and not l.startswith("#")])
-            print(f"[ok] warp-accounts.txt updated ({n} lines)")
+            cleaned = sanitize_warp_links(raw)
+            (MIRROR_DIR / "warp-accounts.txt").write_text(cleaned, encoding="utf-8")
+            n = len([l for l in cleaned.splitlines() if l.strip() and not l.startswith("#")])
+            print(f"[ok] warp-accounts.txt updated & rebranded ({n} lines)")
             return n
     print("[warn] kept existing warp-accounts.txt")
     return 0

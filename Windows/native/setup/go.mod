@@ -1,4 +1,4 @@
-module github.com/m4hdisa/bridge-app/native/setup
+module github.com/TheMcPing/OryvexVPN/windows/native/setup
 
 go 1.26.0
 

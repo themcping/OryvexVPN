@@ -55,7 +55,7 @@ object Net {
 
     /** The status `host` answers with through a local SOCKS5 port with no password, or null when nothing came within about `timeoutMs` or its certificate isn't its own. */
     fun askThroughSocks(port: Int, host: String, path: String, timeoutMs: Int = 5_000): Int? = overSocks(port, host, timeoutMs) { s, left ->
-        s.outputStream.write("GET $path HTTP/1.1\r\nHost: $host\r\nUser-Agent: Mozilla/5.0 (Linux; Android 14) Bridge\r\nAccept: */*\r\nConnection: close\r\n\r\n".toByteArray())
+        s.outputStream.write("GET $path HTTP/1.1\r\nHost: $host\r\nUser-Agent: Mozilla/5.0 (Linux; Android 14) OryvexVPN\r\nAccept: */*\r\nConnection: close\r\n\r\n".toByteArray())
         s.outputStream.flush()
         left()
         Regex("^HTTP/1\\.[01] (\\d{3})").find(readLine(s.inputStream))?.groupValues?.get(1)?.toInt()
@@ -89,7 +89,7 @@ object Net {
 
     /** Download speed through this port in Mbps: at most `bytes`, for at most `forMs`. Null when nothing came. */
     fun speedThroughSocks(port: Int, bytes: Int, forMs: Int): Double? = overSocks(port, "speed.cloudflare.com", forMs + 8_000) { s, _ ->
-        s.outputStream.write("GET /__down?bytes=$bytes HTTP/1.1\r\nHost: speed.cloudflare.com\r\nUser-Agent: Mozilla/5.0 Bridge\r\nConnection: close\r\n\r\n".toByteArray())
+        s.outputStream.write("GET /__down?bytes=$bytes HTTP/1.1\r\nHost: speed.cloudflare.com\r\nUser-Agent: Mozilla/5.0 OryvexVPN\r\nConnection: close\r\n\r\n".toByteArray())
         s.outputStream.flush()
         val input = s.inputStream
         if (!readLine(input).contains(" 200")) return@overSocks null

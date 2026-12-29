@@ -33,7 +33,7 @@ export function toLocalizedDigits(value: string | number): string {
 }
 
 export function t(text: string, vars?: Record<string, string | number>): string {
-  let s = dictionaries[current]?.[text] ?? (current === 'en' ? text.replace(/\bBridge\b/g, 'OryvexVPN').replace(/github\.com\/m4hdisa\/Bridge-app/g, 'github.com/TheMcPing/OryvexVPN') : text)
+  let s = dictionaries[current]?.[text] ?? (current === 'en' ? text.replace(/\bBridge\b/g, 'OryvexVPN') : text)
   if (vars) {
     s = s.replace(/\{(\w+)\}/g, (m: string, k: string) => {
       if (!(k in vars)) return m

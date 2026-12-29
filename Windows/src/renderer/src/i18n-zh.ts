@@ -785,7 +785,7 @@ export const zh: Record<string, string> = {
   'Join the channel': '加入频道',
   'Telegram channel': 'Telegram 频道',
   'Made by': '作者',
-  'Bridge by m4hdisa: github.com/m4hdisa/Bridge-app. Free software under the GPL-3.0 with added terms (ADDITIONAL-TERMS.md): a copy must keep this credit and have its own name and icon.': 'OryvexVPN 由 Muvixo 开发 (github.com/TheMcPing/OryvexVPN)。保留所有权利（专有许可）。',
+  'OryvexVPN by Muvixo: github.com/TheMcPing/OryvexVPN. All rights reserved.': 'OryvexVPN 由 Muvixo 开发 (github.com/TheMcPing/OryvexVPN)。保留所有权利（专有许可）。',
   'Let Bridge choose': '由 OryvexVPN 选择',
   'Copy report': '复制报告',
   'Report copied': '报告已复制',

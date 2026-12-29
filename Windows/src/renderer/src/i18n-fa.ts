@@ -785,7 +785,7 @@ export const fa: Record<string, string> = {
   'Join the channel': 'عضویت در کانال',
   'Telegram channel': 'کانال تلگرام',
   'Made by': 'سازنده',
-  'Bridge by m4hdisa: github.com/m4hdisa/Bridge-app. Free software under the GPL-3.0 with added terms (ADDITIONAL-TERMS.md): a copy must keep this credit and have its own name and icon.': 'OryvexVPN ساخته‌شده توسط Muvixo (github.com/TheMcPing/OryvexVPN). تمامی حقوق محفوظ است (لایسنس اختصاصی).',
+  'OryvexVPN by Muvixo: github.com/TheMcPing/OryvexVPN. All rights reserved.': 'OryvexVPN ساخته‌شده توسط Muvixo (github.com/TheMcPing/OryvexVPN). تمامی حقوق محفوظ است (لایسنس اختصاصی).',
   'Let Bridge choose': 'انتخاب با OryvexVPN',
   'Copy report': 'کپی گزارش',
   'Report copied': 'گزارش کپی شد',

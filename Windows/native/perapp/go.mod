@@ -1,4 +1,4 @@
-module github.com/m4hdisa/bridge-app/native/perapp
+module github.com/TheMcPing/OryvexVPN/windows/native/perapp
 
 go 1.26.0
 

@@ -2,7 +2,7 @@
 // dashboard, each country's outline (to highlight where the phone is and where traffic leaves),
 // and a point inside each country, from Natural Earth's 1:110m land and countries (public domain,
 // naturalearthdata.com). Usage:
-//   node tools/gen-map.mjs ne_110m_land.geojson ne_110m_admin_0_countries.geojson app/src/main/java/io/github/m4hdisa/bridge/ui/WorldData.kt
+//   node tools/gen-map.mjs ne_110m_land.geojson ne_110m_admin_0_countries.geojson app/src/main/java/com/muvixo/oryvexvpn/ui/WorldData.kt
 import { readFileSync, writeFileSync } from 'node:fs'
 
 const [landFile, countriesFile, out] = process.argv.slice(2)

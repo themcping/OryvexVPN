@@ -4612,7 +4612,7 @@ function dnsFrom(text) {
   let domain;
   let key;
   if (typeof text === "string") {
-    const token = text.trim().match(/^bridge:\/\/dns\/([A-Za-z0-9_-]+)$/)?.[1];
+    const token = text.trim().match(/^oryvex:\/\/dns\/([A-Za-z0-9_-]+)$/)?.[1];
     if (!token) throw new Error("This isn't a DNS tunnel link");
     try {
       ;
@@ -9301,7 +9301,7 @@ async function main() {
     }
   }).slice(0, CF_TEST_MAX);
   console.log(`${converted.size} configs behind Cloudflare, ${cfCandidates.length} of them tested`);
-  const dataDir = (0, import_node_fs9.mkdtempSync)((0, import_node_path6.join)((0, import_node_os4.tmpdir)(), "bridge-collect-"));
+  const dataDir = (0, import_node_fs9.mkdtempSync)((0, import_node_path6.join)((0, import_node_os4.tmpdir)(), "oryvex-collect-"));
   const core = new Core({ singBox: (0, import_node_path6.join)(cores, "sing-box.exe"), xray: (0, import_node_path6.join)(cores, "xray.exe"), rulesDir: (0, import_node_path6.join)(cores, "rules"), dataDir });
   core.on("log", (l) => /^Public configs/.test(l.text) && console.log(l.text));
   const kept = spread(firstXhttp(await core.checkPublicConfigs(candidates, DEFAULT_SETTINGS.testUrl, Math.round(KEEP_MAX * 1.3)))).slice(0, KEEP_MAX);
@@ -9311,11 +9311,11 @@ async function main() {
   const seconds = Math.round((Date.now() - started) / 1e3);
   console.log(`${kept.length} kept and ${cfKept.length} behind Cloudflare in ${seconds} s`);
   if (kept.length < KEEP_MIN) throw new Error(`Only ${kept.length} configs passed; keeping the previous list`);
-  const links = kept.map((k, i) => withName(k.server.link, `Bridge ${i + 1}`));
+  const links = kept.map((k, i) => withName(k.server.link, `Oryvex ${i + 1}`));
   (0, import_node_fs9.mkdirSync)(out, { recursive: true });
   (0, import_node_fs9.writeFileSync)((0, import_node_path6.join)(out, "clean.txt"), `${links.join("\n")}
 `);
-  const cfLinks = cfKept.flatMap((k, i) => [withName(k.server.link, `Bridge CF ${i + 1}`), withName(withFragment(k.server.link), `Bridge CF ${i + 1} F`)]);
+  const cfLinks = cfKept.flatMap((k, i) => [withName(k.server.link, `Oryvex CF ${i + 1}`), withName(withFragment(k.server.link), `Oryvex CF ${i + 1} F`)]);
   if (cfLinks.length) (0, import_node_fs9.writeFileSync)((0, import_node_path6.join)(out, "cloudflare.txt"), `${cfLinks.join("\n")}
 `);
   const count = (protocol) => kept.filter((k) => k.server.protocol === protocol).length;

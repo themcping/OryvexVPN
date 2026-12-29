@@ -1,6 +1,6 @@
 // The daily public list. Gathers configs from the public GitHub lists and public Telegram channels,
 // applies Bridge's own safety filters, tests them with the real cores and writes the ones that carry
-// HTTPS. It runs in the Bridge-configs repo as a bundled file: npm run bundle-collector.
+// HTTPS. It runs in the OryvexVPN Mirror repo as a bundled file: npm run bundle-collector.
 // Usage: node collect.cjs --channels channels.txt --cores <dir with sing-box.exe and xray.exe> --out <dir>
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
@@ -114,7 +114,7 @@ async function main() {
     .slice(0, CF_TEST_MAX)
   console.log(`${converted.size} configs behind Cloudflare, ${cfCandidates.length} of them tested`)
 
-  const dataDir = mkdtempSync(join(tmpdir(), 'bridge-collect-'))
+  const dataDir = mkdtempSync(join(tmpdir(), 'oryvex-collect-'))
   const core = new Core({ singBox: join(cores, 'sing-box.exe'), xray: join(cores, 'xray.exe'), rulesDir: join(cores, 'rules'), dataDir })
   core.on('log', (l: { text: string }) => /^Public configs/.test(l.text) && console.log(l.text))
   const kept = spread(firstXhttp(await core.checkPublicConfigs(candidates, DEFAULT_SETTINGS.testUrl, Math.round(KEEP_MAX * 1.3)))).slice(0, KEEP_MAX)
@@ -126,11 +126,11 @@ async function main() {
   console.log(`${kept.length} kept and ${cfKept.length} behind Cloudflare in ${seconds} s`)
   if (kept.length < KEEP_MIN) throw new Error(`Only ${kept.length} configs passed; keeping the previous list`)
 
-  const links = kept.map((k, i) => withName(k.server.link, `Bridge ${i + 1}`))
+  const links = kept.map((k, i) => withName(k.server.link, `Oryvex ${i + 1}`))
   mkdirSync(out, { recursive: true })
   writeFileSync(join(out, 'clean.txt'), `${links.join('\n')}\n`)
   // Each one twice: as it is, and with its TLS hello split, for networks that look for the server name.
-  const cfLinks = cfKept.flatMap((k, i) => [withName(k.server.link, `Bridge CF ${i + 1}`), withName(withFragment(k.server.link), `Bridge CF ${i + 1} F`)])
+  const cfLinks = cfKept.flatMap((k, i) => [withName(k.server.link, `Oryvex CF ${i + 1}`), withName(withFragment(k.server.link), `Oryvex CF ${i + 1} F`)])
   if (cfLinks.length) writeFileSync(join(out, 'cloudflare.txt'), `${cfLinks.join('\n')}\n`)
   const count = (protocol: string) => kept.filter((k) => k.server.protocol === protocol).length
   writeFileSync(

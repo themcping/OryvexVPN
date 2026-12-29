@@ -659,7 +659,7 @@ class FreeWays(private val context: Context, private val note: (String) -> Unit)
             val part = File(torDir, "part-geoip")
             context.assets.open("tor/geoip").use { input -> part.outputStream().use { input.copyTo(it) } }
             part.renameTo(file)
-        }.onFailure { Log.w("Bridge", "geoip", it) }
+        }.onFailure { Log.w("OryvexVPN", "geoip", it) }
         file.takeIf { it.length() > 0 }
     }
 

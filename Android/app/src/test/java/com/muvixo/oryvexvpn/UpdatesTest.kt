@@ -15,7 +15,7 @@ class UpdatesTest {
     private fun asset(name: String, digest: String? = "sha256:ABC123") = JSONObject()
         .put("name", name)
         .put("size", 60_000_000L)
-        .put("browser_download_url", "https://github.com/m4hdisa/OryvexVPN-Android/releases/download/x/$name")
+        .put("browser_download_url", "https://github.com/TheMcPing/OryvexVPN/releases/download/x/$name")
         .also { if (digest != null) it.put("digest", digest) }
 
     private fun release(tag: String, vararg assets: JSONObject, draft: Boolean = false, pre: Boolean = false) = JSONObject()
