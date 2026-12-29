@@ -366,15 +366,17 @@ jobs:
       - name: Create GitHub Release
         env:
           GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
           TAG_NAME: ${{ inputs.tag || github.ref_name }}
           IS_PRERELEASE: ${{ inputs.prerelease || false }}
+          TARGET_SHA: ${{ github.sha }}
         run: |
-          FLAGS=(--title "OryvexVPN $TAG_NAME (Windows & Android)" --generate-notes)
+          FLAGS=(--repo "$GH_REPO" --target "$TARGET_SHA" --title "OryvexVPN $TAG_NAME (Windows & Android)" --generate-notes)
           if [ "$IS_PRERELEASE" = "true" ]; then
             FLAGS+=(--prerelease)
           fi
-          if gh release view "$TAG_NAME" >/dev/null 2>&1; then
-            gh release upload "$TAG_NAME" release-final/* --clobber
+          if gh release view "$TAG_NAME" --repo "$GH_REPO" >/dev/null 2>&1; then
+            gh release upload "$TAG_NAME" release-final/* --repo "$GH_REPO" --clobber
           else
             gh release create "$TAG_NAME" "${FLAGS[@]}" release-final/*
           fi
