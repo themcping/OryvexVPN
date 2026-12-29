@@ -1,0 +1,178 @@
+name: CI — OryvexVPN Full Verification
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  SING_BOX_VERSION: 1.14.4
+  TEST_UUID: b831381d-6324-4d53-ad4f-8cda48b30811
+
+jobs:
+  integrity:
+    name: Repo, i18n, XML & Scripts Integrity
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - name: Set up Node.js 22
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Validate Scripts syntax (Node)
+        run: |
+          for f in Scripts/configs/*.cjs Scripts/sni/*.cjs; do
+            echo "Checking $f..."
+            node --check "$f"
+          done
+      - name: Validate Workflows YAML, Android XML, Windows i18n & Branding
+        run: |
+          python3 - << 'PYEOF'
+          import os, re, glob, xml.etree.ElementTree as ET, yaml
+
+          # 1. Validate all workflow YAMLs
+          for y in sorted(glob.glob(".github/workflows/*.yml")):
+              yaml.safe_load(open(y, encoding="utf-8"))
+              print(f"[OK] YAML: {y}")
+
+          # 2. Validate all Android strings.xml (XML + apostrophe escaping)
+          for x in sorted(glob.glob("Android/app/src/main/res/values*/strings.xml")):
+              ET.parse(x)
+              with open(x, encoding="utf-8") as f:
+                  for i, line in enumerate(f, 1):
+                      m = re.search(r'<string name="([^"]+)">(.*)</string>', line)
+                      if m and re.search(r"(?<!\\)'", m.group(2)):
+                          raise SystemExit(f"Unescaped apostrophe in {x}:{i} ({m.group(1)})")
+              print(f"[OK] XML: {x}")
+
+          # 3. Validate Windows i18n files have 0 duplicate keys
+          for p in sorted(glob.glob("Windows/src/renderer/src/i18n-*.ts")):
+              txt = open(p, encoding="utf-8").read()
+              keys = re.findall(r"^\s*(?:'([^']+)'|([A-Za-z_]\w*))\s*:", txt, flags=re.M)
+              flat = [a or b for a, b in keys]
+              dups = sorted(set(k for k in flat if flat.count(k) > 1))
+              if dups:
+                  raise SystemExit(f"Duplicate i18n keys in {p}: {dups}")
+              print(f"[OK] i18n: {p} ({len(flat)} keys, 0 duplicates)")
+
+          # 4. Validate Assets/sni.txt & Mirror/sni.txt top-7 MASQUE SNIs
+          expected = ["www.chess.com", "chatgpt.com", "stackoverflow.com", "www.riotgames.com", "nodejs.org", "www.hubspot.com", "openai.com"]
+          for sp in ["Assets/sni.txt", "Mirror/sni.txt"]:
+              lines = [l.strip() for l in open(sp, encoding="utf-8") if l.strip() and not l.strip().startswith("#")]
+              assert 100 <= len(lines) <= 500, f"{sp} size {len(lines)} out of 100..500"
+              assert lines[:7] == expected, f"{sp} top-7 mismatch: {lines[:7]}"
+              print(f"[OK] SNI: {sp} ({len(lines)} hosts)")
+
+          # 5. Verify no leftover Bridge_solution or bridge:// scheme
+          for root_dir in ["Windows/src", "Android/app/src/main", "Mirror", "Scripts"]:
+              for r, _, files in os.walk(root_dir):
+                  for fn in files:
+                      if fn.endswith((".ts", ".tsx", ".kt", ".xml", ".cjs", ".txt")):
+                          fp = os.path.join(r, fn)
+                          content = open(fp, encoding="utf-8", errors="ignore").read()
+                          assert "Bridge_solution" not in content, f"Leftover Bridge_solution in {fp}"
+                          assert "bridge://" not in content, f"Leftover bridge:// in {fp}"
+          print("[OK] Branding & scheme check passed!")
+          PYEOF
+
+  windows-ci:
+    name: Windows TypeScript, Vite Build & Go Tests
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - name: Set up Node.js 22
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: Windows/package-lock.json
+      - name: Set up Go 1.26
+        uses: actions/setup-go@v5
+        with:
+          go-version: 1.26.10
+          cache: false
+      - name: Install Windows app dependencies
+        working-directory: Windows
+        run: npm ci
+      - name: TypeScript typecheck
+        working-directory: Windows
+        run: npm run typecheck
+      - name: Build Electron bundles (main + preload + renderer)
+        working-directory: Windows
+        run: npm run build
+      - name: Run Go unit tests (Core/free, Core/hello)
+        run: |
+          for mod in Core/free Core/hello; do
+            echo "Testing $mod..."
+            (cd "$mod" && go test -v ./...)
+          done
+
+  android-ci:
+    name: Android Compile, Unit Tests & Debug APK
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: Android
+    steps:
+      - uses: actions/checkout@v5
+      - name: Restore cached libbox.aar
+        id: libbox-cache
+        uses: actions/cache@v4
+        with:
+          path: Android/app/libs/libbox.aar
+          key: ci-libbox-${{ env.SING_BOX_VERSION }}-arm64-arm-amd64-v1
+      - name: Build libbox.aar if cache miss
+        if: steps.libbox-cache.outputs.cache-hit != 'true'
+        working-directory: .
+        run: |
+          git clone --depth 1 --branch "v${SING_BOX_VERSION}" https://github.com/SagerNet/sing-box.git sing-box
+      - name: Set up Go for libbox (cache miss only)
+        if: steps.libbox-cache.outputs.cache-hit != 'true'
+        uses: actions/setup-go@v5
+        with:
+          go-version: 1.26.10
+          cache: false
+      - name: Set up Android NDK (cache miss only)
+        if: steps.libbox-cache.outputs.cache-hit != 'true'
+        id: ndk
+        uses: nttld/setup-ndk@v1
+        with:
+          ndk-version: r28
+      - name: Set up Java 17
+        uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: 17
+      - name: Compile libbox.aar (cache miss only)
+        if: steps.libbox-cache.outputs.cache-hit != 'true'
+        working-directory: sing-box
+        env:
+          ANDROID_NDK_HOME: ${{ steps.ndk.outputs.ndk-path }}
+        run: |
+          make lib_install
+          export PATH="$PATH:$(go env GOPATH)/bin"
+          gomobile bind -v -o libbox.aar \
+            -target android/arm64,android/arm,android/amd64 -androidapi 24 \
+            -javapkg=io.nekohasekai -libname=box -trimpath -buildvcs=false \
+            -ldflags "-X github.com/sagernet/sing-box/constant.Version=$SING_BOX_VERSION -X runtime.godebugDefault=multipathtcp=0,tlssha1=1 -checklinkname=0 -s -w -buildid=" \
+            -tags with_gvisor,with_quic,with_wireguard,with_utls,with_clash_api,badlinkname,tfogo_checklinkname0 \
+            ./experimental/libbox
+          mkdir -p ../Android/app/libs
+          mv libbox.aar ../Android/app/libs/libbox.aar
+      - name: Set up Gradle 9.7.0
+        uses: gradle/actions/setup-gradle@v5
+        with:
+          gradle-version: 9.7.0
+      - name: Run Android unit tests
+        run: gradle --no-daemon :app:testDebugUnitTest
+      - name: Assemble Debug APK (compile & resource verification)
+        run: gradle --no-daemon :app:assembleDebug
+      - name: Print JUnit failures if any
+        if: failure()
+        run: find app/build/test-results -name '*.xml' -exec grep -l '<failure' {} + | xargs -r cat

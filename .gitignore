@@ -1,0 +1,45 @@
+# OS & Editors
+.DS_Store
+Thumbs.db
+*.swp
+.idea/
+*.iml
+
+# Secrets & Signing Keys (NEVER commit)
+*.keystore
+*.jks
+*.p12
+*.pem
+keystore-meta.json
+keystore-base64.txt
+
+# Core (Core/)
+Core/**/*.exe
+Core/**/*.so
+Core/**/*.test
+
+# Android (Android/)
+Android/.gradle/
+Android/build/
+Android/app/build/
+Android/local.properties
+Android/*.apk
+Android/*.aab
+Android/app/libs/
+Android/app/src/main/assets/rules/
+Android/app/src/main/jniLibs/
+Android/app/src/main/assets/licenses/
+Android/app/src/main/assets/tor/
+Android/libbox.aar
+Android/lantern-out/
+Android/apks/
+
+# Windows (Windows/)
+Windows/node_modules/
+Windows/out/
+Windows/dist/
+Windows/resources/
+Windows/native/setup/ui/fonts/
+Windows/*.log
+Windows/*.tsbuildinfo
+Windows/src/renderer/public/fonts/yekan-bakh/

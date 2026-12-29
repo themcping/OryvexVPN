@@ -1,0 +1,252 @@
+import { useEffect, useState } from 'react'
+import { Check, Copy, Eye, EyeOff, Globe, Loader2, Radio, RefreshCw, Share2, ShieldCheck, Wifi } from 'lucide-react'
+import { toast } from 'sonner'
+import type { CoreStatus, RemoteShareConfig, RemoteShareMode, RemoteShareStatus } from '../../../shared/types'
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
+import { Button } from '@/components/ui/button'
+import { Input } from '@/components/ui/input'
+import { Switch } from '@/components/ui/switch'
+import { Badge } from '@/components/ui/badge'
+import { cn } from '@/lib/utils'
+import { api } from '../App'
+import { t } from '../i18n'
+
+interface RemoteShareCardProps {
+  status: CoreStatus
+  mixedPort: number
+}
+
+const MODES: { id: RemoteShareMode; label: string; hint: string; icon: typeof Globe }[] = [
+  { id: 'tunnel', label: 'Internet Tunnel', hint: 'Share anywhere via Cloudflare Quick Tunnel', icon: Globe },
+  { id: 'relay', label: 'Custom Relay / Tailscale', hint: 'Share via your public IP, DDNS or Tailscale host', icon: Radio },
+  { id: 'lan', label: 'LAN / Hotspot', hint: 'Share with devices on the same Wi-Fi or modem', icon: Wifi }
+]
+
+export function RemoteShareCard({ status, mixedPort }: RemoteShareCardProps) {
+  const [share, setShare] = useState<RemoteShareStatus>()
+  const [cfg, setCfg] = useState<RemoteShareConfig>({
+    mode: 'tunnel',
+    port: mixedPort || 2081,
+    requireAuth: true,
+    username: 'bridge',
+    password: '',
+    relayHost: ''
+  })
+  const [showPass, setShowPass] = useState(false)
+  const [copied, setCopied] = useState<string | null>(null)
+  const [busy, setBusy] = useState(false)
+
+  useEffect(() => {
+    void api.getRemoteShare().then((s) => {
+      setShare(s)
+      setCfg(s.config)
+    })
+    return api.onRemoteShare((s) => {
+      setShare(s)
+      setCfg(s.config)
+    })
+  }, [])
+
+  const copyText = async (key: string, value: string) => {
+    try {
+      await navigator.clipboard.writeText(value)
+      setCopied(key)
+      toast.success(t('Copied to clipboard'))
+      setTimeout(() => setCopied((c) => (c === key ? null : c)), 1800)
+    } catch {
+      toast.error(t('Could not copy'))
+    }
+  }
+
+  const running = share?.state === 'running'
+  const starting = share?.state === 'starting' || busy
+  const connected = status.state === 'running'
+
+  const toggleShare = async () => {
+    setBusy(true)
+    try {
+      if (running) {
+        const next = await api.stopRemoteShare()
+        setShare(next)
+        toast.success(t('Remote Share stopped'))
+      } else {
+        const next = await api.startRemoteShare(cfg)
+        setShare(next)
+        toast.success(t('Remote Share is live'))
+      }
+    } catch (e) {
+      toast.error(e instanceof Error ? e.message : String(e))
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  const regenerate = async () => {
+    const next = await api.regenerateRemoteShareAuth()
+    setShare(next)
+    setCfg(next.config)
+    toast.success(t('New Remote Share password generated'))
+  }
+
+  return (
+    <Card>
+      <CardHeader className="flex flex-row items-start justify-between gap-4">
+        <div>
+          <CardTitle className="flex items-center gap-2">
+            <Share2 className="text-brand size-4" />
+            {t('Remote Share')}
+          </CardTitle>
+          <CardDescription>
+            {t('Share your active Bridge VPN with phones or PCs over the internet, Tailscale, or local Wi-Fi with one-click proxy links.')}
+          </CardDescription>
+        </div>
+        <Badge
+          variant="outline"
+          className={cn(
+            'shrink-0',
+            running
+              ? 'border-success/40 bg-success/12 text-success'
+              : share?.state === 'error'
+                ? 'border-destructive/40 bg-destructive/12 text-destructive'
+                : 'text-muted-foreground'
+          )}
+        >
+          {running ? t('Active') : starting ? t('Starting…') : t('Off')}
+        </Badge>
+      </CardHeader>
+
+      <CardContent className="space-y-4">
+        {/* Mode selector */}
+        <div className="grid gap-2 sm:grid-cols-3">
+          {MODES.map(({ id, label, hint, icon: Icon }) => {
+            const active = cfg.mode === id
+            return (
+              <button
+                key={id}
+                type="button"
+                disabled={running || starting}
+                onClick={() => setCfg((c) => ({ ...c, mode: id }))}
+                className={cn(
+                  'flex cursor-pointer flex-col gap-1 rounded-lg border p-3 text-start transition-colors disabled:cursor-not-allowed disabled:opacity-60',
+                  active ? 'border-brand/60 bg-primary/10 text-foreground' : 'border-border bg-card hover:border-border/80 text-muted-foreground'
+                )}
+              >
+                <div className="flex items-center gap-2 text-xs font-medium">
+                  <Icon className={cn('size-3.5', active && 'text-brand')} />
+                  <span>{t(label)}</span>
+                </div>
+                <div className="text-muted-foreground text-[11px] leading-snug">{t(hint)}</div>
+              </button>
+            )
+          })}
+        </div>
+
+        {/* Relay host input */}
+        {cfg.mode === 'relay' && (
+          <div className="space-y-1.5">
+            <label className="text-xs font-medium">{t('Relay / Public Host or Tailscale IP')}</label>
+            <Input
+              dir="ltr"
+              disabled={running || starting}
+              placeholder="e.g. 100.84.12.5 or vpn.example.com"
+              className="font-mono text-xs"
+              value={cfg.relayHost}
+              onChange={(e) => setCfg((c) => ({ ...c, relayHost: e.target.value }))}
+            />
+          </div>
+        )}
+
+        {/* Auth & Port row */}
+        <div className="flex flex-wrap items-center justify-between gap-3 rounded-lg border p-3">
+          <div className="flex items-center gap-2.5">
+            <ShieldCheck className="text-brand size-4 shrink-0" />
+            <div>
+              <div className="text-xs font-medium">{t('Require Username & Password')}</div>
+              <div className="text-muted-foreground text-[11px]">{t('Strongly recommended when sharing over the internet')}</div>
+            </div>
+          </div>
+          <Switch
+            disabled={running || starting}
+            checked={cfg.requireAuth}
+            onCheckedChange={(v) => setCfg((c) => ({ ...c, requireAuth: v }))}
+          />
+        </div>
+
+        {cfg.requireAuth && (
+          <div className="flex flex-wrap items-center gap-2 rounded-lg border bg-background/50 px-3 py-2 text-xs">
+            <span className="text-muted-foreground">{t('Credentials')}:</span>
+            <code dir="ltr" className="font-mono text-foreground select-all">
+              {cfg.username || 'bridge'} / {showPass ? cfg.password : '••••••••••••'}
+            </code>
+            <div className="ms-auto flex items-center gap-1">
+              <Button type="button" size="sm" variant="ghost" className="h-7 px-2" onClick={() => setShowPass((v) => !v)}>
+                {showPass ? <EyeOff className="size-3.5" /> : <Eye className="size-3.5" />}
+              </Button>
+              <Button type="button" size="sm" variant="ghost" className="h-7 px-2" disabled={running || starting} onClick={() => void regenerate()}>
+                <RefreshCw className="size-3.5" />
+              </Button>
+            </div>
+          </div>
+        )}
+
+        {/* Error banner */}
+        {share?.error && (
+          <div className="border-destructive/40 bg-destructive/10 text-destructive rounded-lg border px-3 py-2 text-xs leading-relaxed">
+            {share.error}
+          </div>
+        )}
+
+        {/* Active share links */}
+        {running && share?.shareLink && (
+          <div className="space-y-2.5 rounded-lg border border-brand/30 bg-primary/5 p-3.5">
+            <div className="flex items-center justify-between gap-2 text-xs">
+              <span className="font-medium text-foreground">{t('Active Share Endpoint')}</span>
+              <code dir="ltr" className="text-brand font-mono">{share.publicUrl}</code>
+            </div>
+
+            <div className="grid gap-2 sm:grid-cols-3">
+              {share.socksLink && (
+                <Button type="button" size="sm" variant="secondary" className="justify-between text-xs" onClick={() => void copyText('socks', share.socksLink!)}>
+                  <span>SOCKS5</span>
+                  {copied === 'socks' ? <Check className="size-3.5 text-success" /> : <Copy className="size-3.5" />}
+                </Button>
+              )}
+              {share.httpLink && (
+                <Button type="button" size="sm" variant="secondary" className="justify-between text-xs" onClick={() => void copyText('http', share.httpLink!)}>
+                  <span>HTTP Proxy</span>
+                  {copied === 'http' ? <Check className="size-3.5 text-success" /> : <Copy className="size-3.5" />}
+                </Button>
+              )}
+              <Button type="button" size="sm" variant="secondary" className="justify-between text-xs" onClick={() => void copyText('bridge', share.shareLink!)}>
+                <span>Bridge Share</span>
+                {copied === 'bridge' ? <Check className="size-3.5 text-success" /> : <Copy className="size-3.5" />}
+              </Button>
+            </div>
+
+            <div dir="ltr" className="bg-background/70 text-muted-foreground truncate rounded border px-2.5 py-1.5 font-mono text-[11px] select-all">
+              {share.socksLink || share.shareLink}
+            </div>
+          </div>
+        )}
+
+        {/* Start/Stop button */}
+        <div className="flex items-center justify-between gap-3 pt-1">
+          <span className="text-muted-foreground text-xs">
+            {connected ? t('VPN connected · ready to share') : t('Connect Bridge VPN first to route shared traffic')}
+          </span>
+          <Button
+            type="button"
+            size="sm"
+            variant={running ? 'destructive' : 'default'}
+            disabled={starting || (!running && !connected)}
+            onClick={() => void toggleShare()}
+            className="min-w-[140px] cursor-pointer"
+          >
+            {starting && <Loader2 className="me-1.5 size-3.5 animate-spin" />}
+            {running ? t('Stop Remote Share') : t('Start Remote Share')}
+          </Button>
+        </div>
+      </CardContent>
+    </Card>
+  )
+}

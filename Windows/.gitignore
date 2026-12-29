@@ -1,0 +1,20 @@
+node_modules/
+out/
+dist/
+resources/core/
+resources/xray/
+resources/aether/
+resources/rules/
+resources/perapp/
+resources/hello/
+resources/free/
+resources/ownways/
+resources/tor/
+resources/fox/
+resources/lantern/
+resources/proton/
+*.log
+*.tsbuildinfo
+
+# Yekan Bakh is a commercial font (fontiran.com): bundled under the owner's license, never published.
+src/renderer/public/fonts/yekan-bakh/

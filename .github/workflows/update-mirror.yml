@@ -1,0 +1,113 @@
+name: Update OryvexVPN Mirror (Every 6 Hours)
+
+on:
+  schedule:
+    - cron: '0 */6 * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: update-oryvex-mirror
+  cancel-in-progress: false
+
+env:
+  RADIANCE_COMMIT: 2a209d3
+  RADIANCE_TAGS: novpn,with_gvisor,with_quic,with_dhcp,with_wireguard,with_utls,with_acme
+
+jobs:
+  sync-mirror:
+    name: Refresh Live Mirror/ Feeds & Locations
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 1
+
+      - name: Set up Python 3.11
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+
+      - name: Set up Go
+        uses: actions/setup-go@v5
+        with:
+          go-version: '1.26.12'
+          cache: false
+
+      - name: Cache Linux Mirror helper binaries (oryvex-lantern & oryvex-free)
+        id: helper-cache
+        uses: actions/cache@v4
+        with:
+          path: .mirror-bin
+          key: mirror-helpers-${{ env.RADIANCE_COMMIT }}-${{ hashFiles('Core/lantern/*.go', 'Core/free/*.go') }}-v2
+
+      - name: Build Linux helper binaries if not cached
+        if: steps.helper-cache.outputs.cache-hit != 'true'
+        run: |
+          mkdir -p .mirror-bin
+          # 1) Build oryvex-free (Opera, VeePN, OneVPN, VPN Gate)
+          (cd Core/free && CGO_ENABLED=0 GOOS=linux GOARCH=amd64 go build -trimpath -buildvcs=false -ldflags "-s -w -buildid=" -o ../../.mirror-bin/oryvex-free .)
+          # 2) Build oryvex-lantern (Lantern radiance core)
+          git clone -q https://github.com/getlantern/radiance.git /tmp/radiance
+          git -C /tmp/radiance checkout -q --force "${RADIANCE_COMMIT}"
+          mkdir -p /tmp/radiance/cmd/oryvex-lantern
+          cp Core/lantern/*.go /tmp/radiance/cmd/oryvex-lantern/
+          (cd /tmp/radiance && CGO_ENABLED=1 GOOS=linux GOARCH=amd64 go build -tags "${RADIANCE_TAGS}" -trimpath -buildvcs=false -ldflags "-s -w -buildid=" -o "$GITHUB_WORKSPACE/.mirror-bin/oryvex-lantern" ./cmd/oryvex-lantern) || echo "::warning::oryvex-lantern build skipped"
+          chmod +x .mirror-bin/oryvex-free; [ -f .mirror-bin/oryvex-lantern ] && chmod +x .mirror-bin/oryvex-lantern || true
+
+      - name: Probe live Lantern & Free VPN locations
+        run: |
+          mkdir -p /tmp/lantern-sync /tmp/free-sync
+          # Probe Lantern live servers & places (non-fatal if upstream slow)
+          [ -x ./.mirror-bin/oryvex-lantern ] && timeout 100s ./.mirror-bin/oryvex-lantern --list --data /tmp/lantern-sync --timeout 90s > /tmp/lantern-sync/stdout.log 2>&1 || true
+          cat /tmp/lantern-sync/stdout.log | tail -n 30 || true
+          ls -la /tmp/lantern-sync || true
+          # Probe Opera, VeePN, OneVPN, VPN Gate live locations
+          for kind in opera veepn onevpn vpngate; do
+            timeout 45s ./.mirror-bin/oryvex-free "$kind" --locations --dir /tmp/free-sync > "/tmp/free-sync/${kind}.log" 2>&1 || true
+          done
+          ls -la /tmp/free-sync || true
+
+      - name: Run Mirror sync script
+        env:
+          LANTERN_SYNC_DIR: /tmp/lantern-sync
+          FREE_SYNC_DIR: /tmp/free-sync
+        run: python3 Scripts/sync_mirror.py
+
+      - name: Validate Mirror JSON files
+        run: |
+          python3 - << 'PY'
+          import glob, json
+          for p in sorted(glob.glob("Mirror/*.json")):
+              with open(p, encoding="utf-8") as f:
+                  json.load(f)
+              print("Valid JSON:", p)
+          PY
+
+      - name: Commit and push updated Mirror/
+        run: |
+          set -e
+          rm -rf /tmp/mirror_sync_out && mkdir -p /tmp/mirror_sync_out
+          cp -r Mirror/* /tmp/mirror_sync_out/
+          git fetch origin main
+          git checkout -B main origin/main
+          # Restore only files updated by sync_mirror.py (keep clean/cloudflare/warp/stats/sni from dedicated bots)
+          for f in /tmp/mirror_sync_out/*; do
+            base=$(basename "$f")
+            case "$base" in
+              clean.txt|cloudflare.txt|warp.txt|stats.json|sni.txt) continue ;;
+              *) cp -r "$f" "Mirror/$base" ;;
+            esac
+          done
+          git config user.name "OryvexVPN Mirror Bot"
+          git config user.email "bot@oryvexvpn.local"
+          git add Mirror/
+          if git diff --cached --quiet; then
+            echo "No changes in Mirror/."
+          else
+            git commit -m "chore(mirror): automated 6-hour live mirror update [skip ci]"
+            git push origin main
+          fi

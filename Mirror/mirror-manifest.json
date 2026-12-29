@@ -1,0 +1,31 @@
+{
+  "repository": "TheMcPing/OryvexVPN",
+  "branch": "main",
+  "mirrorBaseUrl": "https://raw.githubusercontent.com/TheMcPing/OryvexVPN/main/Mirror",
+  "refreshIntervalHours": 6,
+  "updatedAt": "2026-12-29T18:46:45Z",
+  "files": [
+    "MIRROR_README.md",
+    "astral-countries.json",
+    "astral-relay-worker.js",
+    "astral-servers.dat",
+    "cloudflare-ip-ranges.json",
+    "discord-rpc.json",
+    "fox-relay-worker.js",
+    "lantern-config.json",
+    "lantern-countries.json",
+    "lantern-servers.json",
+    "mitm-config.json",
+    "network-config.json",
+    "orypen-countries.json",
+    "orypen-servers.json",
+    "oryvex-relay-worker.js",
+    "public-configs.txt",
+    "shard-nodes.txt",
+    "shard-policy.json",
+    "sni.txt",
+    "tor-exits-cities.json",
+    "towix-relay-worker.js",
+    "warp-countries.json"
+  ]
+}
