@@ -1,0 +1,299 @@
+name: Build & Verify Android APK (Install-Safe)
+
+on:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: 'App version (e.g. 1.0.1)'
+        required: true
+        default: '1.0.1'
+        type: string
+      publish_release:
+        description: 'Also publish signed APKs to a GitHub Release'
+        required: false
+        default: false
+        type: boolean
+      tag:
+        description: 'Release tag (only used if publish_release is checked, e.g. v1.0.1-android)'
+        required: false
+        default: 'v1.0.1-android'
+        type: string
+
+permissions:
+  contents: write
+
+concurrency:
+  group: android-apk-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  SING_BOX_VERSION: 1.14.4
+  RADIANCE_COMMIT: 2a209d3
+
+jobs:
+  libbox:
+    name: Build libbox.aar
+    runs-on: ubuntu-latest
+    steps:
+      - name: Reuse libbox.aar if cached
+        id: cached
+        uses: actions/cache@v4
+        with:
+          path: Android/libbox.aar
+          key: libbox-${{ env.SING_BOX_VERSION }}-arm64-arm-amd64-lean-v1
+      - name: Checkout sing-box
+        if: steps.cached.outputs.cache-hit != 'true'
+        uses: actions/checkout@v5
+        with:
+          repository: SagerNet/sing-box
+          ref: v${{ env.SING_BOX_VERSION }}
+          path: sing-box
+      - name: Set up Go
+        if: steps.cached.outputs.cache-hit != 'true'
+        uses: actions/setup-go@v5
+        with:
+          go-version: 1.26.10
+          cache: false
+      - name: Set up Android NDK
+        if: steps.cached.outputs.cache-hit != 'true'
+        id: ndk
+        uses: nttld/setup-ndk@v1
+        with:
+          ndk-version: r28
+      - name: Set up Java 17
+        if: steps.cached.outputs.cache-hit != 'true'
+        uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: 17
+      - name: Build libbox.aar
+        if: steps.cached.outputs.cache-hit != 'true'
+        working-directory: sing-box
+        env:
+          ANDROID_NDK_HOME: ${{ steps.ndk.outputs.ndk-path }}
+        run: |
+          make lib_install
+          export PATH="$PATH:$(go env GOPATH)/bin"
+          gomobile bind -v -o libbox.aar \
+            -target android/arm64,android/arm,android/amd64 -androidapi 24 \
+            -javapkg=io.nekohasekai -libname=box -trimpath -buildvcs=false \
+            -ldflags "-X github.com/sagernet/sing-box/constant.Version=$SING_BOX_VERSION -X runtime.godebugDefault=multipathtcp=0,tlssha1=1 -checklinkname=0 -s -w -buildid=" \
+            -tags with_gvisor,with_quic,with_wireguard,with_utls,with_clash_api,badlinkname,tfogo_checklinkname0 \
+            ./experimental/libbox
+          mkdir -p ../Android
+          mv libbox.aar ../Android/libbox.aar
+      - name: Save libbox.aar for build job
+        uses: actions/cache/save@v4
+        with:
+          path: Android/libbox.aar
+          key: run-${{ github.run_id }}-${{ github.run_attempt }}-libbox
+
+  lantern:
+    name: Build Lantern core (liblantern.so)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - name: Reuse Lantern build if cached
+        id: cached
+        uses: actions/cache@v4
+        with:
+          path: Android/lantern-out
+          key: lantern-${{ env.RADIANCE_COMMIT }}-${{ hashFiles('Core/lantern/*.go', 'Core/lantern/radiance/*', 'Android/scripts/ci/get-lantern.sh') }}-v1
+      - name: Set up Go
+        if: steps.cached.outputs.cache-hit != 'true'
+        uses: actions/setup-go@v5
+        with:
+          go-version: 1.26.12
+          cache: false
+      - name: Set up Android NDK
+        if: steps.cached.outputs.cache-hit != 'true'
+        id: ndk
+        uses: nttld/setup-ndk@v1
+        with:
+          ndk-version: r28
+      - name: Build Lantern core
+        if: steps.cached.outputs.cache-hit != 'true'
+        working-directory: Android
+        env:
+          ANDROID_NDK_HOME: ${{ steps.ndk.outputs.ndk-path }}
+        run: bash scripts/ci/get-lantern.sh
+      - name: Save Lantern output for build job
+        uses: actions/cache/save@v4
+        with:
+          path: Android/lantern-out
+          key: run-${{ github.run_id }}-${{ github.run_attempt }}-lantern
+
+  build-apk:
+    name: Build, Native-Sign & Verify Installable APKs
+    runs-on: ubuntu-latest
+    needs: [libbox, lantern]
+    defaults:
+      run:
+        working-directory: Android
+    steps:
+      - uses: actions/checkout@v5
+
+      - name: Compute versionName & monotonic versionCode
+        env:
+          RAW_VER: ${{ inputs.version || '1.0.1' }}
+          RUN_NUM: ${{ github.run_number }}
+        run: |
+          APP_VER="${RAW_VER#v}"
+          BASE_VER="${APP_VER%%-*}"
+          IFS='.' read -r MAJ MIN PAT <<< "$BASE_VER"
+          MAJ=${MAJ:-1}; MIN=${MIN:-0}; PAT=${PAT:-0}
+          VER_CODE=$((10#$MAJ * 100000 + 10#$MIN * 1000 + 10#$PAT * 10 + (RUN_NUM % 10)))
+          echo "ORYVEX_VERSION=$APP_VER" >> "$GITHUB_ENV"
+          echo "ORYVEX_VERSION_CODE=$VER_CODE" >> "$GITHUB_ENV"
+          echo "Android version: versionName=$APP_VER, versionCode=$VER_CODE"
+
+      - name: Restore libbox.aar
+        uses: actions/cache/restore@v4
+        with:
+          path: Android/libbox.aar
+          key: run-${{ github.run_id }}-${{ github.run_attempt }}-libbox
+          fail-on-cache-miss: true
+
+      - name: Place libbox.aar into Android/app/libs
+        run: mkdir -p app/libs && mv libbox.aar app/libs/
+
+      - name: Download routing rule-sets
+        run: |
+          mkdir -p app/src/main/assets/rules app/build/rules
+          for name in geoip-ir.srs geosite-ir.srs; do
+            curl -fsSL -o "app/src/main/assets/rules/$name" "https://raw.githubusercontent.com/Chocolate4U/Iran-sing-box-rules/rule-set/$name"
+          done
+          for name in geosite-category-ru geosite-cn; do
+            curl -fsSL -o "app/src/main/assets/rules/$name.srs" "https://raw.githubusercontent.com/SagerNet/sing-geosite/rule-set/$name.srs"
+          done
+          for name in geoip-ru geoip-cn; do
+            curl -fsSL -o "app/src/main/assets/rules/$name.srs" "https://raw.githubusercontent.com/SagerNet/sing-geoip/rule-set/$name.srs"
+          done
+          cp app/src/main/assets/rules/*.srs app/build/rules/
+
+      - name: Fetch Xray, Aether, Psiphon, Firefox VPN cores
+        run: |
+          bash scripts/ci/get-xray.sh
+          bash scripts/ci/get-aether.sh
+          bash scripts/ci/get-fox.sh
+
+      - name: Set up Go & build native free/hello/proton + Tor
+        uses: actions/setup-go@v5
+        with:
+          go-version: 1.26.10
+          cache: false
+      - name: Build Go free-network cores
+        run: bash scripts/ci/get-free.sh
+
+      - name: Restore & place Lantern core
+        uses: actions/cache/restore@v4
+        with:
+          path: Android/lantern-out
+          key: run-${{ github.run_id }}-${{ github.run_attempt }}-lantern
+          fail-on-cache-miss: true
+      - name: Copy Lantern libraries
+        run: |
+          mkdir -p app/src/main/assets/licenses
+          for abi in arm64-v8a armeabi-v7a x86_64; do
+            install -m 755 "lantern-out/$abi/liblantern.so" "app/src/main/jniLibs/$abi/liblantern.so"
+          done
+          cp lantern-out/LICENSE-GPL-3.0.txt app/src/main/assets/licenses/LICENSE-GPL-3.0-lantern.txt
+          cp lantern-out/LANTERN-SOURCE.txt app/src/main/assets/licenses/
+
+      - name: Set up Java 17
+        uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: 17
+
+      - name: Set up Gradle 9.7.0
+        uses: gradle/actions/setup-gradle@v5
+        with:
+          gradle-version: 9.7.0
+
+      - name: Decode & validate Android Release Keystore
+        env:
+          KEYSTORE_B64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          KEYSTORE_PASS: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+        run: |
+          if [ -z "$KEYSTORE_B64" ] || [ -z "$KEYSTORE_PASS" ] || [ -z "$KEY_ALIAS" ]; then
+            echo "::error::Missing ANDROID_KEYSTORE_BASE64, ANDROID_KEYSTORE_PASSWORD, or ANDROID_KEY_ALIAS secret."
+            exit 1
+          fi
+          KS_PATH="$RUNNER_TEMP/oryvex-release.keystore"
+          echo "$KEYSTORE_B64" | tr -d '\r\n ' | base64 -d > "$KS_PATH"
+          keytool -list -keystore "$KS_PATH" -storepass "$KEYSTORE_PASS" -alias "$KEY_ALIAS" >/dev/null
+          echo "ORYVEX_KEYSTORE=$KS_PATH" >> "$GITHUB_ENV"
+          echo "[OK] Keystore validated for alias: $KEY_ALIAS"
+
+      - name: Assemble Natively-Signed Release APKs (Gradle AGP)
+        env:
+          ORYVEX_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          ORYVEX_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          ORYVEX_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+        run: gradle --no-daemon :app:assembleRelease
+
+      - name: Strict Installability Verification (aapt2 + zipalign + apksigner)
+        env:
+          EXPECTED_SHA256: ${{ secrets.ANDROID_EXPECTED_CERT_SHA256 }}
+        run: |
+          set -euo pipefail
+          BUILD_TOOLS=$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -n 1)
+          mkdir -p app/build/outputs/apk/verified
+          shopt -s nullglob
+          APKS=(app/build/outputs/apk/release/*.apk)
+          if [ ${#APKS[@]} -eq 0 ]; then
+            echo "::error::No release APKs produced!"
+            exit 1
+          fi
+          for apk in "${APKS[@]}"; do
+            fname=$(basename "$apk")
+            if [[ "$fname" == *unsigned* ]]; then
+              echo "::error::Gradle produced an UNSIGNED APK ($fname)! Keystore config failed."
+              exit 1
+            fi
+            abi=$(echo "$fname" | sed -E 's/^app-(.+)-release\.apk$/\1/')
+            out="app/build/outputs/apk/verified/OryvexVPN-${ORYVEX_VERSION}-${abi}.apk"
+            cp "$apk" "$out"
+
+            echo "=== Verifying $out ==="
+            BADGING=$("$BUILD_TOOLS/aapt2" dump badging "$out")
+            echo "$BADGING" | grep -E "^(package:|sdkVersion:|targetSdkVersion:|native-code:)"
+            echo "$BADGING" | grep -q "name='com.muvixo.oryvexvpn'" || { echo "::error::Wrong applicationId!"; exit 1; }
+
+            "$BUILD_TOOLS/zipalign" -c -v 4 "$out" | tail -n 3
+
+            "$BUILD_TOOLS/apksigner" verify --verbose --print-certs "$out" | tee cert.txt
+            grep -q "Verified using v1 scheme (JAR signing): true" cert.txt
+            grep -q "Verified using v2 scheme (APK Signature Scheme v2): true" cert.txt
+            grep -q "Verified using v3 scheme (APK Signature Scheme v3): true" cert.txt
+            if [ -n "$EXPECTED_SHA256" ]; then
+              grep -i "$EXPECTED_SHA256" cert.txt || { echo "::error::Cert SHA-256 mismatch!"; exit 1; }
+            fi
+          done
+          rm -f "$ORYVEX_KEYSTORE" cert.txt
+          (cd app/build/outputs/apk/verified && sha256sum *.apk > SHA256SUMS-android.txt && cat SHA256SUMS-android.txt)
+
+      - name: Upload Verified Installable APKs
+        uses: actions/upload-artifact@v4
+        with:
+          name: OryvexVPN-${{ env.ORYVEX_VERSION }}-Android-APKs
+          path: |
+            Android/app/build/outputs/apk/verified/*.apk
+            Android/app/build/outputs/apk/verified/SHA256SUMS-android.txt
+          retention-days: 14
+
+      - name: Publish to GitHub Release (optional)
+        if: ${{ inputs.publish_release }}
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ inputs.tag }}
+        run: |
+          if gh release view "$TAG" >/dev/null 2>&1; then
+            gh release upload "$TAG" app/build/outputs/apk/verified/* --clobber
+          else
+            gh release create "$TAG" app/build/outputs/apk/verified/* \
+              --title "OryvexVPN Android ${{ env.ORYVEX_VERSION }}" \
+              --notes "Verified installable Android APKs (signed natively via Gradle with v1+v2+v3, verified by aapt2 + zipalign + apksigner). Use arm64-v8a for modern phones or universal for any device."
+          fi

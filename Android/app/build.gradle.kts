@@ -17,7 +17,7 @@ android {
         applicationId = "com.muvixo.oryvexvpn"
         // libbox.aar is built for Android 7 and up.
         minSdk = 24
-        targetSdk = 36
+        targetSdk = 35
         versionCode = System.getenv("ORYVEX_VERSION_CODE")?.toIntOrNull() ?: 10000
         versionName = System.getenv("ORYVEX_VERSION")?.takeIf { it.isNotBlank() } ?: "1.0.0"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
@@ -27,10 +27,14 @@ android {
         if (releaseKeystore != null) {
             create("release") {
                 storeFile = file(releaseKeystore)
-                storeType = "pkcs12"
                 storePassword = System.getenv("ORYVEX_KEYSTORE_PASSWORD")
-                keyAlias = "bridge"
-                keyPassword = System.getenv("ORYVEX_KEYSTORE_PASSWORD")
+                keyAlias = System.getenv("ORYVEX_KEY_ALIAS")?.takeIf { it.isNotBlank() } ?: "oryvex"
+                keyPassword = System.getenv("ORYVEX_KEY_PASSWORD")?.takeIf { it.isNotBlank() }
+                    ?: System.getenv("ORYVEX_KEYSTORE_PASSWORD")
+                enableV1Signing = true
+                enableV2Signing = true
+                enableV3Signing = true
+                enableV4Signing = false
             }
         }
     }
