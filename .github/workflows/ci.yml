@@ -27,7 +27,8 @@ jobs:
           node-version: 22
       - name: Validate Scripts syntax (Node)
         run: |
-          for f in Scripts/configs/*.cjs Scripts/sni/*.cjs; do
+          shopt -s nullglob
+          for f in Scripts/configs/*.cjs Scripts/configs/*.mjs Scripts/sni/*.cjs Scripts/sni/*.mjs Scripts/sni/*.js; do
             echo "Checking $f..."
             node --check "$f"
           done

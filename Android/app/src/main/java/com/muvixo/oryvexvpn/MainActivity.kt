@@ -63,8 +63,8 @@ import com.journeyapps.barcodescanner.ScanOptions
 import com.muvixo.oryvexvpn.ui.AddServersSheetContent
 import com.muvixo.oryvexvpn.ui.AppsPage
 import com.muvixo.oryvexvpn.ui.BackgroundPrompt
-import com.muvixo.oryvexvpn.ui.Bridge
-import com.muvixo.oryvexvpn.ui.BridgeTheme
+import com.muvixo.oryvexvpn.ui.Oryvex
+import com.muvixo.oryvexvpn.ui.OryvexTheme
 import com.muvixo.oryvexvpn.ui.BusyBar
 import com.muvixo.oryvexvpn.ui.ConnectedLight
 import com.muvixo.oryvexvpn.ui.EnterLinkDialog
