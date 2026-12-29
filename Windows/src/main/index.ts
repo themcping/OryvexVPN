@@ -190,7 +190,9 @@ function discordActivity(): DiscordActivity | null {
   const picked = firefox ? server?.firefox?.location : undefined
   const exit = s.exit ?? (picked ? { ip: '', countryCode: picked, country: new Intl.DisplayNames(['en'], { type: 'region' }).of(picked.toUpperCase()) || picked } : undefined)
   // On WARP the exit is Cloudflare's network, so its logo stands in for the country flag (as in the app).
-  const badge = warp
+  const badge = s.state === 'starting'
+    ? { small_image: 'status_disconnected', small_text: 'OryvexVPN · Connecting' }
+    : warp
     ? { small_image: CLOUDFLARE_ICON, small_text: exit ? `Cloudflare WARP · Exit in ${exit.country}` : 'Cloudflare WARP' }
     : firefox
       ? {
@@ -205,7 +207,7 @@ function discordActivity(): DiscordActivity | null {
     state: s.state === 'starting' ? mode : exit ? `${mode} · Exit in ${exit.country}` : mode,
     timestamps: s.state === 'running' && s.startedAt ? { start: s.startedAt } : undefined,
     assets: {
-      large_image: DISCORD_ICON,
+      large_image: 'oryvex_logo',
       large_text: `OryvexVPN ${app.getVersion()}`,
       ...badge
     },
@@ -618,7 +620,7 @@ function recoverTunnel(name: string): void {
   failingOver = true
   warpRecoveries++
   warpRecoveredAt = Date.now()
-  core.log(`${name} stopped carrying traffic, so Bridge connects it again${warpRecoveries > 1 ? ` (try ${warpRecoveries})` : ''}`, 'warn')
+  core.log(`${name} stopped carrying traffic, so OryvexVPN connects it again${warpRecoveries > 1 ? ` (try ${warpRecoveries})` : ''}`, 'warn')
   if (core.status.warp) core.markDeadWarpName()
   core.relayDied()
   void connect()
@@ -668,7 +670,7 @@ function networkChanged(why: string): void {
   networkChangedAt = Date.now()
   core.networkChanged()
   if (core.status.state !== 'running') return
-  core.log(`${why}: if the connection stops answering now, Bridge connects again within ${NETWORK_CHANGED_FAILOVER_MS / 1000} s`)
+  core.log(`${why}: if the connection stops answering now, OryvexVPN connects again within ${NETWORK_CHANGED_FAILOVER_MS / 1000} s`)
   // Answers cached on the old network may point where this one can't reach.
   void flushDns()
 }
@@ -1436,7 +1438,7 @@ handle('removeSubscription', (id: string) => {
 handle('updateSettings', async (patch: Partial<Settings>) => {
   // Auto ping, Auto server, the Discord activity, the language and the button's look don't change the running connection.
   // What the user's configs go through only changes a connection to one of those configs (below).
-  const connectionPart = ({ autoPing: _p, cutoffWays: _c, autoServer: _a, showInDiscord: _d, language: _l, buttonStyle: _b, through: _t, ...rest }: Settings) => JSON.stringify(rest)
+  const connectionPart = ({ autoPing: _p, cutoffWays: _c, autoServer: _a, showInDiscord: _d, language: _l, buttonStyle: _b, through: _t, oryvexTheme: _th, ...rest }: Settings) => JSON.stringify(rest)
   if ('through' in patch && !isThrough(patch.through)) patch = { ...patch, through: '' }
   const before = connectionPart(store.state.settings)
   const throughBefore = store.state.settings.through

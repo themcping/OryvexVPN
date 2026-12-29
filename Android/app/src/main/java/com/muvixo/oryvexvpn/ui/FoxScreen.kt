@@ -357,7 +357,7 @@ fun FoxSignInSheet(model: AppModel, onBusy: (Boolean) -> Unit = {}, onClose: () 
                 model.loadFox()
                 // Signed in: Firefox VPN is what the user came for.
                 model.selectFox()
-                android.widget.Toast.makeText(context, context.getString(R.string.fox_signed_in), android.widget.Toast.LENGTH_SHORT).show()
+                OryvexToast.show(context.getString(R.string.fox_signed_in), OryvexToastKind.Success)
                 onClose()
             }
             f.step == "failed" || f.step == "cancelled" -> {

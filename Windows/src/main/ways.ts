@@ -187,7 +187,7 @@ export class FreeWays {
   }
 
   private runFree(args: string[], tag: string, onEvent: (e: FreeEvent) => void): ChildProcess {
-    if (!this.exe || !existsSync(this.exe)) throw new Error('bridge-free.exe is missing; reinstall Bridge')
+    if (!this.exe || !existsSync(this.exe)) throw new Error('bridge-free.exe is missing; reinstall OryvexVPN')
     return this.run(this.exe, args, (line) => {
       let e: FreeEvent
       try {
@@ -284,11 +284,11 @@ export class FreeWays {
       if (!(e instanceof SignInError) || o.through || o.cancelled() || !this.installed('tor')) throw e
       // Only signing in fails from here: do that one thing through Tor, then go straight to the servers.
       // Opera's API tells Iranian addresses it has no server, whatever the hour; its servers take them.
-      this.log(`${WAY_NAMES[kind]}: signing in from this network gives no server (${e.message}), so Bridge signs in through Tor`, 'warn')
+      this.log(`${WAY_NAMES[kind]}: signing in from this network gives no server (${e.message}), so OryvexVPN signs in through Tor`, 'warn')
       o.progress?.(`Signing in to ${WAY_NAMES[kind]} through Tor`)
       const tor = await this.openTor(undefined, { ...o, progress: undefined, apart: `sign-in-${kind}` }).catch((why: Error) => {
         if (o.cancelled()) throw why
-        this.log(`${WAY_NAMES[kind]}: Tor didn't open either (${why.message}), so Bridge goes on asking from here`, 'warn')
+        this.log(`${WAY_NAMES[kind]}: Tor didn't open either (${why.message}), so OryvexVPN goes on asking from here`, 'warn')
       })
       if (!tor) return await this.startNetwork(kind, location, o, undefined, true)
       try {
@@ -416,7 +416,7 @@ export class FreeWays {
   }
 
   private async runBridgeTest(): Promise<{ line: string; ms: number }[]> {
-    if (!this.installed('tor')) throw new Error('Tor (tor.exe) is missing; reinstall Bridge')
+    if (!this.installed('tor')) throw new Error('Tor (tor.exe) is missing; reinstall OryvexVPN')
     const own = this.ownBridges
     if (!own.length) await this.refreshBridges()
     const lines = (own.length ? own : [...(this.torState().fetched ?? []), ...this.shipped('obfs4')]).filter((l) => /^(obfs4|webtunnel) /.test(l))
@@ -491,7 +491,7 @@ export class FreeWays {
   }
 
   async openLantern(location: string | undefined, o: OpenOptions): Promise<Opened> {
-    if (!this.installed('lantern')) throw new Error('Lantern (bridge-lantern.exe) is missing; reinstall Bridge')
+    if (!this.installed('lantern')) throw new Error('Lantern (bridge-lantern.exe) is missing; reinstall OryvexVPN')
     const port = await freePort()
     const data = join(this.dataDir, 'lantern')
     mkdirSync(data, { recursive: true })
@@ -550,7 +550,7 @@ export class FreeWays {
   // ---------- Tor ----------
 
   async openTor(country: string | undefined, o: OpenOptions): Promise<Opened> {
-    if (!this.installed('tor')) throw new Error('Tor (tor.exe) is missing; reinstall Bridge')
+    if (!this.installed('tor')) throw new Error('Tor (tor.exe) is missing; reinstall OryvexVPN')
     if (o.through) return this.startTor('direct', country, o, TOR_INSIDE_MS)
     const last = this.torState().last
     let won = false

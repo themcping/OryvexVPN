@@ -577,4 +577,5 @@
     <string name="remote_share_send">Share Connection Details</string>
     <string name="remote_share_on_summary">Active on port %1$d (SOCKS5 / HTTP)</string>
     <string name="remote_share_off_summary">Off · tap to share VPN with other devices</string>
+    <string name="nav_share">Доступ</string>
 </resources>

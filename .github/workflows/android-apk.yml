@@ -142,6 +142,7 @@ jobs:
           BASE_VER="${APP_VER%%-*}"
           IFS='.' read -r MAJ MIN PAT <<< "$BASE_VER"
           MAJ=${MAJ:-1}; MIN=${MIN:-0}; PAT=${PAT:-0}
+          # Always >= 10000 and strictly increasing per run to prevent INSTALL_FAILED_VERSION_DOWNGRADE
           VER_CODE=$((10#$MAJ * 100000 + 10#$MIN * 1000 + 10#$PAT * 10 + (RUN_NUM % 10)))
           echo "ORYVEX_VERSION=$APP_VER" >> "$GITHUB_ENV"
           echo "ORYVEX_VERSION_CODE=$VER_CODE" >> "$GITHUB_ENV"
@@ -216,6 +217,7 @@ jobs:
           KEYSTORE_B64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
           KEYSTORE_PASS: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
           KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          KEY_PASS: ${{ secrets.ANDROID_KEY_PASSWORD }}
         run: |
           if [ -z "$KEYSTORE_B64" ] || [ -z "$KEYSTORE_PASS" ] || [ -z "$KEY_ALIAS" ]; then
             echo "::error::Missing ANDROID_KEYSTORE_BASE64, ANDROID_KEYSTORE_PASSWORD, or ANDROID_KEY_ALIAS secret."
@@ -258,12 +260,15 @@ jobs:
             cp "$apk" "$out"
 
             echo "=== Verifying $out ==="
+            # 1. Manifest & package verification
             BADGING=$("$BUILD_TOOLS/aapt2" dump badging "$out")
             echo "$BADGING" | grep -E "^(package:|sdkVersion:|targetSdkVersion:|native-code:)"
             echo "$BADGING" | grep -q "name='com.muvixo.oryvexvpn'" || { echo "::error::Wrong applicationId!"; exit 1; }
 
+            # 2. Alignment check
             "$BUILD_TOOLS/zipalign" -c -v 4 "$out" | tail -n 3
 
+            # 3. Signature v1+v2+v3 verification
             "$BUILD_TOOLS/apksigner" verify --verbose --print-certs "$out" | tee cert.txt
             grep -q "Verified using v1 scheme (JAR signing): true" cert.txt
             grep -q "Verified using v2 scheme (APK Signature Scheme v2): true" cert.txt

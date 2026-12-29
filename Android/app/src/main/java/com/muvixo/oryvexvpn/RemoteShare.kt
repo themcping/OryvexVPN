@@ -63,7 +63,7 @@ object RemoteShare {
         val cleanRelay = config.relayHost.trim().removePrefix("https://").removePrefix("http://").substringBefore("/")
         val host = cleanRelay.ifEmpty { fallbackIps.firstOrNull() } ?: return null
         val port = config.port.coerceIn(1024, 65535)
-        val user = config.username.trim().ifEmpty { "bridge" }
+        val user = config.username.trim().ifEmpty { "oryvex" }
         val pass = config.password.trim()
         val auth = if (config.requireAuth && pass.isNotEmpty()) {
             "${URLEncoder.encode(user, "UTF-8")}:${URLEncoder.encode(pass, "UTF-8")}@"
@@ -84,7 +84,7 @@ object RemoteShare {
             port = port,
             socksLink = "socks5://$auth$host:$port",
             httpLink = "http://$auth$host:$port",
-            shareLink = "bridge-share://$encoded",
+            shareLink = "oryvex-share://$encoded",
         )
     }
 

@@ -14,7 +14,6 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -81,9 +80,8 @@ fun rate(bytesPerSecond: Long): String {
 @Composable
 fun QrDialog(text: String, title: String, onDismiss: () -> Unit) {
     val bitmap = remember(text) { qrBitmap(text, 720) }
-    AlertDialog(
+    OryvexModalDialog(
         onDismissRequest = onDismiss,
-        containerColor = Oryvex.popover,
         title = { Text(title, style = MaterialTheme.typography.titleLarge, maxLines = 1, overflow = TextOverflow.Ellipsis) },
         text = {
             Column(horizontalAlignment = Alignment.CenterHorizontally) {

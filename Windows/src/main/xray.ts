@@ -213,7 +213,7 @@ export function linkToXray(link: string): XrayOutbound {
       }
     }
     default:
-      throw new XrayLinkError(`${scheme}:// links are not handled by the Xray core in Bridge`)
+      throw new XrayLinkError(`${scheme}:// links are not handled by the Xray core in OryvexVPN`)
   }
 }
 

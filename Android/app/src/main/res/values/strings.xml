@@ -579,4 +579,5 @@
     <string name="advanced_conn">Advanced Connection Settings</string>
     <string name="cf_scanner">Cloudflare IP Scanner</string>
     <string name="created_by_muvixo">Created by Muvixo • TheMcPing/OryvexVPN</string>
+    <string name="nav_share">Share</string>
 </resources>

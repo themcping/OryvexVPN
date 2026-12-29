@@ -54,6 +54,18 @@ import com.muvixo.oryvexvpn.RemoteShare
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun RemoteShareSheet(model: AppModel, onDismiss: () -> Unit) {
+    ModalBottomSheet(onDismissRequest = onDismiss, containerColor = Oryvex.popover) {
+        RemoteShareBody(model)
+    }
+}
+
+@Composable
+fun RemoteSharePage(model: AppModel) {
+    RemoteShareBody(model)
+}
+
+@Composable
+private fun RemoteShareBody(model: AppModel) {
     val context = LocalContext.current
     val cfg = model.remoteShare
     var portText by remember(cfg.port) { mutableStateOf(cfg.port.toString()) }
@@ -65,9 +77,10 @@ fun RemoteShareSheet(model: AppModel, onDismiss: () -> Unit) {
     fun copy(label: String, text: String) {
         val cm = context.getSystemService(Context.CLIPBOARD_SERVICE) as? ClipboardManager
         cm?.setPrimaryClip(ClipData.newPlainText(label, text))
+        OryvexToast.show(context.getString(R.string.copied), OryvexToastKind.Success)
     }
 
-    ModalBottomSheet(onDismissRequest = onDismiss, containerColor = Oryvex.popover) {
+
         Column(
             modifier = Modifier
                 .fillMaxWidth()
@@ -255,5 +268,5 @@ fun RemoteShareSheet(model: AppModel, onDismiss: () -> Unit) {
                 }
             }
         }
-    }
+    
 }

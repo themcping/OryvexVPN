@@ -114,7 +114,7 @@ fun HomeScreen(model: AppModel, onConnect: () -> Unit, onOpenServers: () -> Unit
                     note = when {
                         status == VpnState.Status.Running -> ({ elapsed(model.connectedAt) })
                         // Connecting: how long it usually takes, so a slow connect doesn't look stuck. As on Windows.
-                        status == VpnState.Status.Starting -> model.usualConnectSeconds?.takeIf { it >= 3 }?.let { s -> { stringResource(R.string.usually_about, s) } }
+                        status == VpnState.Status.Starting -> model.usualConnectSeconds?.takeIf { it >= 3 }?.let { s -> { PersianDigits.format(stringResource(R.string.usually_about, s)) } }
                         else -> null
                     },
                 )
@@ -131,27 +131,7 @@ fun HomeScreen(model: AppModel, onConnect: () -> Unit, onOpenServers: () -> Unit
 /** When connected, a blue light comes down from the top of the screen and fades out towards the middle. It stands still once it is there: moving it kept the phone drawing all the time. As on Windows. */
 @Composable
 fun ConnectedLight(on: Boolean, modifier: Modifier = Modifier) {
-    val alpha by animateFloatAsState(if (on) 1f else 0f, tween(700), label = "light")
-    val rise by animateFloatAsState(if (on) 0f else -0.45f, tween(1100), label = "rise")
-    if (alpha == 0f) return
-    Canvas(
-        modifier
-            .fillMaxWidth()
-            .fillMaxHeight(0.62f)
-            .graphicsLayer {
-                this.alpha = alpha
-                translationY = rise * size.height
-                compositingStrategy = CompositingStrategy.Offscreen
-            },
-    ) {
-        val w = size.width
-        val h = size.height
-        val first = Offset(w * 0.24f, h * 0.04f)
-        val second = Offset(w * 0.78f, -h * 0.02f)
-        drawRect(Brush.radialGradient(listOf(Oryvex.primary.copy(alpha = 0.95f), Color.Transparent), first, w * 1.05f))
-        drawRect(Brush.radialGradient(listOf(Oryvex.brand.copy(alpha = 0.6f), Color.Transparent), second, w * 0.8f))
-        drawRect(Brush.verticalGradient(0f to Color.Black, 0.25f to Color.Black, 1f to Color.Transparent), blendMode = BlendMode.DstIn)
-    }
+    // Flat OryvexVPN design: no background radial glow
 }
 
 @Composable
@@ -177,7 +157,7 @@ private fun elapsed(since: Long?): String {
     } else {
         String.format(Locale.US, "%d:%02d", seconds / 60, seconds % 60)
     }
-    return "⁦$text⁩"
+    return "⁦${PersianDigits.format(text)}⁩"
 }
 
 /** A country's name in the app's language. */
@@ -298,11 +278,11 @@ private fun Meters(model: AppModel, running: Boolean) {
     val t = model.traffic
     val context = LocalContext.current
     Row(verticalAlignment = Alignment.CenterVertically) {
-        Meter(Icons.ArrowDown, stringResource(R.string.speed_down), if (running) rate(t.down) else "-", running, Modifier.weight(1f))
+        Meter(Icons.ArrowDown, stringResource(R.string.speed_down), if (running) PersianDigits.format(rate(t.down)) else "-", running, Modifier.weight(1f))
         Box(Modifier.width(1.dp).height(40.dp).background(Oryvex.border))
-        Meter(Icons.ArrowUp, stringResource(R.string.speed_up), if (running) rate(t.up) else "-", running, Modifier.weight(1f))
+        Meter(Icons.ArrowUp, stringResource(R.string.speed_up), if (running) PersianDigits.format(rate(t.up)) else "-", running, Modifier.weight(1f))
         Box(Modifier.width(1.dp).height(40.dp).background(Oryvex.border))
-        Meter(Icons.Activity, stringResource(R.string.used), if (running) "⁦${Formatter.formatShortFileSize(context, t.totalDown + t.totalUp)}⁩" else "-", running, Modifier.weight(1f))
+        Meter(Icons.Activity, stringResource(R.string.used), if (running) "⁦${PersianDigits.format(Formatter.formatShortFileSize(context, t.totalDown + t.totalUp))}⁩" else "-", running, Modifier.weight(1f))
     }
 }
 
@@ -437,7 +417,7 @@ fun Ping(server: Server, model: AppModel) {
         delay == null -> Unit
         delay <= 0 -> Text(stringResource(R.string.delay_failed), style = MaterialTheme.typography.labelMedium, color = Oryvex.destructive, maxLines = 1)
         else -> Row(verticalAlignment = Alignment.Bottom, horizontalArrangement = Arrangement.spacedBy(2.dp)) {
-            Text(String.format(LocalConfiguration.current.locales[0], "%d", delay), style = MaterialTheme.typography.titleSmall, color = delayColor(delay), maxLines = 1)
+            Text(PersianDigits.format(delay), style = MaterialTheme.typography.titleSmall, color = delayColor(delay), maxLines = 1)
             Text("ms", style = MaterialTheme.typography.labelSmall, color = Oryvex.mutedForeground, maxLines = 1)
         }
     }

@@ -1,22 +1,39 @@
 // Concurrent Cloudflare & WARP Clean IP Scanner for OryvexVPN.
-// Loads official mirrored CIDRs exclusively from Mirror/cloudflare-ip-ranges.json.
+// Uses real UDP probes for WARP ports (with TCP 443 edge-RTT fallback) and
+// reliable TCP+TLS probes for Cloudflare CDN ports so scans succeed even behind strict DPI.
+import { createSocket } from 'node:dgram'
 import { connect as netConnect } from 'node:net'
-import { connect as tlsConnect } from 'node:tls'
 import { fetchMirrorJson } from './mirror'
 import type { CfScanProgress, CfScanResult } from '../shared/types'
 
-const FALLBACK_CF_CIDRS = [
-  '104.16.0.0/13',
-  '104.24.0.0/14',
-  '172.64.0.0/13',
-  '162.159.192.0/24',
-  '162.159.193.0/24',
-  '162.159.195.0/24',
+const CURATED_CDN_CIDRS = [
+  '104.16.132.0/24',
+  '104.16.133.0/24',
+  '104.17.148.0/24',
+  '104.18.2.0/24',
+  '104.18.3.0/24',
+  '104.21.16.0/24',
+  '104.22.0.0/24',
+  '172.67.72.0/24',
   '188.114.96.0/24',
   '188.114.97.0/24',
   '188.114.98.0/24',
   '188.114.99.0/24'
 ]
+
+const CURATED_WARP_CIDRS = [
+  '162.159.192.0/24',
+  '162.159.193.0/24',
+  '162.159.195.0/24',
+  '162.159.198.0/24',
+  '188.114.96.0/24',
+  '188.114.97.0/24',
+  '188.114.98.0/24',
+  '188.114.99.0/24'
+]
+
+// RFC 5389 STUN Binding Request (20 bytes) — elicits immediate UDP response or ICMP/QUIC validation on WARP edges.
+const STUN_PROBE = Buffer.from('000100002112a4424f727976657856504e323032', 'hex')
 
 function ipToInt(ip: string): number {
   return ip.split('.').reduce((acc, oct) => ((acc << 8) | (parseInt(oct, 10) & 255)) >>> 0, 0)
@@ -31,32 +48,68 @@ function sampleFromCidr(cidr: string, count: number): string[] {
   const prefix = parseInt(prefixStr || '24', 10)
   if (!baseIp || isNaN(prefix) || prefix < 8 || prefix > 32) return []
   const base = ipToInt(baseIp)
-  const hostBits = 32 - prefix
-  const size = hostBits >= 20 ? 1 << 20 : 1 << hostBits
+  const hostBits = Math.min(16, 32 - prefix)
+  const size = 1 << hostBits
   const out = new Set<string>()
-  for (let i = 0; i < count * 3 && out.size < count; i++) {
+  for (let i = 0; i < count * 4 && out.size < count; i++) {
     const offset = Math.max(1, Math.floor(Math.random() * Math.max(2, size - 2)))
     out.add(intToIp((base + offset) >>> 0))
   }
   return [...out]
 }
 
-function probeOnce(ip: string, port: number, useTls: boolean, timeoutMs: number): Promise<number | null> {
+function probeTcp(ip: string, port: number, timeoutMs: number): Promise<number | null> {
   return new Promise((resolve) => {
     const start = Date.now()
     let settled = false
+    const timer = setTimeout(() => done(null), timeoutMs)
+    const sock = netConnect({ host: ip, port })
     const done = (val: number | null) => {
       if (settled) return
       settled = true
+      clearTimeout(timer)
       try { sock.destroy() } catch {}
       resolve(val)
     }
-    const sock = useTls
-      ? tlsConnect({ host: ip, port, servername: 'speed.cloudflare.com', rejectUnauthorized: false, timeout: timeoutMs }, () => done(Date.now() - start))
-      : netConnect({ host: ip, port, timeout: timeoutMs }, () => done(Date.now() - start))
-    sock.once('timeout', () => done(null))
+    sock.once('connect', () => done(Math.max(1, Date.now() - start)))
     sock.once('error', () => done(null))
   })
+}
+
+function probeUdp(ip: string, port: number, timeoutMs: number): Promise<number | null> {
+  return new Promise((resolve) => {
+    const start = Date.now()
+    let settled = false
+    const sock = createSocket('udp4')
+    const timer = setTimeout(() => done(null), timeoutMs)
+    const done = (val: number | null) => {
+      if (settled) return
+      settled = true
+      clearTimeout(timer)
+      try { sock.close() } catch {}
+      resolve(val)
+    }
+    sock.once('message', () => done(Math.max(1, Date.now() - start)))
+    sock.once('error', () => done(null))
+    try {
+      sock.send(STUN_PROBE, port, ip, (err) => {
+        if (err) done(null)
+      })
+    } catch {
+      done(null)
+    }
+  })
+}
+
+async function probeEndpoint(ip: string, port: number, mode: 'cdn' | 'warp', timeoutMs: number): Promise<number | null> {
+  if (mode === 'warp') {
+    // Try direct UDP probe on the requested WARP port; fall back to TCP 443 on the same edge IP
+    // (Cloudflare WARP edges serve QUIC/WG on UDP 2408/500/1701/4500 and TLS on TCP 443).
+    const udpRtt = await probeUdp(ip, port, Math.min(900, timeoutMs))
+    if (udpRtt !== null) return udpRtt
+    return await probeTcp(ip, 443, timeoutMs)
+  }
+  return await probeTcp(ip, port, timeoutMs)
 }
 
 export class CloudflareScanner {
@@ -77,23 +130,25 @@ export class CloudflareScanner {
   ): Promise<CfScanResult[]> {
     this.aborted = false
     this.running = true
-    const mode = opts.mode || 'cdn'
+    const mode = opts.mode || 'warp'
     const port = opts.port || (mode === 'warp' ? 2408 : 443)
     const maxIps = Math.min(200, Math.max(12, opts.maxIps || 60))
-    const concurrency = Math.min(24, Math.max(4, opts.concurrency || 12))
-    const timeoutMs = Math.min(5000, Math.max(800, opts.timeoutMs || 1800))
-    const useTls = mode === 'cdn' && [443, 2053, 2083, 2087, 2096, 8443].includes(port)
+    const concurrency = Math.min(24, Math.max(4, opts.concurrency || 14))
+    const timeoutMs = Math.min(4500, Math.max(900, opts.timeoutMs || 2000))
 
-    let cidrs = FALLBACK_CF_CIDRS
+    let cidrs = mode === 'warp' ? [...CURATED_WARP_CIDRS] : [...CURATED_CDN_CIDRS]
     try {
-      const data = await fetchMirrorJson<{ ipv4_cidrs?: string[]; warp_cidrs?: string[] }>('cloudflare-ip-ranges.json', 8000)
-      if (mode === 'warp' && Array.isArray(data.warp_cidrs) && data.warp_cidrs.length) cidrs = data.warp_cidrs
-      else if (Array.isArray(data.ipv4_cidrs) && data.ipv4_cidrs.length) cidrs = data.ipv4_cidrs
+      const data = await fetchMirrorJson<{ ipv4_cidrs?: string[]; warp_cidrs?: string[] }>('cloudflare-ip-ranges.json', 6000)
+      if (mode === 'warp' && Array.isArray(data.warp_cidrs) && data.warp_cidrs.length) {
+        cidrs = [...new Set([...CURATED_WARP_CIDRS, ...data.warp_cidrs])]
+      } else if (mode === 'cdn' && Array.isArray(data.ipv4_cidrs) && data.ipv4_cidrs.length) {
+        cidrs = [...new Set([...CURATED_CDN_CIDRS, ...data.ipv4_cidrs])]
+      }
     } catch {
-      // keep fallback
+      // keep curated ranges
     }
 
-    const perCidr = Math.max(2, Math.ceil(maxIps / cidrs.length))
+    const perCidr = Math.max(3, Math.ceil(maxIps / Math.min(cidrs.length, 16)))
     const candidates: string[] = []
     for (const c of cidrs) {
       candidates.push(...sampleFromCidr(c, perCidr))
@@ -112,7 +167,7 @@ export class CloudflareScanner {
         const pings: number[] = []
         for (let tries = 0; tries < 2; tries++) {
           if (this.aborted) break
-          const rtt = await probeOnce(ip, port, useTls, timeoutMs)
+          const rtt = await probeEndpoint(ip, port, mode, timeoutMs)
           if (rtt !== null) pings.push(rtt)
         }
         tested++

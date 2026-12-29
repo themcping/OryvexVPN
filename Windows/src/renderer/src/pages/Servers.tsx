@@ -1,3 +1,4 @@
+import { AnimatedCollapse } from '@/components/ui/collapse'
 import { createContext, useContext, useEffect, useRef, useState, type ReactNode } from 'react'
 import { Check, ChevronRight, ClipboardPaste, Copy, Ellipsis, FileText, Globe, Info, Link2, Monitor, Plus, RefreshCw, Repeat, Route, Shuffle, Sparkles, Trash2, TriangleAlert, Unplug, Zap } from 'lucide-react'
 import { AUTO_SERVER, type CoreStatus, type FirefoxInfo, type ImportResult, type ServerProfile, type Subscription } from '../../../shared/types'
@@ -335,7 +336,7 @@ function SubscriptionCard(props: {
         </div>
       </div>
 
-      {!folded && (
+      <AnimatedCollapse open={!folded}>
       <CardContent className="flex flex-col gap-3">
         {u && u.total > 0 && <Progress value={pct} className="h-1" indicatorClassName={pct >= 90 ? 'bg-warning' : undefined} />}
         <p className="text-muted-foreground text-xs">
@@ -371,7 +372,7 @@ function SubscriptionCard(props: {
           </Collapsible>
         )}
       </CardContent>
-      )}
+      </AnimatedCollapse>
     </Card>
   )
 }
@@ -513,7 +514,9 @@ export function ServerRow({ server: s, servers, through, selected, pinging, run 
         </DropdownMenuContent>
       </DropdownMenu>
     </div>
-    {shown && details && <ConfigPanel server={s} servers={details.servers} through={details.through} selected={selected} run={details.run} />}
+    <AnimatedCollapse open={!!(shown && details)}>
+      {details && <ConfigPanel server={s} servers={details.servers} through={details.through} selected={selected} run={details.run} />}
+    </AnimatedCollapse>
     </div>
   )
 }

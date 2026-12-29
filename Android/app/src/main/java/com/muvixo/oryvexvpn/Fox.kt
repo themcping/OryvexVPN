@@ -167,6 +167,7 @@ class FoxCore private constructor(private val context: Context) {
     private var stdin: OutputStream? = null
     private var token = ""
     private var panelPort = 10820
+    @Volatile private var attachedExternal = false
 
     val installed get() = exe.exists()
 
@@ -174,7 +175,30 @@ class FoxCore private constructor(private val context: Context) {
     private fun ensure() {
         val running = process?.let { p -> runCatching { p.exitValue() }.isFailure } == true
         if (running && token.isNotEmpty()) return
+        if (attachedExternal && token.isNotEmpty() && runCatching { call("GET", "/api/status", timeoutMs = 2_000) }.isSuccess) return
+        attachedExternal = false
         start()
+    }
+
+    private fun tryAttachExisting(tokenFile: File): Boolean {
+        if (!tokenFile.exists()) return false
+        val existingToken = runCatching { tokenFile.readText().trim() }.getOrDefault("")
+        if (existingToken.isEmpty()) return false
+        val port = runCatching {
+            Fox.portOf(JSONObject(File(dir, "config.json").readText()).optJSONObject("dashboard")?.optString("listen"), 10820)
+        }.getOrDefault(10820)
+        token = existingToken
+        panelPort = port
+        if (runCatching { call("GET", "/api/status", timeoutMs = 2_500) }.isSuccess) {
+            process = null
+            stdin = null
+            attachedExternal = true
+            note("attached to existing Firefox VPN core (local API port $panelPort)")
+            runCatching { setThrough(null) }.onFailure { note("could not clear its old relay: ${it.message}") }
+            return true
+        }
+        token = ""
+        return false
     }
 
     /** The phone's own DNS servers, outside any VPN. */
@@ -253,8 +277,10 @@ class FoxCore private constructor(private val context: Context) {
         val fresh = !File(dir, "config.json").exists()
         addPhoneDns()
         val tokenFile = File(dir, "local-api.token")
+        if (tryAttachExisting(tokenFile)) return
         val before = if (tokenFile.exists()) tokenFile.lastModified() else 0L
         token = ""
+        attachedExternal = false
         if (log.length() > MAX_LOG) log.delete()
         val builder = ProcessBuilder(exe.path, "-app", "-data-dir", dir.path).directory(dir).redirectErrorStream(true)
         CaCerts.apply(context, builder.environment())
@@ -293,8 +319,15 @@ class FoxCore private constructor(private val context: Context) {
                         return start(again = true)
                     }
                     logAfter = 0
-                    note("core started (local API port $panelPort)")
-                    readCoreLog(p)
+                    if (code == 3) {
+                        process = null
+                        stdin = null
+                        attachedExternal = true
+                        note("attached to running core (local API port $panelPort)")
+                    } else {
+                        note("core started (local API port $panelPort)")
+                        readCoreLog(p)
+                    }
                     // A relay saved in its settings outlives Bridge (closed by the system, say): its port is gone
                     // now, and every request of the core would be refused. A fresh core goes out on its own.
                     runCatching { setThrough(null) }.onFailure { note("could not clear its old relay: ${it.message}") }

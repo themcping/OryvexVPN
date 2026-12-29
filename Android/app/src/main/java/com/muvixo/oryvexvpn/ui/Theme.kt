@@ -15,50 +15,40 @@ import androidx.compose.ui.unit.sp
 import com.muvixo.oryvexvpn.R
 
 /**
- * The Windows app's theme (src/renderer/src/styles.css): true neutral dark grays with the logo's
- * blue as the accent. `primary` is the logo blue, for fills with white text on them; on the dark
- * surfaces it is too dark for thin text and icons, so those use `brand`, the same hue lightened.
+ * OryvexVPN dynamic Slate-Dark theme palette.
+ * `primary`, `primaryDeep`, and `brand` read live from the active OryvexThemes preset so
+ * switching themes immediately updates EVERY icon, button, badge, and accent across the app.
  */
 object Oryvex {
     val background = Color(0xFF0B0F17)
     val foreground = Color(0xFFF1F5F9)
     val card = Color(0xFF111827)
     val popover = Color(0xFF162033)
-    val primary = Color(0xFF2563EB)
-    val primaryDeep = Color(0xFF1D4ED8)
+    val primary: Color get() = OryvexThemes.byId(OryvexPrefs.currentThemeId).primary
+    val primaryDeep: Color get() = OryvexThemes.byId(OryvexPrefs.currentThemeId).deep
     val primaryForeground = Color(0xFFFFFFFF)
-    val brand = Color(0xFF60A5FA)
+    val brand: Color get() = OryvexThemes.byId(OryvexPrefs.currentThemeId).hi
     val secondary = Color(0xFF1E293B)
     val muted = Color(0xFF162033)
     val mutedForeground = Color(0xFF94A3B8)
-    val destructive = Color(0xFFED4A49)
-    val success = Color(0xFF54C57A)
-    val warning = Color(0xFFF4B93C)
-    val info = Color(0xFF35C5DB)
+    val destructive = Color(0xFFEF4444)
+    val success = Color(0xFF22C55E)
+    val warning = Color(0xFFF59E0B)
+    val info = Color(0xFF38BDF8)
 
-    /** The navigation bar, a step darker than the page, like the Windows sidebar. */
     val sidebar = Color(0xFF080B12)
     val sidebarAccent = Color(0xFF162033)
-
-    /** Lines between and around surfaces: white at 9%. */
     val border = Color(0xFF1E293B)
-
-    /** Inputs and the frames of controls: white at 13%. */
     val input = Color(0xFF334155)
-
-    /** The connect key's light when connected. */
-    val lightOn = Color(0xFF3CE074)
+    val lightOn = Color(0xFF22C55E)
 }
 
-private val Geist = FontFamily(
-    Font(R.font.geist_regular, FontWeight.Normal),
-    Font(R.font.geist_medium, FontWeight.Medium),
-    Font(R.font.geist_semibold, FontWeight.SemiBold),
-    Font(R.font.geist_bold, FontWeight.Bold),
-)
-
-/** Geist has no Persian letters, so Persian gets Vazirmatn, which has Latin ones too. */
-private val Vazirmatn = FontFamily(
+/**
+ * Vazirmatn bundles both full Persian/Arabic glyphs AND crisp Latin (Inter-based) glyphs,
+ * so using it uniformly guarantees Persian text renders cleanly in Vazirmatn even when
+ * English, Russian, or Chinese is selected.
+ */
+val Vazirmatn = FontFamily(
     Font(R.font.vazirmatn_regular, FontWeight.Normal),
     Font(R.font.vazirmatn_medium, FontWeight.Medium),
     Font(R.font.vazirmatn_semibold, FontWeight.SemiBold),
@@ -67,7 +57,6 @@ private val Vazirmatn = FontFamily(
 
 val GeistMono = FontFamily(Font(R.font.geist_mono_regular, FontWeight.Normal))
 
-/** Tight letter spacing like the Windows app, for Latin only: in Persian it breaks the joined letters apart. */
 private fun typography(family: FontFamily, persian: Boolean): Typography {
     fun tight(sp: Double) = if (persian) 0.sp else sp.sp
     val base = TextStyle(fontFamily = family, color = Oryvex.foreground, letterSpacing = tight(-0.08))
@@ -90,7 +79,7 @@ private fun typography(family: FontFamily, persian: Boolean): Typography {
 fun OryvexTheme(content: @Composable () -> Unit) {
     val preset = OryvexThemes.byId(OryvexPrefs.currentThemeId)
     val persian = LocalConfiguration.current.locales[0].language == "fa"
-    val type = remember(persian) { typography(if (persian) Vazirmatn else Geist, persian) }
+    val type = remember(persian) { typography(Vazirmatn, persian) }
     val colors = darkColorScheme(
         primary = preset.primary,
         onPrimary = Oryvex.primaryForeground,

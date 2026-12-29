@@ -102,9 +102,25 @@ function IranStripes({ className, title }: { className?: string; title?: string 
 
 type FlagSvg = React.ComponentType<{ className?: string; title?: string }>
 
+const FLAG_ALIAS: Record<string, string> = {
+  USA: 'US',
+  'UNITED STATES': 'US',
+  UK: 'GB',
+  'UNITED KINGDOM': 'GB',
+  GERMANY: 'DE',
+  NETHERLANDS: 'NL',
+  ITALY: 'IT',
+  SWEDEN: 'SE',
+  FRANCE: 'FR',
+  CANADA: 'CA',
+  JAPAN: 'JP',
+  SINGAPORE: 'SG'
+}
+
 function flagSvg(code?: string): FlagSvg | undefined {
   if (!code) return undefined
-  const c = code.toUpperCase()
+  const raw = code.trim().toUpperCase()
+  const c = FLAG_ALIAS[raw] ?? raw
   return c === 'IR' ? IranStripes : (Flags as Record<string, FlagSvg>)[c]
 }
 

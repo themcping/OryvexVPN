@@ -1,15 +1,18 @@
 package com.muvixo.oryvexvpn.ui
 
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.FastOutLinearInEasing
+import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.scaleIn
 import androidx.compose.animation.scaleOut
+import androidx.compose.animation.slideInVertically
+import androidx.compose.animation.slideOutVertically
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.*
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
@@ -31,6 +34,81 @@ import com.muvixo.oryvexvpn.DiagnosticAlertTone
 import com.muvixo.oryvexvpn.PersianDigits
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
+
+/**
+ * Reusable custom OryvexVPN flat Slate-Dark modal with smooth IN & OUT animations
+ * (fade + scale + slight vertical glide). Replaces all default Material3 AlertDialogs.
+ */
+@Composable
+fun OryvexModalDialog(
+    onDismissRequest: () -> Unit,
+    icon: (@Composable () -> Unit)? = null,
+    title: (@Composable () -> Unit)? = null,
+    text: (@Composable () -> Unit)? = null,
+    confirmButton: @Composable () -> Unit,
+    dismissButton: (@Composable () -> Unit)? = null,
+) {
+    val scope = rememberCoroutineScope()
+    var visible by remember { mutableStateOf(false) }
+    LaunchedEffect(Unit) { visible = true }
+
+    fun dismissWithAnim(after: () -> Unit) {
+        scope.launch {
+            visible = false
+            delay(160)
+            after()
+        }
+    }
+
+    Dialog(
+        onDismissRequest = { dismissWithAnim(onDismissRequest) },
+        properties = DialogProperties(usePlatformDefaultWidth = false),
+    ) {
+        AnimatedVisibility(
+            visible = visible,
+            enter = fadeIn(tween(200, easing = FastOutSlowInEasing)) +
+                scaleIn(initialScale = 0.93f, animationSpec = tween(210, easing = FastOutSlowInEasing)) +
+                slideInVertically(animationSpec = tween(210, easing = FastOutSlowInEasing)) { it / 16 },
+            exit = fadeOut(tween(150, easing = FastOutLinearInEasing)) +
+                scaleOut(targetScale = 0.93f, animationSpec = tween(150, easing = FastOutLinearInEasing)) +
+                slideOutVertically(animationSpec = tween(150, easing = FastOutLinearInEasing)) { it / 18 },
+        ) {
+            Surface(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 24.dp)
+                    .border(1.dp, Oryvex.border, RoundedCornerShape(22.dp)),
+                shape = RoundedCornerShape(22.dp),
+                color = Oryvex.card,
+                shadowElevation = 20.dp,
+            ) {
+                Column(
+                    modifier = Modifier.padding(22.dp),
+                    verticalArrangement = Arrangement.spacedBy(12.dp),
+                ) {
+                    if (icon != null) {
+                        Box(Modifier.align(Alignment.CenterHorizontally)) { icon() }
+                    }
+                    if (title != null) {
+                        Box(Modifier.fillMaxWidth()) { title() }
+                    }
+                    if (text != null) {
+                        Box(Modifier.fillMaxWidth()) { text() }
+                    }
+                    Spacer(Modifier.height(4.dp))
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(10.dp, Alignment.End),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        if (dismissButton != null) dismissButton()
+                        confirmButton()
+                    }
+                }
+            }
+        }
+    }
+}
 
 @Composable
 fun SweetAlertDialog(
@@ -54,8 +132,8 @@ fun SweetAlertDialog(
     val accent = when (alert.tone) {
         DiagnosticAlertTone.Error -> Color(0xFFEF4444)
         DiagnosticAlertTone.Warning -> Color(0xFFF59E0B)
-        DiagnosticAlertTone.Success -> Color(0xFF10B981)
-        DiagnosticAlertTone.Info -> Color(0xFF3B82F6)
+        DiagnosticAlertTone.Success -> Color(0xFF22C55E)
+        DiagnosticAlertTone.Info -> Oryvex.primary
     }
     val glyph = when (alert.tone) {
         DiagnosticAlertTone.Error -> "!"
@@ -70,17 +148,21 @@ fun SweetAlertDialog(
     ) {
         AnimatedVisibility(
             visible = visible,
-            enter = fadeIn(tween(180)) + scaleIn(initialScale = 0.92f, animationSpec = tween(200)),
-            exit = fadeOut(tween(150)) + scaleOut(targetScale = 0.92f, animationSpec = tween(150)),
+            enter = fadeIn(tween(200, easing = FastOutSlowInEasing)) +
+                scaleIn(initialScale = 0.93f, animationSpec = tween(210, easing = FastOutSlowInEasing)) +
+                slideInVertically(animationSpec = tween(210, easing = FastOutSlowInEasing)) { it / 16 },
+            exit = fadeOut(tween(150, easing = FastOutLinearInEasing)) +
+                scaleOut(targetScale = 0.93f, animationSpec = tween(150, easing = FastOutLinearInEasing)) +
+                slideOutVertically(animationSpec = tween(150, easing = FastOutLinearInEasing)) { it / 18 },
         ) {
             Surface(
                 modifier = Modifier
                     .fillMaxWidth()
                     .padding(horizontal = 24.dp)
-                    .border(1.dp, OryvexThemes.border, RoundedCornerShape(22.dp)),
+                    .border(1.dp, Oryvex.border, RoundedCornerShape(22.dp)),
                 shape = RoundedCornerShape(22.dp),
-                color = OryvexThemes.tile,
-                tonalElevation = 8.dp,
+                color = Oryvex.card,
+                shadowElevation = 20.dp,
             ) {
                 Column(
                     modifier = Modifier.padding(22.dp),
@@ -89,9 +171,9 @@ fun SweetAlertDialog(
                     Box(
                         modifier = Modifier
                             .size(56.dp)
-                            .clip(CircleShape)
+                            .clip(RoundedCornerShape(16.dp))
                             .background(accent.copy(alpha = 0.16f))
-                            .border(1.dp, accent.copy(alpha = 0.45f), CircleShape),
+                            .border(1.dp, accent.copy(alpha = 0.45f), RoundedCornerShape(16.dp)),
                         contentAlignment = Alignment.Center,
                     ) {
                         Text(glyph, color = accent, fontSize = 26.sp, fontWeight = FontWeight.Bold)
@@ -99,7 +181,7 @@ fun SweetAlertDialog(
                     Spacer(Modifier.height(14.dp))
                     Text(
                         stringResource(alert.titleRes),
-                        color = Color.White,
+                        color = Color(0xFFF8FAFC),
                         fontSize = 17.sp,
                         fontWeight = FontWeight.Bold,
                         textAlign = TextAlign.Center,
@@ -107,7 +189,7 @@ fun SweetAlertDialog(
                     Spacer(Modifier.height(8.dp))
                     Text(
                         stringResource(alert.messageRes),
-                        color = Color(0xFFD4D4D8),
+                        color = Color(0xFFCBD5E1),
                         fontSize = 13.5.sp,
                         textAlign = TextAlign.Center,
                     )
@@ -117,13 +199,13 @@ fun SweetAlertDialog(
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .clip(RoundedCornerShape(12.dp))
-                                .background(OryvexThemes.tileHi)
-                                .border(1.dp, OryvexThemes.border, RoundedCornerShape(12.dp))
+                                .background(Oryvex.background)
+                                .border(1.dp, Oryvex.border, RoundedCornerShape(12.dp))
                                 .padding(10.dp),
                         ) {
                             Text(
                                 alert.detail,
-                                color = Color(0xFFA1A1AA),
+                                color = Oryvex.mutedForeground,
                                 fontFamily = FontFamily.Monospace,
                                 fontSize = 11.sp,
                                 maxLines = 4,
@@ -160,7 +242,7 @@ fun SweetAlertDialog(
                                 onClick = { closeWithAnim(onDismiss) },
                                 modifier = Modifier.fillMaxWidth(),
                             ) {
-                                Text(if (PersianDigits.isPersian()) "بستن" else "Dismiss", color = Color(0xFFA1A1AA))
+                                Text(if (PersianDigits.isPersian()) "بستن" else "Dismiss", color = Oryvex.mutedForeground)
                             }
                         }
                     }

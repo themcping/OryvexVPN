@@ -1,4 +1,4 @@
-// Checks GitHub Releases for a newer Bridge and installs it when the user asks.
+// Checks GitHub Releases for a newer OryvexVPN and installs it when the user asks.
 import { spawn } from 'node:child_process'
 import { app } from 'electron'
 import type { UpdateStatus } from '../shared/types'
@@ -28,16 +28,11 @@ export interface Release {
   sha256?: string
 }
 
-/** The latest release, asked over `get`. */
-export async function latestRelease(get: Fetcher): Promise<Release> {
-  const res = await get(`https://api.github.com/repos/${REPO}/releases/latest`, {
-    headers: { Accept: 'application/vnd.github+json', 'User-Agent': `OryvexVPN/${app.getVersion()}` }
-  })
-  if (!res.ok) throw new Error(`GitHub answered HTTP ${res.status}`)
-  const r = (await res.json()) as GithubRelease
+function toRelease(r: GithubRelease): Release {
   const version = r.tag_name.replace(/^v/, '')
-  // Bridge Setup installs silently too (/S); releases before 0.6.11 also had Bridge-Update-<version>.exe.
-  const asset = r.assets.find((a) => /^(OryvexVPN|Bridge)[ .]Setup.*\.exe$/i.test(a.name)) ?? r.assets.find((a) => /\.exe$/i.test(a.name))
+  const asset =
+    r.assets.find((a) => /^(OryvexVPN|Bridge)[ .]Setup.*\.exe$/i.test(a.name)) ??
+    r.assets.find((a) => /\.exe$/i.test(a.name))
   return {
     version,
     title: r.name || `OryvexVPN ${version}`,
@@ -49,14 +44,40 @@ export async function latestRelease(get: Fetcher): Promise<Release> {
   }
 }
 
+/** The latest release, asked over `get`. Falls back to /releases?per_page=1 if /releases/latest returns 404. */
+export async function latestRelease(get: Fetcher): Promise<Release | null> {
+  const headers = { Accept: 'application/vnd.github+json', 'User-Agent': `OryvexVPN/${app.getVersion()}` }
+  const res = await get(`https://api.github.com/repos/${REPO}/releases/latest`, { headers })
+  if (res.ok) {
+    return toRelease((await res.json()) as GithubRelease)
+  }
+  if (res.status === 404) {
+    const listRes = await get(`https://api.github.com/repos/${REPO}/releases?per_page=5`, { headers })
+    if (listRes.status === 404) return null
+    if (!listRes.ok) throw new Error(`GitHub answered HTTP ${listRes.status}`)
+    const list = (await listRes.json()) as GithubRelease[]
+    const candidate = list.find((r) => !r.draft)
+    return candidate ? toRelease(candidate) : null
+  }
+  throw new Error(`GitHub answered HTTP ${res.status}`)
+}
+
 /** Asks GitHub for the latest release. Returns the update when it is newer than this build. */
 export async function checkForUpdate(get: Fetcher, current = app.getVersion()): Promise<UpdateStatus> {
   const update = await latestRelease(get)
-  return { state: isNewer(update.version, current) ? 'available' : 'latest', current, checkedAt: Date.now(), ...(isNewer(update.version, current) ? { update } : {}) }
+  if (!update) {
+    return { state: 'latest', current, checkedAt: Date.now() }
+  }
+  return {
+    state: isNewer(update.version, current) ? 'available' : 'latest',
+    current,
+    checkedAt: Date.now(),
+    ...(isNewer(update.version, current) ? { update } : {})
+  }
 }
 
 /**
- * Runs the installer silently over the current install and starts Bridge again afterwards
+ * Runs the installer silently over the current install and starts OryvexVPN again afterwards
  * (electron-builder's NSIS supports /S and --force-run). The caller quits the app right after.
  */
 export function runInstaller(file: string): void {

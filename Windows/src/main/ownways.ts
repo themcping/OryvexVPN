@@ -368,7 +368,7 @@ export class OwnWays {
     this.save({ google: { ids: this.read().google?.ids ?? [], key } })
     const code = readFileSync(join(this.dir ?? '', 'Code.gs'), 'utf8')
     const mine = code.replace('const AUTH_KEY = "CHANGE_ME_TO_A_STRONG_SECRET";', `const AUTH_KEY = "${key}";`)
-    if (mine === code) throw new Error('The script in this version of Bridge is damaged; reinstall Bridge')
+    if (mine === code) throw new Error('The script in this version of OryvexVPN is damaged; reinstall OryvexVPN')
     return mine
   }
 
@@ -376,7 +376,7 @@ export class OwnWays {
     const ids = scriptIds(text)
     if (!ids.length) throw new Error("This isn't the address Google shows after Deploy")
     const key = this.read().google?.key
-    if (!key) throw new Error('Copy the script first: it holds a key that Bridge needs')
+    if (!key) throw new Error('Copy the script first: it holds a key that OryvexVPN needs')
     this.save({ google: { ids, key } })
     return { scripts: ids.length, trusted: !!this.googleCa() && this.caTrusted }
   }
@@ -400,7 +400,7 @@ export class OwnWays {
   /** Windows asks the user itself before it trusts a new certificate. Only on the user's own click. */
   async setCert(install: boolean): Promise<boolean> {
     const exe = this.googleExe
-    if (!exe || !existsSync(exe)) throw new Error('The Google relay (mhrv-rs.exe) is missing; reinstall Bridge')
+    if (!exe || !existsSync(exe)) throw new Error('The Google relay (mhrv-rs.exe) is missing; reinstall OryvexVPN')
     const text = await new Promise<string>((resolve) =>
       execFile(exe, ['-c', this.googleConfig(0, 0), install ? '--install-cert' : '--remove-cert'], { windowsHide: true, timeout: 120_000 }, (_, out, err) => resolve(`${out}${err}`))
     )
@@ -446,7 +446,7 @@ export class OwnWays {
 
   private async openGoogle(o: OpenOptions): Promise<Opened> {
     const exe = this.googleExe
-    if (!exe || !existsSync(exe)) throw new Error('The Google relay (mhrv-rs.exe) is missing; reinstall Bridge')
+    if (!exe || !existsSync(exe)) throw new Error('The Google relay (mhrv-rs.exe) is missing; reinstall OryvexVPN')
     if (!this.read().google?.ids.length) throw new Error('Set up the Google relay first, on the Free page')
     const inner = await freePort()
     // What Google answers when the address, or who may open it, is wrong: waiting longer changes nothing.
@@ -516,7 +516,7 @@ export class OwnWays {
 
   private async openDns(o: OpenOptions): Promise<Opened> {
     const exe = this.dnsExe
-    if (!exe || !existsSync(exe)) throw new Error('The DNS tunnel (masterdnsvpn.exe) is missing; reinstall Bridge')
+    if (!exe || !existsSync(exe)) throw new Error('The DNS tunnel (masterdnsvpn.exe) is missing; reinstall OryvexVPN')
     let { dns } = this.read()
     if (!dns) throw new Error('Set up the DNS tunnel first, on the Free page')
     if (!dns.resolvers?.length || Date.now() - (dns.foundAt ?? 0) > 24 * 3600_000) {
@@ -531,7 +531,7 @@ export class OwnWays {
     let config = readFileSync(join(this.dir!, 'masterdnsvpn.toml'), 'utf8')
     for (const [key, value] of Object.entries(set)) {
       const line = new RegExp(`^${key}\\s*=.*$`, 'm')
-      if (!line.test(config)) throw new Error("The DNS tunnel's settings in this version of Bridge are damaged; reinstall Bridge")
+      if (!line.test(config)) throw new Error("The DNS tunnel's settings in this version of OryvexVPN are damaged; reinstall OryvexVPN")
       config = config.replace(line, () => `${key} = ${value}`)
     }
     writeFileSync(join(run, 'client_config.toml'), config)
@@ -573,7 +573,7 @@ export class OwnWays {
 export function dnsServerScript(domain: string): string {
   const d = dnsFrom({ domain, key: 'x'.repeat(32) }).domain
   return `#!/bin/bash
-# The server of Bridge's DNS tunnel (MasterDnsVPN ${DNS_SERVER.version}), for ${d}
+# The server of OryvexVPN's DNS tunnel (MasterDnsVPN ${DNS_SERVER.version}), for ${d}
 set -euo pipefail
 [ "$(id -u)" = 0 ] || { echo "Run this as root (sudo -i)"; exit 1; }
 case "$(uname -m)" in
@@ -624,7 +624,7 @@ sleep 2
 systemctl is-active --quiet bridge-dns || { journalctl -u bridge-dns -n 20 --no-pager; exit 1; }
 key=$(tr -d '\\r\\n' < /opt/bridge-dns/encrypt_key.txt)
 echo
-echo "Ready. Paste this link in Bridge:"
+echo "Ready. Paste this link in OryvexVPN:"
 echo "oryvex://dns/$(printf '{"d":"${d}","k":"%s"}' "$key" | base64 -w0 | tr '+/' '-_' | tr -d '=')"
 `
 }

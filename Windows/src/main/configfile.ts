@@ -219,7 +219,7 @@ export function linksFromConfigFile(text: string): string[] {
 /** Why a downloaded body has no servers in it, in words the user can act on. */
 export function noLinksReason(text: string): string {
   const body = text.trim()
-  if (/^<(!doctype|html)/i.test(body)) return "This address is a web page, not a subscription. If it is a panel, copy the subscription link from inside it; Bridge couldn't find one by itself"
-  if (/"(wireguard|WireGuard)"/.test(body)) return "This subscription only has WireGuard (WARP) configs, which Bridge doesn't import. Use Bridge's Free WARP instead"
+  if (/^<(!doctype|html)/i.test(body)) return "This address is a web page, not a subscription. If it is a panel, copy the subscription link from inside it; OryvexVPN couldn't find one by itself"
+  if (/"(wireguard|WireGuard)"/.test(body)) return "This subscription only has WireGuard (WARP) configs, which OryvexVPN doesn't import. Use OryvexVPN's Free WARP instead"
   return 'The subscription returned no share links'
 }

@@ -1133,7 +1133,7 @@ class AppModel(context: Context) {
                         // The countries came with the sign-in (Proton.Login keeps them), so no second way is opened for them.
                         offered = offered - WayKind.Proton
                         findPlaces(WayKind.Proton)
-                        android.widget.Toast.makeText(app, app.getString(R.string.proton_signed_in_toast), android.widget.Toast.LENGTH_SHORT).show()
+                        com.muvixo.oryvexvpn.ui.OryvexToast.show(app.getString(R.string.proton_signed_in_toast), com.muvixo.oryvexvpn.ui.OryvexToastKind.Success)
                         // Signed in: Proton VPN is what the user came for, as with Firefox VPN.
                         val id = Ways.idOf(WayKind.Proton)
                         if (selected == id) wayChanged(WayKind.Proton) else pickWay(id)

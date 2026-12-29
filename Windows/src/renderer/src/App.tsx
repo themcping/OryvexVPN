@@ -1,14 +1,14 @@
 import { TitleBar } from './components/TitleBar'
 import { getOryvexTheme } from '../../shared/themes'
 import { useCallback, useEffect, useRef, useState, type ReactElement, type ReactNode } from 'react'
-import { ArrowDown, ArrowUp, Download, PanelLeftClose, PanelLeftOpen } from 'lucide-react'
-import { Planet, PlugsConnected, ShieldCheck, SlidersHorizontal, SquaresFour, TerminalWindow, Wrench, type Icon as PhosphorIcon } from '@phosphor-icons/react'
+import { ArrowDown, ArrowUp, Download, Sliders, Zap } from 'lucide-react'
+import { Planet, PlugsConnected, ShareNetwork, ShieldCheck, SlidersHorizontal, SquaresFour, TerminalWindow, Wrench, type Icon as PhosphorIcon } from '@phosphor-icons/react'
 import { toast } from 'sonner'
 import type { AppState, CoreStatus, DiagnosticAlert, DiagnosticAlertActionId, LogLine, TrafficStats, UpdateStatus } from '../../shared/types'
 import { errorMessage, speed } from './format'
 import { cn } from '@/lib/utils'
-import { isRtl, setLanguage, t } from './i18n'
-import { OryvexLogo, Flag, StatusDot, WarpMark, warpLocation, type Tone } from '@/components/common'
+import { setLanguage, t } from './i18n'
+import { Flag, StatusDot, WarpMark, warpLocation, type Tone } from '@/components/common'
 import { hopName } from '@/components/Ways'
 import { Toaster } from '@/components/ui/misc'
 import { TelegramInvite } from '@/components/TelegramInvite'
@@ -22,11 +22,12 @@ import { Free } from './pages/Free'
 import { Apps } from './pages/Apps'
 import { Logs } from './pages/Logs'
 import { Tools } from './pages/Tools'
+import { RemoteSharePage } from './pages/RemoteShare'
 import { SettingsPage } from './pages/Settings'
 
 export const api = window.oryvex
 
-export type Page = 'home' | 'free' | 'servers' | 'apps' | 'tools' | 'logs' | 'settings'
+export type Page = 'home' | 'free' | 'servers' | 'apps' | 'share' | 'tools' | 'logs' | 'settings'
 
 export interface PageProps {
   state: AppState
@@ -42,18 +43,18 @@ export interface PageProps {
   tab?: string
 }
 
-/** The sidebar's pages. Phosphor icons: outline normally, filled for the page you're on (Lucide has no filled set). */
+/** OryvexVPN Top Navigation pages (including dedicated Remote Share section). */
 const NAV: { id: Page; label: string; icon: PhosphorIcon }[] = [
   { id: 'home', label: 'Home', icon: ShieldCheck },
   { id: 'free', label: 'Connections', icon: PlugsConnected },
   { id: 'servers', label: 'Nodes', icon: Planet },
   { id: 'apps', label: 'App Routing', icon: SquaresFour },
+  { id: 'share', label: 'Remote Share', icon: ShareNetwork },
   { id: 'tools', label: 'Toolkit', icon: Wrench },
   { id: 'logs', label: 'Activity', icon: TerminalWindow },
   { id: 'settings', label: 'Settings', icon: SlidersHorizontal }
 ]
 
-/** One place that turns core status into what the user sees: a tone and a short label. */
 export function connectionSummary(status: CoreStatus): {
   tone: Tone
   label: string
@@ -67,73 +68,16 @@ export function connectionSummary(status: CoreStatus): {
   return { tone: 'muted', label: t('Not connected') }
 }
 
-const COLLAPSED_KEY = 'oryvex.sidebarCollapsed'
-
-/** The sidebar's collapsed state, remembered in this window's storage (a convenience only). */
-/** Below this window width the sidebar collapses on its own, to leave the page room. */
-const NARROW = '(max-width: 960px)'
-
-/**
- * The sidebar's collapsed state: the user's choice, remembered in this window's storage (a
- * convenience only), except in a narrow window, where it starts collapsed and can be opened for
- * the moment without changing that choice.
- */
-function useCollapsed(): [boolean, () => void] {
-  const [narrow, setNarrow] = useState(() => window.matchMedia(NARROW).matches)
-  const [narrowOpen, setNarrowOpen] = useState(false)
-  useEffect(() => {
-    const mq = window.matchMedia(NARROW)
-    const onChange = () => {
-      setNarrow(mq.matches)
-      setNarrowOpen(false)
-    }
-    mq.addEventListener('change', onChange)
-    return () => mq.removeEventListener('change', onChange)
-  }, [])
-  const [collapsed, setCollapsed] = useState(() => {
-    try {
-      return localStorage.getItem(COLLAPSED_KEY) === '1'
-    } catch {
-      return false
-    }
-  })
-  const toggle = useCallback(() => {
-    if (window.matchMedia(NARROW).matches) return setNarrowOpen((o) => !o)
-    setCollapsed((c) => {
-      try {
-        localStorage.setItem(COLLAPSED_KEY, c ? '0' : '1')
-      } catch {
-        // Not remembered; it still toggles.
-      }
-      return !c
-    })
-  }, [])
-  // Ctrl+B, as in editors.
-  useEffect(() => {
-    const onKey = (e: KeyboardEvent) => {
-      if ((e.ctrlKey || e.metaKey) && !e.shiftKey && !e.altKey && e.key.toLowerCase() === 'b') {
-        e.preventDefault()
-        toggle()
-      }
-    }
-    window.addEventListener('keydown', onKey)
-    return () => window.removeEventListener('keydown', onKey)
-  }, [toggle])
-  return [narrow ? !narrowOpen : collapsed, toggle]
-}
-
-/** In the collapsed sidebar, a label shows as a tooltip to the right instead. */
 function SideTip({ show, label, children }: { show: boolean; label: ReactNode; children: ReactElement }) {
   if (!show) return children
   return (
     <Tooltip>
       <TooltipTrigger asChild>{children}</TooltipTrigger>
-      <TooltipContent side={isRtl() ? 'left' : 'right'}>{label}</TooltipContent>
+      <TooltipContent side="bottom">{label}</TooltipContent>
     </Tooltip>
   )
 }
 
-/** Error notifications stay a while, can be closed, and open the log. */
 function errorToast(openLogs: () => void) {
   return { duration: 8000, closeButton: true, action: { label: t('Logs'), onClick: openLogs } }
 }
@@ -141,10 +85,8 @@ function errorToast(openLogs: () => void) {
 export function App() {
   const [page, setPage] = useState<Page>('home')
   const [tab, setTab] = useState<string>()
-  // The Dashboard shows a failed connect itself; elsewhere a toast says so.
   const pageRef = useRef(page)
   pageRef.current = page
-  const [collapsed, toggleCollapsed] = useCollapsed()
   const [state, setState] = useState<AppState>()
   const [status, setStatus] = useState<CoreStatus>({ state: 'stopped' })
   const [stats, setStats] = useState<TrafficStats>()
@@ -169,7 +111,6 @@ export function App() {
       }),
       api.onStats(setStats),
       api.onLogs((lines) => setLogs((prev) => [...prev, ...lines].slice(-1000))),
-      // Back from the tray: what changed while the window was hidden.
       api.onResync(() => {
         void api.getStatus().then((s) => {
           setStatus(s)
@@ -180,7 +121,6 @@ export function App() {
       api.onUpdate(setUpdate),
       api.onDiagnosticAlert((alert) => {
         setAlertQueue((prev) => {
-          // Deduplicate identical consecutive alerts in the queue.
           if (prev.length && prev[prev.length - 1].code === alert.code) return [...prev.slice(0, -1), alert]
           return [...prev, alert].slice(-5)
         })
@@ -239,7 +179,10 @@ export function App() {
     root.style.setProperty('--oryvex-hi', preset.hi)
     root.style.setProperty('--oryvex-deep', preset.deep)
     root.style.setProperty('--primary', preset.primary)
+    root.style.setProperty('--brand', preset.hi)
     root.style.setProperty('--ring', preset.hi)
+    root.style.setProperty('--sidebar-primary', preset.primary)
+    root.style.setProperty('--sidebar-ring', preset.hi)
   }, [state?.settings.oryvexTheme])
 
   if (!state) return <div className="text-muted-foreground p-10">{t('Loading…')}</div>
@@ -264,121 +207,44 @@ export function App() {
 
   return (
     <TooltipProvider delayDuration={300}>
-      <div className="flex h-screen flex-col overflow-hidden bg-[#0B0F17]">
-        <TitleBar status={status.state} />
-        <div className="flex min-h-0 flex-1 overflow-hidden">
-        <aside className={cn('bg-sidebar border-sidebar-border flex shrink-0 flex-col overflow-hidden border-e py-4 transition-[width] duration-200 ease-out', collapsed ? 'w-16 px-2' : 'w-56 px-3')}>
-          {collapsed ? (
-            // Collapsed: just the logo; hovering it turns it into the expand button.
-            <div className="mb-6 flex justify-center">
-              <Tooltip>
-                <TooltipTrigger asChild>
-                  <button
-                    onClick={toggleCollapsed}
-                    aria-label={t('Expand sidebar')}
-                    className="group/logo hover:bg-sidebar-accent relative flex size-10 cursor-pointer items-center justify-center rounded-lg transition-colors"
-                  >
-                    <OryvexLogo className="size-8 transition-opacity duration-150 group-hover/logo:opacity-0 group-focus-visible/logo:opacity-0" />
-                    <PanelLeftOpen className="text-foreground absolute size-4 opacity-0 transition-opacity duration-150 group-hover/logo:opacity-100 group-focus-visible/logo:opacity-100" />
-                  </button>
-                </TooltipTrigger>
-                <TooltipContent side={isRtl() ? 'left' : 'right'}>{t('Expand (Ctrl+B)')}</TooltipContent>
-              </Tooltip>
-            </div>
-          ) : (
-            <div className="mb-6 flex items-center gap-2.5 px-2">
-              <OryvexLogo className="size-8 drop-shadow-[0_4px_14px_color-mix(in_oklch,var(--primary)_40%,transparent)]" />
-              <div className="min-w-0 flex-1 leading-tight">
-                <div className="text-[15px] font-semibold tracking-[-0.02em]">{t('Bridge')}</div>
-                {update.current && <div className="text-muted-foreground tabular text-[11px]" dir="ltr">v{update.current}</div>}
-              </div>
-              <Tooltip>
-                <TooltipTrigger asChild>
-                  <button
-                    onClick={toggleCollapsed}
-                    aria-label={t('Collapse sidebar')}
-                    className="text-muted-foreground hover:text-foreground hover:bg-sidebar-accent flex size-7 shrink-0 cursor-pointer items-center justify-center rounded-md transition-colors"
-                  >
-                    <PanelLeftClose className="size-4" />
-                  </button>
-                </TooltipTrigger>
-                <TooltipContent side={isRtl() ? 'left' : 'right'}>{t('Collapse (Ctrl+B)')}</TooltipContent>
-              </Tooltip>
-            </div>
-          )}
+      <div className="flex h-screen flex-col overflow-hidden bg-background">
+        <TitleBar status={status.state} version={update.current} />
 
-          <nav className="flex flex-col gap-1">
-            {NAV.map(({ id, label, icon: Icon }) => (
-              <SideTip key={id} show={collapsed} label={t(label)}>
+        {/* OryvexVPN Top Pill Navigation Header */}
+        <nav className="flex shrink-0 items-center justify-between gap-3 border-b border-border bg-[#0E1420] px-5 py-2 overflow-x-auto">
+          <div className="flex items-center gap-1.5">
+            {NAV.map(({ id, label, icon: Icon }) => {
+              const active = page === id
+              return (
                 <button
+                  key={id}
+                  type="button"
                   onClick={() => props.go(id)}
-                  aria-label={t(label)}
                   className={cn(
-                    'text-sidebar-foreground/75 hover:bg-sidebar-accent hover:text-foreground flex h-10 cursor-pointer items-center gap-3 rounded-lg text-sm font-medium whitespace-nowrap transition-colors',
-                    collapsed ? 'justify-center px-0' : 'px-3',
-                    // The current page: a neutral pill, white text and a filled white icon.
-                    page === id && 'bg-sidebar-accent hover:bg-sidebar-accent text-foreground shadow-[inset_0_1px_0_oklch(1_0_0/5%)]'
+                    'flex h-9 cursor-pointer items-center gap-2 rounded-xl px-3 text-xs font-semibold whitespace-nowrap transition-colors',
+                    active
+                      ? 'bg-primary text-primary-foreground'
+                      : 'text-slate-300 hover:bg-muted hover:text-white'
                   )}
                 >
-                  <Icon className="size-[19px] shrink-0" weight={page === id ? 'fill' : 'regular'} />
-                  {!collapsed && t(label)}
+                  <Icon className={cn('size-[17px] shrink-0', !active && 'text-brand')} weight={active ? 'fill' : 'regular'} />
+                  <span>{t(label)}</span>
                 </button>
-              </SideTip>
-            ))}
-          </nav>
-
-          <div className="mt-auto flex flex-col gap-2">
-            <UpdateCard update={update} run={run} collapsed={collapsed} />
-            {collapsed ? (
-              <SideTip
-                show
-                label={
-                  <span>
-                    {summary.label}
-                    {server ? ` · ${server.name}` : ''}
-                    {status.state === 'running' && stats ? ` · ↓ ${speed(stats.downSpeed)}` : ''}
-                  </span>
-                }
-              >
-                <button
-                  onClick={() => setPage('home')}
-                  aria-label={summary.label}
-                  className="bg-card hover:border-brand/40 flex h-11 cursor-pointer items-center justify-center rounded-lg border transition-colors"
-                >
-                  <StatusDot tone={summary.tone} pulse={summary.tone === 'primary'} />
-                </button>
-              </SideTip>
-            ) : (
-              <button onClick={() => setPage('home')} className="bg-card hover:border-brand/40 flex cursor-pointer flex-col gap-1 rounded-lg border p-3 text-start transition-colors">
-                <div className="flex items-center gap-2 text-sm font-medium">
-                  <StatusDot tone={summary.tone} pulse={summary.tone === 'primary'} />
-                  {summary.label}
-                </div>
-                <div className="text-muted-foreground flex min-w-0 items-center gap-1.5 text-xs">
-                  {status.state === 'running' &&
-                    (status.warp ? (
-                      <WarpMark code={status.exit?.countryCode ?? warpLocation(state.settings.warpPsiphon)} />
-                    ) : (
-                      status.exit && <Flag code={status.exit.countryCode} className="h-3 w-4" />
-                    ))}
-                  <span className="truncate">{server ? (server.way ? (server.way.hops.length ? server.way.hops : (status.hops ?? [])).map((h) => hopName(h, state.servers)).join(' + ') || (server.protocol === 'autofree' ? t('Auto connection') : t('Emergency mode')) : server.name) : t('No server selected')}</span>
-                </div>
-                {status.state === 'running' && (
-                  <div className="tabular mt-1.5 grid grid-cols-2 gap-2 border-t pt-2 text-xs">
-                    <span className="flex items-center gap-1" title={t('Download speed')}>
-                      <ArrowDown className="text-brand size-3.5" />
-                      {stats ? speed(stats.downSpeed) : '-'}
-                    </span>
-                    <span className="flex items-center gap-1" title={t('Upload speed')}>
-                      <ArrowUp className="text-muted-foreground size-3.5" />
-                      {stats ? speed(stats.upSpeed) : '-'}
-                    </span>
-                  </div>
-                )}
-              </button>
-            )}
+              )
+            })}
           </div>
-        </aside>
+          <div className="hidden xl:flex items-center gap-2 shrink-0">
+            <button
+              type="button"
+              onClick={() => props.go('tools')}
+              className="flex h-8 cursor-pointer items-center gap-1.5 rounded-lg border border-primary/45 bg-muted px-3 text-[11px] font-semibold text-brand hover:bg-secondary transition-colors"
+            >
+              <Zap className="size-3.5 text-brand" />
+              <span>{t('Auto Scan Endpoint')}</span>
+            </button>
+            <UpdateCard update={update} run={run} collapsed />
+          </div>
+        </nav>
 
         <main className="min-w-0 flex-1 overflow-x-hidden overflow-y-auto">
           <div key={page} className="animate-page-in mx-auto max-w-5xl px-8 pt-5 pb-7">
@@ -386,12 +252,65 @@ export function App() {
             {page === 'free' && <Free {...props} />}
             {page === 'servers' && <Servers {...props} />}
             {page === 'apps' && <Apps {...props} />}
+            {page === 'share' && <RemoteSharePage {...props} />}
             {page === 'logs' && <Logs {...props} />}
             {page === 'tools' && <Tools {...props} />}
             {page === 'settings' && <SettingsPage {...props} />}
           </div>
         </main>
-        </div>
+
+        {/* OryvexVPN Bottom Telemetry & Quick-Action Footer */}
+        <footer className="flex h-11 shrink-0 items-center justify-between gap-4 border-t border-border bg-[#080C14] px-5 text-xs">
+          <button
+            type="button"
+            onClick={() => setPage('home')}
+            className="flex min-w-0 cursor-pointer items-center gap-2.5 text-start hover:opacity-90"
+          >
+            <StatusDot tone={summary.tone} pulse={summary.tone === 'primary'} />
+            <span className="font-semibold text-slate-100 whitespace-nowrap">{summary.label}</span>
+            <span className="text-slate-600">•</span>
+            <div className="flex min-w-0 items-center gap-1.5 text-slate-400">
+              {status.state === 'running' &&
+                (status.warp ? (
+                  <WarpMark code={status.exit?.countryCode ?? warpLocation(state.settings.warpPsiphon)} />
+                ) : (
+                  status.exit && <Flag code={status.exit.countryCode} className="h-3 w-4" />
+                ))}
+              <span className="truncate max-w-[220px]">
+                {server
+                  ? server.way
+                    ? (server.way.hops.length ? server.way.hops : (status.hops ?? [])).map((h) => hopName(h, state.servers)).join(' + ') ||
+                      (server.protocol === 'autofree' ? t('Auto connection') : t('Emergency mode'))
+                    : server.name
+                  : t('No server selected')}
+              </span>
+            </div>
+          </button>
+
+          <div className="flex items-center gap-4 shrink-0">
+            {status.state === 'running' && (
+              <div className="tabular flex items-center gap-3 text-[11px] text-slate-300">
+                <span className="flex items-center gap-1" title={t('Download speed')}>
+                  <ArrowDown className="size-3.5 text-brand" />
+                  {stats ? speed(stats.downSpeed) : '-'}
+                </span>
+                <span className="flex items-center gap-1" title={t('Upload speed')}>
+                  <ArrowUp className="size-3.5 text-slate-400" />
+                  {stats ? speed(stats.upSpeed) : '-'}
+                </span>
+              </div>
+            )}
+            <button
+              type="button"
+              onClick={() => props.go('settings')}
+              className="hidden sm:inline-flex cursor-pointer items-center gap-1.5 rounded-md border border-border bg-card px-2.5 py-1 text-[11px] text-slate-300 hover:text-white hover:border-primary/50 transition-colors"
+            >
+              <Sliders className="size-3 text-brand" />
+              <span>{t('Connection Settings')}</span>
+            </button>
+            <span className="text-[11px] text-slate-500 whitespace-nowrap">OryvexVPN • Muvixo</span>
+          </div>
+        </footer>
       </div>
       <Toaster />
       <TelegramInvite />
@@ -400,7 +319,6 @@ export function App() {
   )
 }
 
-/** Shown in the sidebar while a new Bridge version is available, downloading or installing. */
 function UpdateCard({ update, run, collapsed }: { update: UpdateStatus; run: PageProps['run']; collapsed: boolean }) {
   const u = update.update
   if (!u || !['available', 'downloading', 'installing'].includes(update.state)) return null
@@ -408,15 +326,15 @@ function UpdateCard({ update, run, collapsed }: { update: UpdateStatus; run: Pag
   if (collapsed) {
     const busy = update.state !== 'available'
     return (
-      <SideTip show label={busy ? t('Updating to Bridge {version}… {pct}%', { version: u.version, pct }) : t('Bridge {version} is available: install and restart', { version: u.version })}>
+      <SideTip show label={busy ? t('Updating to OryvexVPN {version}… {pct}%', { version: u.version, pct }) : t('OryvexVPN {version} is available: install and restart', { version: u.version })}>
         <button
           disabled={busy}
           onClick={() => run(() => api.installUpdate())}
           aria-label={t('Install update')}
-          className="border-brand/30 bg-primary/8 text-brand relative flex h-10 cursor-pointer items-center justify-center rounded-lg border disabled:cursor-default"
+          className="border-brand/30 bg-primary/8 text-brand relative flex h-8 w-8 cursor-pointer items-center justify-center rounded-lg border disabled:cursor-default"
         >
           <Download className={cn('size-4', busy && 'animate-pulse')} />
-          <span className="bg-primary absolute top-1.5 end-1.5 size-2 rounded-full" />
+          <span className="bg-primary absolute top-1 end-1 size-1.5 rounded-full" />
         </button>
       </SideTip>
     )
@@ -428,9 +346,9 @@ function UpdateCard({ update, run, collapsed }: { update: UpdateStatus; run: Pag
         {t('Update available')}
       </div>
       <div className="text-muted-foreground mt-0.5 flex items-center justify-between gap-2">
-        <span>{t('Bridge')}{" "}{u.version}</span>
+        <span>OryvexVPN {u.version}</span>
         <button className="hover:text-brand cursor-pointer underline-offset-2 hover:underline" onClick={() => run(() => api.openUpdatePage())}>
-          {t('What\'s new')}
+          {t("What's new")}
         </button>
       </div>
       {update.state === 'available' ? (
@@ -440,7 +358,7 @@ function UpdateCard({ update, run, collapsed }: { update: UpdateStatus; run: Pag
       ) : (
         <>
           <Progress value={pct} className="mt-2.5" />
-          <div className="text-muted-foreground tabular mt-1.5">{update.state === 'installing' ? t('Installing, Bridge will reopen…') : `Downloading… ${pct}%`}</div>
+          <div className="text-muted-foreground tabular mt-1.5">{update.state === 'installing' ? t('Installing, OryvexVPN will reopen…') : `Downloading… ${pct}%`}</div>
         </>
       )}
     </div>

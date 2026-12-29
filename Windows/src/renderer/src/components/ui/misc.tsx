@@ -1,13 +1,9 @@
-// Small shadcn/ui primitives: Separator, ScrollArea, Collapsible, Alert, Toaster.
 import * as React from 'react'
-import { CircleAlert, CircleCheck, Info, TriangleAlert } from 'lucide-react'
 import * as SeparatorPrimitive from '@radix-ui/react-separator'
-import * as ScrollAreaPrimitive from '@radix-ui/react-scroll-area'
-import * as CollapsiblePrimitive from '@radix-ui/react-collapsible'
-import { cva, type VariantProps } from 'class-variance-authority'
-import { Toaster as Sonner } from 'sonner'
+import * as TabsPrimitive from '@radix-ui/react-tabs'
+import { CircleCheck, CircleX, Info, TriangleAlert, Loader2 } from 'lucide-react'
+import { Toaster as Sonner, type ToasterProps } from 'sonner'
 import { cn } from '@/lib/utils'
-import { isRtl } from '@/i18n'
 
 function Separator({ className, orientation = 'horizontal', decorative = true, ...props }: React.ComponentProps<typeof SeparatorPrimitive.Root>) {
   return (
@@ -15,86 +11,78 @@ function Separator({ className, orientation = 'horizontal', decorative = true, .
       data-slot="separator"
       decorative={decorative}
       orientation={orientation}
-      className={cn('bg-border shrink-0 data-[orientation=horizontal]:h-px data-[orientation=horizontal]:w-full data-[orientation=vertical]:h-full data-[orientation=vertical]:w-px', className)}
+      className={cn(
+        'bg-border shrink-0 data-[orientation=horizontal]:h-px data-[orientation=horizontal]:w-full data-[orientation=vertical]:h-full data-[orientation=vertical]:w-px',
+        className
+      )}
       {...props}
     />
   )
 }
 
-function ScrollArea({ className, children, viewportRef, ...props }: React.ComponentProps<typeof ScrollAreaPrimitive.Root> & { viewportRef?: React.Ref<HTMLDivElement> }) {
+function Tabs({ className, ...props }: React.ComponentProps<typeof TabsPrimitive.Root>) {
+  return <TabsPrimitive.Root data-slot="tabs" className={cn('flex flex-col gap-2', className)} {...props} />
+}
+
+function TabsList({ className, ...props }: React.ComponentProps<typeof TabsPrimitive.List>) {
   return (
-    <ScrollAreaPrimitive.Root dir={isRtl() ? 'rtl' : 'ltr'} data-slot="scroll-area" className={cn('relative overflow-hidden', className)} {...props}>
-      <ScrollAreaPrimitive.Viewport ref={viewportRef} data-slot="scroll-area-viewport" className="size-full rounded-[inherit] outline-none">
-        {children}
-      </ScrollAreaPrimitive.Viewport>
-      <ScrollAreaPrimitive.ScrollAreaScrollbar orientation="vertical" className="flex h-full w-2.5 touch-none border-s border-s-transparent p-px transition-colors select-none">
-        <ScrollAreaPrimitive.ScrollAreaThumb className="bg-foreground/15 relative flex-1 rounded-full" />
-      </ScrollAreaPrimitive.ScrollAreaScrollbar>
-      <ScrollAreaPrimitive.Corner />
-    </ScrollAreaPrimitive.Root>
+    <TabsPrimitive.List
+      data-slot="tabs-list"
+      className={cn('bg-muted text-muted-foreground inline-flex h-9 w-fit items-center justify-center rounded-lg p-[3px]', className)}
+      {...props}
+    />
   )
 }
 
-const Collapsible = CollapsiblePrimitive.Root
-const CollapsibleTrigger = CollapsiblePrimitive.Trigger
-const CollapsibleContent = CollapsiblePrimitive.Content
-
-const alertVariants = cva(
-  'relative w-full rounded-lg border px-4 py-3 text-sm grid has-[>svg]:grid-cols-[calc(var(--spacing)*4)_1fr] grid-cols-[0_1fr] has-[>svg]:gap-x-3 gap-y-0.5 items-start [&>svg]:size-4 [&>svg]:translate-y-0.5 [&>svg]:text-current',
-  {
-    variants: {
-      variant: {
-        default: 'bg-card text-card-foreground',
-        primary: 'border-brand/30 bg-primary/8 text-brand [&_[data-slot=alert-description]]:text-foreground/80',
-        warning: 'border-warning/30 bg-warning/8 text-warning [&_[data-slot=alert-description]]:text-foreground/80',
-        destructive: 'border-destructive/30 bg-destructive/8 text-destructive [&_[data-slot=alert-description]]:text-foreground/80'
-      }
-    },
-    defaultVariants: { variant: 'default' }
-  }
-)
-
-function Alert({ className, variant, ...props }: React.ComponentProps<'div'> & VariantProps<typeof alertVariants>) {
-  return <div data-slot="alert" role="alert" className={cn(alertVariants({ variant }), className)} {...props} />
+function TabsTrigger({ className, ...props }: React.ComponentProps<typeof TabsPrimitive.Trigger>) {
+  return (
+    <TabsPrimitive.Trigger
+      data-slot="tabs-trigger"
+      className={cn(
+        'data-[state=active]:bg-background data-[state=active]:text-foreground focus-visible:border-ring focus-visible:ring-ring/50 inline-flex h-[calc(100%-1px)] flex-1 cursor-pointer items-center justify-center gap-1.5 rounded-md border border-transparent px-3 py-1 text-sm font-medium whitespace-nowrap transition-[color,box-shadow] focus-visible:ring-[3px] disabled:pointer-events-none disabled:opacity-50 data-[state=active]:shadow-sm',
+        className
+      )}
+      {...props}
+    />
+  )
 }
 
-function AlertTitle({ className, ...props }: React.ComponentProps<'div'>) {
-  return <div data-slot="alert-title" className={cn('col-start-2 line-clamp-1 min-h-4 font-medium tracking-tight', className)} {...props} />
-}
-
-function AlertDescription({ className, ...props }: React.ComponentProps<'div'>) {
-  return <div data-slot="alert-description" className={cn('text-muted-foreground col-start-2 grid justify-items-start gap-1 text-sm [&_p]:leading-relaxed', className)} {...props} />
+function TabsContent({ className, ...props }: React.ComponentProps<typeof TabsPrimitive.Content>) {
+  return <TabsPrimitive.Content data-slot="tabs-content" className={cn('animate-page-in flex-1 outline-none', className)} {...props} />
 }
 
 /**
- * Notifications: a card like the rest of the app, with an icon in the message's color and an
- * optional action (errors offer "Logs"). Errors stay longer and can be closed.
+ * Custom OryvexVPN pill-shaped SweetAlert toast (dark slate #131B2E, crisp border,
+ * circular status outline icon, Vazirmatn + Geist font, smooth IN & OUT animation).
  */
-function Toaster(props: React.ComponentProps<typeof Sonner>) {
+function Toaster(props: ToasterProps) {
   return (
     <Sonner
       theme="dark"
-      position="bottom-right"
+      position="bottom-center"
+      expand={false}
       gap={10}
+      duration={3400}
       icons={{
-        success: <CircleCheck className="text-success size-[18px]" />,
-        error: <CircleAlert className="text-destructive size-[18px]" />,
-        warning: <TriangleAlert className="text-warning size-[18px]" />,
-        info: <Info className="text-brand size-[18px]" />
+        success: <CircleCheck className="size-5 shrink-0 text-[#22C55E]" strokeWidth={2.2} />,
+        error: <CircleX className="size-5 shrink-0 text-[#EF4444]" strokeWidth={2.2} />,
+        warning: <TriangleAlert className="size-5 shrink-0 text-[#F59E0B]" strokeWidth={2.2} />,
+        info: <Info className="size-5 shrink-0 text-brand" strokeWidth={2.2} />,
+        loading: <Loader2 className="size-5 shrink-0 animate-spin text-brand" strokeWidth={2.2} />
       }}
       toastOptions={{
         unstyled: true,
         classNames: {
           toast:
-            'group/toast bg-popover/95 text-popover-foreground flex w-[360px] items-start gap-3 rounded-xl border px-4 py-3 shadow-[inset_0_1px_0_oklch(1_0_0/5%),0_16px_40px_-12px_oklch(0_0_0/70%)] backdrop-blur-md',
-          error: 'border-destructive/30',
-          warning: 'border-warning/30',
-          icon: 'mt-px shrink-0',
-          content: 'min-w-0 flex-1 gap-0.5',
-          title: 'text-sm font-medium leading-snug line-clamp-4 break-words',
-          description: 'text-muted-foreground text-xs leading-relaxed',
-          actionButton: 'bg-secondary hover:bg-accent text-foreground ms-auto shrink-0 cursor-pointer rounded-md px-2.5 py-1 text-xs font-medium transition-colors',
-          closeButton: '!bg-popover !border-border !text-muted-foreground hover:!text-foreground'
+            'group flex items-center gap-3 rounded-full border border-[#1E293B] bg-[#131B2E] px-5 py-3 text-[13.5px] font-semibold text-[#F8FAFC] shadow-[0_14px_34px_rgba(0,0,0,0.55)] min-w-[240px] max-w-[440px]',
+          title: 'text-[13.5px] font-semibold leading-snug text-[#F8FAFC]',
+          description: 'text-xs font-normal text-[#94A3B8]',
+          actionButton:
+            'ms-auto shrink-0 cursor-pointer rounded-full bg-primary px-3 py-1 text-xs font-semibold text-white transition-opacity hover:opacity-90',
+          cancelButton:
+            'shrink-0 cursor-pointer rounded-full border border-[#1E293B] bg-[#1E293B] px-3 py-1 text-xs font-medium text-slate-200 hover:bg-[#334155]',
+          closeButton:
+            '!static !ms-1 !flex !size-6 !shrink-0 !items-center !justify-center !rounded-full !border-0 !bg-white/10 !text-slate-300 hover:!bg-white/20 hover:!text-white !transform-none'
         }
       }}
       {...props}
@@ -102,4 +90,4 @@ function Toaster(props: React.ComponentProps<typeof Sonner>) {
   )
 }
 
-export { Alert, AlertDescription, AlertTitle, Collapsible, CollapsibleContent, CollapsibleTrigger, ScrollArea, Separator, Toaster }
+export { Separator, Tabs, TabsContent, TabsList, TabsTrigger, Toaster }

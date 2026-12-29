@@ -68,7 +68,7 @@ export class FirefoxVpn {
   }
 
   private async start(): Promise<void> {
-    if (!this.installed) throw new Error('The Firefox VPN core (bridge-fox.exe) is missing; reinstall Bridge')
+    if (!this.installed) throw new Error('The Firefox VPN core (bridge-fox.exe) is missing; reinstall OryvexVPN')
     mkdirSync(this.dataDir, { recursive: true })
     const tokenFile = join(this.dataDir, 'local-api.token')
     const before = existsSync(tokenFile) ? statSync(tokenFile).mtimeMs : 0

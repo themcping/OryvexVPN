@@ -156,7 +156,7 @@ export function Home({ state, status, stats, run, go }: PageProps) {
             <AlertTitle>{t('{mode} needs administrator rights', { mode: t(mode.label) })}</AlertTitle>
             <AlertDescription>
               <div className="flex w-full flex-wrap items-center justify-between gap-3">
-                <span>{t('Bridge creates a network adapter in this mode. Restart Bridge as administrator, or switch to System Proxy / Proxy only.')}</span>
+                <span>{t('OryvexVPN creates a network adapter in this mode. Restart OryvexVPN as administrator, or switch to System Proxy / Proxy only.')}</span>
                 <Button size="sm" onClick={() => run(() => api.relaunchAsAdmin())}>
                   {t('Restart as admin')}
                 </Button>
@@ -168,8 +168,8 @@ export function Home({ state, status, stats, run, go }: PageProps) {
         {/* Connection hero, no box: the big power button with the status and key numbers under it
             on the left, the controls on the right. Columns follow the space the page really has (a
             container query), not the window size, and stack when it gets narrow. */}
-        <section className="@container">
-          <div className="grid gap-x-4 gap-y-6 @min-[640px]:grid-cols-2">
+        <section className="@container rounded-2xl border border-[#1E293B] bg-[#111827] p-5">
+          <div className="grid items-center gap-x-6 gap-y-6 @min-[640px]:grid-cols-2">
             <div className="flex min-w-0 flex-col items-center gap-4 text-center">
               <ConnectButton
                 look={state.settings.buttonStyle}
@@ -194,7 +194,7 @@ export function Home({ state, status, stats, run, go }: PageProps) {
                       <span>
                         {status.progress ? progressText(status.progress) : t('Connecting')}
                         {status.connectingAt && <span className="tabular text-muted-foreground/70"> · <Since from={status.connectingAt} seconds /> s</span>}
-                        {usual !== undefined && usual >= 3 && <span className="text-muted-foreground/70"> · {t('usually about {n} s', { n: usual })}</span>}
+                        {usual !== undefined && usual >= 3 && <span className="text-muted-foreground/70"> · {t('usually about {n} s', { n: toLocalizedDigits(usual) })}</span>}
                       </span>
                     ) : (
                       <span>{server ? t('Press the button to connect') : t('Choose a server')}</span>

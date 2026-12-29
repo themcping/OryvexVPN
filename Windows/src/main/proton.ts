@@ -125,7 +125,7 @@ export class ProtonVpn {
   }
 
   private start(args: string[], data = this.dir): ChildProcess {
-    if (!this.installed) throw new Error('Proton VPN (bridge-proton.exe) is missing; reinstall Bridge')
+    if (!this.installed) throw new Error('Proton VPN (bridge-proton.exe) is missing; reinstall OryvexVPN')
     mkdirSync(data, { recursive: true })
     const child = spawn(this.exe!, [...args, '--data', data], { windowsHide: true, cwd: data })
     // Writing to a program that has just ended must not bring Bridge down.
@@ -205,7 +205,7 @@ export class ProtonVpn {
     user = user.trim()
     if (!user || !password) throw new Error('The e-mail and the password are both needed')
     if (this.login || (this.step.state !== 'idle' && this.step.state !== 'failed')) return
-    if (!this.installed) throw new Error('Proton VPN (bridge-proton.exe) is missing; reinstall Bridge')
+    if (!this.installed) throw new Error('Proton VPN (bridge-proton.exe) is missing; reinstall OryvexVPN')
     const login: Login = { cancelled: false, abort: new AbortController() }
     this.login = login
     const alive = () => this.login === login && !login.cancelled
@@ -303,7 +303,7 @@ export class ProtonVpn {
         // "8002 the e-mail or the password is wrong": Proton's number first, when it gave one.
         const coded = result.match(/^(\d{3,6}) (.*)$/)
         const text = coded ? coded[2] : result
-        if (!login.route && unreachable(text)) return resolve({ state: 'failed', why: "Proton's site doesn't answer on this network, and none of Bridge's ways reached it", code: PROTON_UNREACHABLE })
+        if (!login.route && unreachable(text)) return resolve({ state: 'failed', why: "Proton's site doesn't answer on this network, and none of OryvexVPN's ways reached it", code: PROTON_UNREACHABLE })
         resolve({ state: 'failed', why: text, code: coded ? Number(coded[1]) : undefined })
       })
     })
@@ -312,7 +312,7 @@ export class ProtonVpn {
   /** Proton wants to see a person: its check in a window, then its answer goes to the program. */
   private async check(login: Login, url: string, update: (step: ProtonStep) => void): Promise<void> {
     if (!/^https:\/\/verify\.proton\.me\//.test(url)) {
-      this.log("Proton VPN sign-in: Proton's check came with an address Bridge doesn't open", 'warn')
+      this.log("Proton VPN sign-in: Proton's check came with an address OryvexVPN doesn't open", 'warn')
       return this.cancel()
     }
     update({ state: 'check' })
@@ -410,7 +410,7 @@ export class ProtonVpn {
    * (`o.through`), WireGuard and the API both go through that way's local SOCKS (--relay).
    */
   async open(location: string | undefined, o: OpenOptions): Promise<Opened> {
-    if (!this.installed) throw new Error('Proton VPN (bridge-proton.exe) is missing; reinstall Bridge')
+    if (!this.installed) throw new Error('Proton VPN (bridge-proton.exe) is missing; reinstall OryvexVPN')
     if (!this.user) throw new Error('Sign in to Proton VPN first, on the Free page')
     if (o.through) return this.connect(location, o, undefined, o.through)
     if (!this.needsApi()) {
@@ -420,7 +420,7 @@ export class ProtonVpn {
         if (o.cancelled() || !unreachable(e instanceof Error ? e.message : String(e))) throw e
       }
     }
-    this.log("Proton VPN: its site is filtered here, so Bridge reaches it through another of its ways")
+    this.log("Proton VPN: its site is filtered here, so OryvexVPN reaches it through another of its ways")
     o.progress?.("Reaching Proton's site through another way")
     const route = await this.route(o.cancelled)
     if (o.cancelled()) {

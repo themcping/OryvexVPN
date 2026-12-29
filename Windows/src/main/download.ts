@@ -78,6 +78,6 @@ export async function downloadTo(url: string, file: string, get: Fetcher, o: Dow
   }
   if (o.sha256 && (await sha256Of(file)) !== o.sha256.toLowerCase()) {
     rmSync(file, { force: true })
-    throw new Error("the file isn't the one GitHub published, so Bridge deleted it")
+    throw new Error("the file isn't the one GitHub published, so OryvexVPN deleted it")
   }
 }

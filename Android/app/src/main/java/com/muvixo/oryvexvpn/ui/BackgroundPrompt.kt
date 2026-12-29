@@ -1,6 +1,5 @@
 package com.muvixo.oryvexvpn.ui
 
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -20,9 +19,8 @@ import com.muvixo.oryvexvpn.R
 fun BackgroundPrompt(model: AppModel) {
     if (!model.backgroundPrompt) return
     val context = LocalContext.current
-    AlertDialog(
+    OryvexModalDialog(
         onDismissRequest = { model.closeBackgroundPrompt() },
-        containerColor = Oryvex.popover,
         title = { Text(stringResource(R.string.background_title), style = MaterialTheme.typography.titleLarge) },
         text = { Text(stringResource(R.string.background_prompt_text), style = MaterialTheme.typography.bodyMedium, color = Oryvex.mutedForeground) },
         confirmButton = {

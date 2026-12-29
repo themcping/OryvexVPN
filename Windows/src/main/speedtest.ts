@@ -115,8 +115,8 @@ function transfer(dial: Dialer, upload: boolean, count: (n: number) => void, sto
         const s = tlsConnect({ socket: raw, servername: HOST, ALPNProtocols: ['http/1.1'] })
         track(s)
         const request = upload
-          ? `POST /__up HTTP/1.1\r\nHost: ${HOST}\r\nUser-Agent: Bridge\r\nContent-Type: application/octet-stream\r\nContent-Length: ${UP_REQUEST_BYTES}\r\nConnection: close\r\n\r\n`
-          : `GET /__down?bytes=${DOWN_REQUEST_BYTES} HTTP/1.1\r\nHost: ${HOST}\r\nUser-Agent: Bridge\r\nAccept: */*\r\nConnection: close\r\n\r\n`
+          ? `POST /__up HTTP/1.1\r\nHost: ${HOST}\r\nUser-Agent: OryvexVPN\r\nContent-Type: application/octet-stream\r\nContent-Length: ${UP_REQUEST_BYTES}\r\nConnection: close\r\n\r\n`
+          : `GET /__down?bytes=${DOWN_REQUEST_BYTES} HTTP/1.1\r\nHost: ${HOST}\r\nUser-Agent: OryvexVPN\r\nAccept: */*\r\nConnection: close\r\n\r\n`
         let head: Buffer | undefined = Buffer.alloc(0)
         const finish = (e?: Error) => {
           s.destroy()
@@ -311,7 +311,7 @@ async function quickGet(port: number, host: string, path: string, deadlineMs = Q
   await quickSocket(
     port,
     host,
-    (s) => (askedAt = performance.now()) && s.write(`GET ${path} HTTP/1.1\r\nHost: ${host}\r\nUser-Agent: Bridge\r\nAccept: */*\r\nConnection: close\r\n\r\n`),
+    (s) => (askedAt = performance.now()) && s.write(`GET ${path} HTTP/1.1\r\nHost: ${host}\r\nUser-Agent: OryvexVPN\r\nAccept: */*\r\nConnection: close\r\n\r\n`),
     (d) => {
       let body = d.length
       if (head) {
@@ -353,7 +353,7 @@ async function quickPost(port: number, bytes = QUICK_UP_BYTES, deadlineMs = QUIC
     port,
     HOST,
     (s) => {
-      s.write(`POST /__up HTTP/1.1\r\nHost: ${HOST}\r\nUser-Agent: Bridge\r\nContent-Type: application/octet-stream\r\nContent-Length: ${bytes}\r\nConnection: close\r\n\r\n`)
+      s.write(`POST /__up HTTP/1.1\r\nHost: ${HOST}\r\nUser-Agent: OryvexVPN\r\nContent-Type: application/octet-stream\r\nContent-Length: ${bytes}\r\nConnection: close\r\n\r\n`)
       startAt = performance.now()
       let left = bytes
       const pump = () => {
@@ -392,7 +392,7 @@ export function directPing(deadlineMs = 8000): Promise<number> {
     const t0 = performance.now()
     const s = tlsConnect({ host: 'www.google.com', port: 443, servername: 'www.google.com', ALPNProtocols: ['http/1.1'] })
     const timer = setTimeout(() => s.destroy(new Error('timeout')), deadlineMs)
-    s.once('secureConnect', () => s.write('GET /generate_204 HTTP/1.1\r\nHost: www.google.com\r\nUser-Agent: Bridge\r\nConnection: close\r\n\r\n'))
+    s.once('secureConnect', () => s.write('GET /generate_204 HTTP/1.1\r\nHost: www.google.com\r\nUser-Agent: OryvexVPN\r\nConnection: close\r\n\r\n'))
     s.once('data', (d: Buffer) => {
       clearTimeout(timer)
       s.destroy()
@@ -463,7 +463,7 @@ export async function quickPing(port: number, deadlineMs = 6000, from: keyof typ
     quickSocket(
       port,
       host,
-      (s) => s.write(`GET ${path} HTTP/1.1\r\nHost: ${host}\r\nUser-Agent: Bridge\r\nConnection: close\r\n\r\n`),
+      (s) => s.write(`GET ${path} HTTP/1.1\r\nHost: ${host}\r\nUser-Agent: OryvexVPN\r\nConnection: close\r\n\r\n`),
       (d) => {
         if (/^HTTP\/1\.[01] 20[04]/.test(d.toString('latin1', 0, 12))) ok = true
       },
@@ -528,7 +528,7 @@ export async function quickUp(port: number, bytes = QUICK_UP_BYTES, deadlineMs =
 export async function quickExit(port: number): Promise<string | undefined> {
   const ask = async (host: string, path: string, read: (body: string) => string | undefined) => {
     let text = ''
-    await quickSocket(port, host, (s) => s.write(`GET ${path} HTTP/1.1\r\nHost: ${host}\r\nUser-Agent: Bridge\r\nAccept: */*\r\nConnection: close\r\n\r\n`), (d) => (text += d.toString('latin1')), 6000)
+    await quickSocket(port, host, (s) => s.write(`GET ${path} HTTP/1.1\r\nHost: ${host}\r\nUser-Agent: OryvexVPN\r\nAccept: */*\r\nConnection: close\r\n\r\n`), (d) => (text += d.toString('latin1')), 6000)
     const code = read(text)
     return code && /^[A-Za-z]{2}$/.test(code) && code.toUpperCase() !== 'XX' ? code.toUpperCase() : undefined
   }

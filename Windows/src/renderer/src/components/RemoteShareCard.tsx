@@ -28,7 +28,7 @@ export function RemoteShareCard({ status, mixedPort }: RemoteShareCardProps) {
     mode: 'tunnel',
     port: mixedPort || 2081,
     requireAuth: true,
-    username: 'bridge',
+    username: 'oryvex',
     password: '',
     relayHost: ''
   })
@@ -97,7 +97,7 @@ export function RemoteShareCard({ status, mixedPort }: RemoteShareCardProps) {
             {t('Remote Share')}
           </CardTitle>
           <CardDescription>
-            {t('Share your active Bridge VPN with phones or PCs over the internet, Tailscale, or local Wi-Fi with one-click proxy links.')}
+            {t('Share your active OryvexVPN connection with phones or PCs over the internet, Tailscale, or local Wi-Fi with one-click proxy links.')}
           </CardDescription>
         </div>
         <Badge
@@ -127,11 +127,11 @@ export function RemoteShareCard({ status, mixedPort }: RemoteShareCardProps) {
                 disabled={running || starting}
                 onClick={() => setCfg((c) => ({ ...c, mode: id }))}
                 className={cn(
-                  'flex cursor-pointer flex-col gap-1 rounded-lg border p-3 text-start transition-colors disabled:cursor-not-allowed disabled:opacity-60',
-                  active ? 'border-brand/60 bg-primary/10 text-foreground' : 'border-border bg-card hover:border-border/80 text-muted-foreground'
+                  'flex cursor-pointer flex-col gap-1 rounded-xl border p-3 text-start transition-colors disabled:cursor-not-allowed disabled:opacity-60',
+                  active ? 'border-primary/70 bg-primary/12 text-foreground' : 'border-border bg-card hover:border-border/80 text-muted-foreground'
                 )}
               >
-                <div className="flex items-center gap-2 text-xs font-medium">
+                <div className="flex items-center gap-2 text-xs font-semibold">
                   <Icon className={cn('size-3.5', active && 'text-brand')} />
                   <span>{t(label)}</span>
                 </div>
@@ -157,7 +157,7 @@ export function RemoteShareCard({ status, mixedPort }: RemoteShareCardProps) {
         )}
 
         {/* Auth & Port row */}
-        <div className="flex flex-wrap items-center justify-between gap-3 rounded-lg border p-3">
+        <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-border p-3">
           <div className="flex items-center gap-2.5">
             <ShieldCheck className="text-brand size-4 shrink-0" />
             <div>
@@ -173,10 +173,10 @@ export function RemoteShareCard({ status, mixedPort }: RemoteShareCardProps) {
         </div>
 
         {cfg.requireAuth && (
-          <div className="flex flex-wrap items-center gap-2 rounded-lg border bg-background/50 px-3 py-2 text-xs">
+          <div className="flex flex-wrap items-center gap-2 rounded-xl border border-border bg-background/60 px-3 py-2 text-xs">
             <span className="text-muted-foreground">{t('Credentials')}:</span>
             <code dir="ltr" className="font-mono text-foreground select-all">
-              {cfg.username || 'bridge'} / {showPass ? cfg.password : '••••••••••••'}
+              {cfg.username || 'oryvex'} / {showPass ? cfg.password : '••••••••••••'}
             </code>
             <div className="ms-auto flex items-center gap-1">
               <Button type="button" size="sm" variant="ghost" className="h-7 px-2" onClick={() => setShowPass((v) => !v)}>
@@ -191,14 +191,14 @@ export function RemoteShareCard({ status, mixedPort }: RemoteShareCardProps) {
 
         {/* Error banner */}
         {share?.error && (
-          <div className="border-destructive/40 bg-destructive/10 text-destructive rounded-lg border px-3 py-2 text-xs leading-relaxed">
+          <div className="border-destructive/40 bg-destructive/10 text-destructive rounded-xl border px-3 py-2 text-xs leading-relaxed">
             {share.error}
           </div>
         )}
 
         {/* Active share links */}
         {running && share?.shareLink && (
-          <div className="space-y-2.5 rounded-lg border border-brand/30 bg-primary/5 p-3.5">
+          <div className="space-y-2.5 rounded-xl border border-primary/35 bg-primary/8 p-3.5">
             <div className="flex items-center justify-between gap-2 text-xs">
               <span className="font-medium text-foreground">{t('Active Share Endpoint')}</span>
               <code dir="ltr" className="text-brand font-mono">{share.publicUrl}</code>
@@ -217,9 +217,9 @@ export function RemoteShareCard({ status, mixedPort }: RemoteShareCardProps) {
                   {copied === 'http' ? <Check className="size-3.5 text-success" /> : <Copy className="size-3.5" />}
                 </Button>
               )}
-              <Button type="button" size="sm" variant="secondary" className="justify-between text-xs" onClick={() => void copyText('bridge', share.shareLink!)}>
-                <span>Bridge Share</span>
-                {copied === 'bridge' ? <Check className="size-3.5 text-success" /> : <Copy className="size-3.5" />}
+              <Button type="button" size="sm" variant="secondary" className="justify-between text-xs" onClick={() => void copyText('oryvex', share.shareLink!)}>
+                <span>{t('OryvexVPN Share')}</span>
+                {copied === 'oryvex' ? <Check className="size-3.5 text-success" /> : <Copy className="size-3.5" />}
               </Button>
             </div>
 
@@ -232,7 +232,7 @@ export function RemoteShareCard({ status, mixedPort }: RemoteShareCardProps) {
         {/* Start/Stop button */}
         <div className="flex items-center justify-between gap-3 pt-1">
           <span className="text-muted-foreground text-xs">
-            {connected ? t('VPN connected · ready to share') : t('Connect Bridge VPN first to route shared traffic')}
+            {connected ? t('VPN connected · ready to share') : t('Connect OryvexVPN first to route shared traffic')}
           </span>
           <Button
             type="button"

@@ -8,6 +8,9 @@ import kotlinx.coroutines.sync.Semaphore
 import kotlinx.coroutines.sync.withPermit
 import kotlinx.coroutines.withContext
 import org.json.JSONObject
+import java.net.DatagramPacket
+import java.net.DatagramSocket
+import java.net.InetAddress
 import java.net.InetSocketAddress
 import java.net.Socket
 import java.util.concurrent.atomic.AtomicBoolean
@@ -31,15 +34,24 @@ data class CfScanProgress(
     val results: List<CfScanItem> = emptyList(),
 )
 
-/** Concurrent Cloudflare CDN & WARP Clean IP Scanner loading CIDRs from Mirror/. */
+/** Concurrent Cloudflare CDN & WARP Clean IP Scanner with UDP+TCP edge probing. */
 object CfScanner {
     private val stopFlag = AtomicBoolean(false)
 
-    private val FALLBACK_CDN = listOf(
-        "104.16.0.0/13", "104.24.0.0/14", "172.64.0.0/13", "188.114.96.0/24", "188.114.97.0/24"
+    private val CURATED_CDN = listOf(
+        "104.16.132.0/24", "104.16.133.0/24", "104.17.148.0/24", "104.18.2.0/24",
+        "104.18.3.0/24", "104.21.16.0/24", "172.67.72.0/24",
+        "188.114.96.0/24", "188.114.97.0/24", "188.114.98.0/24", "188.114.99.0/24",
     )
-    private val FALLBACK_WARP = listOf(
-        "162.159.192.0/24", "162.159.193.0/24", "162.159.195.0/24", "188.114.96.0/24", "188.114.98.0/24"
+    private val CURATED_WARP = listOf(
+        "162.159.192.0/24", "162.159.193.0/24", "162.159.195.0/24", "162.159.198.0/24",
+        "188.114.96.0/24", "188.114.97.0/24", "188.114.98.0/24", "188.114.99.0/24",
+    )
+
+    // RFC 5389 STUN Binding Request (20 bytes)
+    private val STUN_PROBE = byteArrayOf(
+        0x00, 0x01, 0x00, 0x00, 0x21, 0x12, 0xA4.toByte(), 0x42,
+        0x4F, 0x72, 0x79, 0x76, 0x65, 0x78, 0x56, 0x50, 0x4E, 0x32, 0x30, 0x32,
     )
 
     fun stop() {
@@ -49,7 +61,7 @@ object CfScanner {
     private fun ipToInt(ip: String): Long {
         var res = 0L
         for (part in ip.split('.')) {
-            res = (res shl 8) or (part.toLongOrNull() ?: 0L and 255L)
+            res = (res shl 8) or ((part.toLongOrNull() ?: 0L) and 255L)
         }
         return res
     }
@@ -62,10 +74,10 @@ object CfScanner {
         if (parts.size != 2) return emptyList()
         val base = ipToInt(parts[0])
         val prefix = parts[1].toIntOrNull() ?: 24
-        val hostBits = (32 - prefix).coerceIn(1, 20)
+        val hostBits = (32 - prefix).coerceIn(1, 16)
         val range = (1 shl hostBits).coerceAtLeast(4)
         val out = LinkedHashSet<String>()
-        repeat(count * 3) {
+        repeat(count * 4) {
             if (out.size >= count) return@repeat
             val off = Random.nextInt(1, range - 1)
             out.add(intToIp(base + off))
@@ -78,34 +90,59 @@ object CfScanner {
         return try {
             Socket().use { s ->
                 s.connect(InetSocketAddress(ip, port), timeoutMs)
-                (System.currentTimeMillis() - start).toInt()
+                (System.currentTimeMillis() - start).toInt().coerceAtLeast(1)
             }
         } catch (_: Exception) {
             null
         }
     }
 
+    private fun probeUdp(ip: String, port: Int, timeoutMs: Int): Int? {
+        val start = System.currentTimeMillis()
+        return try {
+            DatagramSocket().use { sock ->
+                sock.soTimeout = timeoutMs
+                val addr = InetAddress.getByName(ip)
+                sock.send(DatagramPacket(STUN_PROBE, STUN_PROBE.size, addr, port))
+                val buf = ByteArray(128)
+                sock.receive(DatagramPacket(buf, buf.size))
+                (System.currentTimeMillis() - start).toInt().coerceAtLeast(1)
+            }
+        } catch (_: Exception) {
+            null
+        }
+    }
+
+    private fun probeEndpoint(ip: String, port: Int, mode: String, timeoutMs: Int): Int? {
+        if (mode == "warp") {
+            probeUdp(ip, port, timeoutMs.coerceAtMost(900))?.let { return it }
+            return probeTcp(ip, 443, timeoutMs)
+        }
+        return probeTcp(ip, port, timeoutMs)
+    }
+
     suspend fun scan(
-        mode: String = "cdn",
+        mode: String = "warp",
         port: Int = if (mode == "warp") 2408 else 443,
         maxIps: Int = 50,
-        concurrency: Int = 10,
-        timeoutMs: Int = 1800,
+        concurrency: Int = 12,
+        timeoutMs: Int = 2000,
         onProgress: (CfScanProgress) -> Unit,
     ): List<CfScanItem> = withContext(Dispatchers.IO) {
         stopFlag.set(false)
+        val baseCidrs = if (mode == "warp") CURATED_WARP else CURATED_CDN
         val cidrs = try {
-            val json = JSONObject(MirrorClient.fetchText("cloudflare-ip-ranges.json", 7000))
+            val json = JSONObject(MirrorClient.fetchText("cloudflare-ip-ranges.json", 6000))
             val key = if (mode == "warp") "warp_cidrs" else "ipv4_cidrs"
             val arr = json.optJSONArray(key)
             if (arr != null && arr.length() > 0) {
-                (0 until arr.length()).map { arr.getString(it) }
-            } else if (mode == "warp") FALLBACK_WARP else FALLBACK_CDN
+                (baseCidrs + (0 until arr.length()).map { arr.getString(it) }).distinct()
+            } else baseCidrs
         } catch (_: Exception) {
-            if (mode == "warp") FALLBACK_WARP else FALLBACK_CDN
+            baseCidrs
         }
 
-        val perCidr = (maxIps / cidrs.size.coerceAtLeast(1)).coerceAtLeast(2)
+        val perCidr = (maxIps / cidrs.size.coerceIn(1, 16)).coerceAtLeast(3)
         val candidates = cidrs.flatMap { sampleCidr(it, perCidr) }.distinct().take(maxIps)
         val tested = AtomicInteger(0)
         val results = mutableListOf<CfScanItem>()
@@ -119,7 +156,7 @@ object CfScanner {
                         if (stopFlag.get()) return@withPermit
                         val pings = mutableListOf<Int>()
                         repeat(2) {
-                            if (!stopFlag.get()) probeTcp(ip, port, timeoutMs)?.let { pings.add(it) }
+                            if (!stopFlag.get()) probeEndpoint(ip, port, mode, timeoutMs)?.let { pings.add(it) }
                         }
                         val done = tested.incrementAndGet()
                         val snapshot = synchronized(results) {

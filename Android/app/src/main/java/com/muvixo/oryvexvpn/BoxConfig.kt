@@ -115,7 +115,7 @@ object BoxConfig {
         }
         // The free ways are never in Auto: one is only in the config when it was chosen.
         val autoCandidates = tags.values.toList()
-        fun local(tag: String, port: Int) = outbounds.put(JSONObject().put("type", "socks").put("tag", tag).put("server", "127.0.0.1").put("server_port", port).put("version", "5"))
+        fun local(tag: String, port: Int) = outbounds.put(JSONObject().put("type", "socks").put("tag", tag).put("server", "127.0.0.1").put("server_port", port).put("version", "5").also { if (input.tcpOnly) it.put("network", "tcp") })
         input.throughPort?.let { local(THROUGH_TAG, it) }
         input.wayPort?.let { port ->
             val tag = tagOf(input.selected)
@@ -185,7 +185,7 @@ object BoxConfig {
             countrySets += sets
         }
 
-        if (input.tcpOnly) routeRules.put(JSONObject().put("inbound", JSONArray().put("tun-in")).put("network", "udp").put("port", 443).put("action", "reject").put("no_drop", true))
+        if (input.tcpOnly) routeRules.put(JSONObject().put("inbound", JSONArray().put("tun-in")).put("network", "udp").put("action", "reject").put("no_drop", true))
 
         // After the Iranian rules, so Iranian sites still get their real addresses from the phone's DNS.
         if (input.fakeIp) dnsRules.put(JSONObject().put("query_type", JSONArray().put("A").put("AAAA")).put("server", "fake"))

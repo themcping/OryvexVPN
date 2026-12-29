@@ -6,7 +6,7 @@ import { join } from 'node:path'
 import type { RemoteShareConfig, RemoteShareStatus } from '../shared/types'
 import { lanAddresses } from './lan'
 
-const DEFAULT_USER = 'bridge'
+const DEFAULT_USER = 'oryvex'
 
 export function generateRemotePassword(): string {
   return randomBytes(9).toString('base64url')
@@ -24,7 +24,7 @@ export function defaultRemoteShareConfig(): RemoteShareConfig {
 }
 
 /**
- * Manages Remote Share on Windows: exposes Bridge's active VPN proxy
+ * Manages Remote Share on Windows: exposes OryvexVPN's active VPN proxy
  * either through a Cloudflare Quick Tunnel (cloudflared), a user-supplied
  * public/relay/Tailscale host, or local LAN interfaces, with optional auth
  * and shareable HTTP / SOCKS5 / oryvex-share:// URIs.
@@ -125,7 +125,7 @@ export class RemoteShareManager extends EventEmitter {
     if (!bin) {
       const ips = lanAddresses([])
       const fallbackHost = ips[0]
-      const msg = 'cloudflared.exe was not found in PATH or Bridge core folder. Install cloudflared for internet tunnels, or switch Remote Share to Custom Relay / LAN mode.'
+      const msg = 'cloudflared.exe was not found in PATH or OryvexVPN core folder. Install cloudflared for internet tunnels, or switch Remote Share to Custom Relay / LAN mode.'
       log(`Remote Share: ${msg}`, 'warn')
       this.update({
         state: 'error',

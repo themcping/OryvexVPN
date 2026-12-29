@@ -13,7 +13,6 @@ import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.foundation.text.KeyboardActions
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -490,10 +489,9 @@ private fun ProtonCheck(url: String, proxyPort: Int?, onDone: (String, String) -
             OutlineButton(stringResource(R.string.cancel), { asking = true }, Modifier.fillMaxWidth())
         }
         if (asking) {
-            AlertDialog(
+            OryvexModalDialog(
                 onDismissRequest = { asking = false },
-                containerColor = Oryvex.popover,
-                text = { Text(stringResource(R.string.proton_stop_question), style = MaterialTheme.typography.bodyMedium) },
+                        text = { Text(stringResource(R.string.proton_stop_question), style = MaterialTheme.typography.bodyMedium) },
                 confirmButton = { TextButton({ asking = false; onCancel() }) { Text(stringResource(R.string.proton_stop), color = Oryvex.warning) } },
                 dismissButton = { TextButton({ asking = false }) { Text(stringResource(R.string.proton_keep_going), color = Oryvex.foreground) } },
             )

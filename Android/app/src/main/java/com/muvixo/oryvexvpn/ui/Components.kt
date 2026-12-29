@@ -377,41 +377,35 @@ fun ConnectKey(
     icon: ImageVector = Icons.Power,
     note: (@Composable () -> String)? = null,
 ) {
-    // Everything scales with the room the page has.
     val k = side.value / 224f
     val on = state == KeyState.On
     val busy = state == KeyState.Busy
     val interaction = remember { MutableInteractionSource() }
     val pressed by interaction.collectIsPressedAsState()
-    val lit by androidx.compose.animation.core.animateFloatAsState(if (on) 1f else 0f, tween(500), label = "lit")
-    val glow by androidx.compose.animation.core.animateFloatAsState(if (on) 1f else 0f, tween(700), label = "glow")
-    // Only while connecting does anything turn: an endless animation keeps the phone drawing all the time.
-    val deep = Color(0xFF0230B0)
+    val outerShape = androidx.compose.foundation.shape.RoundedCornerShape((34 * k).dp)
+    val innerShape = androidx.compose.foundation.shape.RoundedCornerShape((26 * k).dp)
+    val statusColor = when {
+        on -> Color(0xFF10B981)
+        busy -> Oryvex.primary
+        else -> Color(0xFF64748B)
+    }
     Box(
         modifier
             .size(side)
-            .drawBehind {
-                // The still blue light behind it, on only; it fades to nothing well inside the box.
-                if (glow > 0f) drawCircle(Brush.radialGradient(listOf(Oryvex.primary.copy(alpha = 0.3f * glow), Color.Transparent), radius = size.minDimension / 2), radius = size.minDimension / 2)
-            },
+            .clip(outerShape)
+            .background(if (on) Color(0xFF0B1720) else Color(0xFF0B0F17))
+            .border(1.5.dp, if (on) Color(0xFF10B981).copy(alpha = 0.5f) else if (busy) Oryvex.primary.copy(alpha = 0.6f) else Color(0xFF1E293B), outerShape)
+            .padding((12 * k).dp),
         contentAlignment = Alignment.Center,
     ) {
-        // The bezel: a ring with a small gap around the button.
-        Box(
-            Modifier
-                .size(200.dp * k)
-                .clip(CircleShape)
-                .background(if (on) Oryvex.primary.copy(alpha = 0.10f) else Color(0x99141414))
-                .border(1.dp, if (on) Oryvex.brand.copy(alpha = 0.3f) else Color(0x12FFFFFF), CircleShape),
-        )
         if (busy) {
-            val arc by rememberInfiniteTransition(label = "key").animateFloat(0f, 360f, infiniteRepeatable(tween(1400, easing = androidx.compose.animation.core.LinearEasing)), label = "arc")
-            androidx.compose.foundation.Canvas(Modifier.size(200.dp * k)) {
-                val w = 1.5.dp.toPx()
+            val arc by rememberInfiniteTransition(label = "key").animateFloat(0f, 360f, infiniteRepeatable(tween(1200, easing = androidx.compose.animation.core.LinearEasing)), label = "arc")
+            androidx.compose.foundation.Canvas(Modifier.fillMaxSize()) {
+                val w = 2.dp.toPx()
                 drawArc(
-                    Oryvex.brand,
+                    Oryvex.primary,
                     startAngle = arc,
-                    sweepAngle = 70f,
+                    sweepAngle = 80f,
                     useCenter = false,
                     topLeft = Offset(w / 2, w / 2),
                     size = androidx.compose.ui.geometry.Size(size.width - w, size.height - w),
@@ -421,57 +415,65 @@ fun ConnectKey(
         }
         Column(
             Modifier
-                .size(164.dp * k)
+                .fillMaxSize()
                 .scale(if (pressed) 0.97f else 1f)
-                .shadow(if (on) 18.dp else 10.dp, CircleShape, ambientColor = if (on) Oryvex.primary else Color.Black, spotColor = if (on) Oryvex.primary else Color.Black)
-                .clip(CircleShape)
-                .drawBehind {
-                    // The disc, lit from above: dark when off, the logo blue when on.
-                    drawRect(Brush.verticalGradient(listOf(Color(0xFF2B2B2B), Color(0xFF1A1A1A))))
-                    if (lit > 0f) {
-                        drawRect(Brush.verticalGradient(0f to Color(0xFF3D6BF5), 0.45f to Oryvex.primary, 1f to deep), alpha = lit)
-                        // A soft light inside it.
-                        rotate(40f) {
-                            drawCircle(
-                                Brush.sweepGradient(
-                                    0f to Color.Transparent,
-                                    0.19f to Color(0x80A9CCFF),
-                                    0.42f to Color.Transparent,
-                                    0.58f to Color.Transparent,
-                                    0.78f to Color(0x8C5B3CE6),
-                                    1f to Color.Transparent,
-                                ),
-                                radius = size.minDimension * 0.75f,
-                                alpha = 0.55f * lit,
-                            )
-                        }
-                    }
-                    // A highlight across the top, fading out before any edge.
-                    drawRect(Brush.radialGradient(listOf(Color.White.copy(alpha = if (on) 0.22f else 0.08f), Color.Transparent), center = Offset(size.width / 2, 0f), radius = size.width * 0.45f))
-                }
-                .border(1.dp, Color.White.copy(alpha = if (on) 0.18f else 0.08f), CircleShape)
+                .clip(innerShape)
+                .background(
+                    when {
+                        on -> Color(0xFF10B981)
+                        busy -> Color(0xFF162033)
+                        else -> Color(0xFF111827)
+                    },
+                )
+                .border(1.dp, if (on) Color(0xFF10B981) else if (busy) Oryvex.primary else Color(0xFF1E293B), innerShape)
                 .clickable(interactionSource = interaction, indication = null, enabled = enabled, onClick = onClick)
-                .alpha(if (enabled) 1f else 0.5f),
+                .alpha(if (enabled) 1f else 0.5f)
+                .padding((12 * k).dp),
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.Center,
         ) {
-            val ink = when {
-                on -> Color.White
-                busy -> Oryvex.brand
-                else -> Oryvex.mutedForeground
+            // Flat status pill
+            Row(
+                Modifier
+                    .clip(CircleShape)
+                    .background(if (on) Color.White.copy(alpha = 0.2f) else Color(0xFF1E293B))
+                    .padding(horizontal = (10 * k).dp, vertical = (3 * k).dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy((5 * k).dp),
+            ) {
+                Box(Modifier.size((6 * k).dp).clip(CircleShape).background(if (on) Color.White else statusColor))
+                Text(
+                    text = if (on) "VPN ON" else if (busy) "SYNC" else "READY",
+                    style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold, fontSize = (10 * k).sp),
+                    color = if (on) Color.White else Color(0xFF94A3B8),
+                    maxLines = 1,
+                )
             }
-            Icon(icon, contentDescription, Modifier.size(46.dp * k), tint = ink)
-            Spacer(Modifier.height(6.dp * k))
-            Text(label, style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.SemiBold, fontSize = (15 * k).sp, lineHeight = (19 * k).sp), color = ink, maxLines = 1)
+            Spacer(Modifier.height((12 * k).dp))
+            Box(
+                Modifier
+                    .size((58 * k).dp)
+                    .clip(androidx.compose.foundation.shape.RoundedCornerShape((18 * k).dp))
+                    .background(if (on) Color.White.copy(alpha = 0.16f) else if (busy) Oryvex.primary.copy(alpha = 0.2f) else Oryvex.primary),
+                contentAlignment = Alignment.Center,
+            ) {
+                Icon(icon, contentDescription, Modifier.size((32 * k).dp), tint = if (busy) Oryvex.brand else Color.White)
+            }
+            Spacer(Modifier.height((10 * k).dp))
+            Text(
+                label,
+                style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.SemiBold, fontSize = (15 * k).sp, lineHeight = (19 * k).sp),
+                color = if (on) Color.White else if (busy) Oryvex.brand else Color(0xFFF1F5F9),
+                maxLines = 1,
+            )
             if (note != null) {
-                Spacer(Modifier.height(3.dp * k))
-                KeyNote(note, k, ink.copy(alpha = 0.85f))
+                Spacer(Modifier.height((3 * k).dp))
+                KeyNote(note, k, if (on) Color.White.copy(alpha = 0.9f) else Oryvex.mutedForeground)
             }
         }
     }
 }
 
-/** The clock under the button's label: it changes every second, and only this is composed again for it. */
 @Composable
 private fun KeyNote(note: @Composable () -> String, k: Float, color: Color) {
     Text(note(), style = MaterialTheme.typography.bodySmall.copy(fontFamily = GeistMono, fontSize = (13 * k).sp, lineHeight = (16 * k).sp), color = color, maxLines = 1)

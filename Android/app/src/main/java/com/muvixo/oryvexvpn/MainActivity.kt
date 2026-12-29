@@ -79,11 +79,29 @@ import com.muvixo.oryvexvpn.ui.SettingsPage
 import com.muvixo.oryvexvpn.ui.SweetAlertDialog
 import com.muvixo.oryvexvpn.ui.TelegramInvite
 import com.muvixo.oryvexvpn.ui.UpdateSheet
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.core.FastOutLinearInEasing
+import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInVertically
+import androidx.compose.animation.slideOutVertically
+import androidx.compose.animation.togetherWith
+import com.muvixo.oryvexvpn.ui.RemoteSharePage
+import androidx.compose.foundation.Image
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.unit.sp
+import com.muvixo.oryvexvpn.ui.CfScannerSheet
+import com.muvixo.oryvexvpn.ui.OryvexToastHost
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.withContext
 
-enum class Screen { Home, Free, Servers, Apps, Logs, Settings }
+enum class Screen { Home, Free, Servers, Share, Share, Apps, Logs, Settings }
 
 class MainActivity : AppCompatActivity() {
     private val model by lazy { App.model(this) }
@@ -151,7 +169,7 @@ class MainActivity : AppCompatActivity() {
 
     override fun onResume() {
         super.onResume()
-        // Android's question about the background is drawn over Bridge, so this comes after its answer.
+        // Android's question about the background is drawn over OryvexVPN, so this comes after its answer.
         model.readBackground()
     }
 
@@ -200,6 +218,7 @@ private fun OryvexApp(model: AppModel, page: Screen, onPage: (Screen) -> Unit, o
     var addSheet by remember { mutableStateOf(false) }
     var enterDialog by remember { mutableStateOf(false) }
     var publicDialog by remember { mutableStateOf(false) }
+    var endpointScannerSheet by remember { mutableStateOf(false) }
     var appFilter by rememberSaveable { mutableStateOf("") }
     var log by remember { mutableStateOf("") }
 
@@ -240,36 +259,65 @@ private fun OryvexApp(model: AppModel, page: Screen, onPage: (Screen) -> Unit, o
         contentWindowInsets = WindowInsets(0, 0, 0, 0),
         snackbarHost = {
             SnackbarHost(snackbar) { data ->
-                Snackbar(data, containerColor = Oryvex.popover, contentColor = Oryvex.foreground, actionColor = Oryvex.brand, dismissActionContentColor = Oryvex.mutedForeground, shape = ItemShape)
+                Snackbar(data, containerColor = Color(0xFF131B2E), contentColor = Color(0xFFF8FAFC), actionColor = Oryvex.brand, dismissActionContentColor = Oryvex.mutedForeground, shape = CircleShape)
             }
         },
-        bottomBar = { NavBar(page, onPage) },
+        topBar = {
+            OryvexTopBar(
+                running = model.running,
+                busy = model.busy != null,
+                onAutoScan = { endpointScannerSheet = true },
+            )
+        },
+        bottomBar = { OryvexBottomBar(page, onPage) },
     ) { inner ->
         Box(Modifier.fillMaxSize()) {
             ConnectedLight(model.running && page == Screen.Home)
             Column(Modifier.fillMaxSize().padding(inner)) {
-                Spacer(Modifier.statusBarsPadding().height(8.dp))
+                Spacer(Modifier.height(4.dp))
                 // Tests and updates show in their own lists; only the long search for public configs has a bar.
                 model.busy?.takeIf { it == R.string.public_downloading || it == R.string.public_testing }?.let {
                     BusyBar(stringResource(it), Modifier.padding(horizontal = 16.dp, vertical = 6.dp))
                 }
                 // Each page lays itself out: the dashboard fits the screen, the others scroll what they need to.
-                when (page) {
-                    // The server box opens the page of what is chosen: Free for a free way, Servers for a config.
-                    Screen.Home -> HomeScreen(model, onConnect = onConnect, onOpenServers = { onPage(if (model.waySelected) Screen.Free else Screen.Servers) }, onAdd = { addSheet = true })
-                    Screen.Free -> FreePage(model, onPublic = { publicDialog = true }, onPicked = { onPage(Screen.Home) })
-                    Screen.Servers -> ServersPage(model, onAdd = { addSheet = true }, onPublic = { publicDialog = true }, onPicked = { onPage(Screen.Home) })
-                    Screen.Apps -> AppsPage(model, appFilter, { appFilter = it }, onBack = { onPage(Screen.Settings) })
-                    Screen.Logs -> LogsPage(log)
-                    Screen.Settings -> SettingsPage(model, onOpenApps = { onPage(Screen.Apps) })
+                AnimatedContent(
+                    targetState = page,
+                    transitionSpec = {
+                        (fadeIn(tween(200, easing = FastOutSlowInEasing)) +
+                            slideInVertically(tween(210, easing = FastOutSlowInEasing)) { it / 32 }) togetherWith
+                            (fadeOut(tween(150, easing = FastOutLinearInEasing)) +
+                                slideOutVertically(tween(150, easing = FastOutLinearInEasing)) { -it / 40 })
+                    },
+                    label = "oryvex_page",
+                    modifier = Modifier.weight(1f),
+                ) { activePage ->
+                    when (activePage) {
+                        Screen.Home -> HomeScreen(model, onConnect = onConnect, onOpenServers = { onPage(if (model.waySelected) Screen.Free else Screen.Servers) }, onAdd = { addSheet = true })
+                        Screen.Free -> FreePage(model, onPublic = { publicDialog = true }, onPicked = { onPage(Screen.Home) })
+                        Screen.Servers -> ServersPage(model, onAdd = { addSheet = true }, onPublic = { publicDialog = true }, onPicked = { onPage(Screen.Home) })
+                        Screen.Share -> RemoteSharePage(model)
+                        Screen.Apps -> AppsPage(model, appFilter, { appFilter = it }, onBack = { onPage(Screen.Settings) })
+                        Screen.Logs -> LogsPage(log)
+                        Screen.Settings -> SettingsPage(model, onOpenApps = { onPage(Screen.Apps) })
+                    }
                 }
             }
+            OryvexToastHost(Modifier.align(Alignment.TopCenter))
         }
     }
 
     if (addSheet) {
         ModalBottomSheet(onDismissRequest = { addSheet = false }, sheetState = rememberModalBottomSheetState(), containerColor = Oryvex.popover) {
             AddServersSheetContent(model, onDone = { addSheet = false }, onEnter = { enterDialog = true }, onPublic = { publicDialog = true }, onScan = onScan)
+        }
+    }
+    if (endpointScannerSheet) {
+        ModalBottomSheet(onDismissRequest = { endpointScannerSheet = false }, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true), containerColor = Color(0xFF0B0F17)) {
+            CfScannerSheet(
+                onApplyIp = { ip -> OryvexPrefs.setStr(context, "custom_cf_ip", ip) },
+                onDismiss = { endpointScannerSheet = false },
+                autoStartWarp = true,
+            )
         }
     }
     if (model.updateSheet) UpdateSheet(model)
@@ -306,56 +354,133 @@ private fun OryvexApp(model: AppModel, page: Screen, onPage: (Screen) -> Unit, o
     }
 }
 
-/** The pages, along the bottom like the Windows sidebar: the chosen one filled and lit. */
+/** OryvexVPN dedicated top command header (completely distinct from legacy layout). */
 @Composable
-private fun NavBar(page: Screen, onPage: (Screen) -> Unit) {
-    // Apps lives in Settings now (Per-App is a setting on a phone).
+private fun OryvexTopBar(running: Boolean, busy: Boolean, onAutoScan: () -> Unit) {
+    val isFa = PersianDigits.isPersian()
+    val dotColor = when {
+        running -> Color(0xFF10B981)
+        busy -> Color(0xFFF59E0B)
+        else -> Color(0xFF64748B)
+    }
+    val statusText = when {
+        running -> if (isFa) "متصل" else "Protected"
+        busy -> if (isFa) "در حال اتصال" else "Connecting"
+        else -> if (isFa) "آفلاین" else "Offline"
+    }
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .background(Color(0xFF0B1120))
+            .statusBarsPadding(),
+    ) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 16.dp, vertical = 10.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.SpaceBetween,
+        ) {
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                Image(
+                    painter = painterResource(R.drawable.ic_launcher_legacy),
+                    contentDescription = "OryvexVPN",
+                    modifier = Modifier.size(30.dp).clip(RoundedCornerShape(8.dp)),
+                )
+                Column {
+                    Text(
+                        text = "OryvexVPN",
+                        color = Color(0xFFF8FAFC),
+                        fontSize = 15.sp,
+                        fontWeight = FontWeight.Bold,
+                    )
+                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(5.dp)) {
+                        Box(Modifier.size(7.dp).clip(CircleShape).background(dotColor))
+                        Text(statusText, color = Color(0xFF94A3B8), fontSize = 11.sp)
+                    }
+                }
+            }
+            Row(
+                modifier = Modifier
+                    .clip(RoundedCornerShape(10.dp))
+                    .background(Color(0xFF162033))
+                    .border(1.dp, Oryvex.primary.copy(alpha = 0.45f), RoundedCornerShape(10.dp))
+                    .clickable { onAutoScan() }
+                    .padding(horizontal = 10.dp, vertical = 7.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(6.dp),
+            ) {
+                Icon(Icons.Zap, contentDescription = null, tint = Oryvex.brand, modifier = Modifier.size(15.dp))
+                Text(
+                    text = if (isFa) "اسکن اندپوینت" else "Auto Scan",
+                    color = Color(0xFFDBEAFE),
+                    fontSize = 11.sp,
+                    fontWeight = FontWeight.SemiBold,
+                )
+            }
+        }
+        Box(Modifier.fillMaxWidth().height(1.dp).background(Color(0xFF1E293B)))
+    }
+}
+
+/** OryvexVPN dedicated full-width bottom dock with top blue indicator bar. */
+@Composable
+private fun OryvexBottomBar(page: Screen, onPage: (Screen) -> Unit) {
     val items: List<Triple<Screen, Int, Pair<ImageVector, ImageVector>>> = listOf(
         Triple(Screen.Home, R.string.nav_home, Icons.ShieldCheck to Icons.ShieldCheckFill),
         Triple(Screen.Free, R.string.nav_free, Icons.PlugsConnected to Icons.PlugsConnectedFill),
         Triple(Screen.Servers, R.string.nav_servers, Icons.Planet to Icons.PlanetFill),
+        Triple(Screen.Share, R.string.nav_share, Icons.Share2 to Icons.Share2),
         Triple(Screen.Logs, R.string.nav_logs, Icons.TerminalWindow to Icons.TerminalWindowFill),
         Triple(Screen.Settings, R.string.nav_settings, Icons.SlidersHorizontal to Icons.SlidersHorizontalFill),
     )
     val current = if (page == Screen.Apps) Screen.Settings else page
-    val pill = androidx.compose.foundation.shape.RoundedCornerShape(32.dp)
-    // The bar has to fit between the screen's edges: narrower icons first, then no name beside the chosen one.
-    val config = LocalConfiguration.current
-    val room = config.screenWidthDp / config.fontScale
-    // Five pages: 60dp icons from 440dp, 48dp from 390dp; below that 44dp and no name beside the chosen one.
-    val iconWidth = if (room >= 440) 60.dp else if (room >= 390) 48.dp else 44.dp
-    val showName = room >= 390
-    // A floating bar as wide as what's in it: the chosen page grows into a lit pill with its name; the others are icons.
-    Box(Modifier.fillMaxWidth().navigationBarsPadding().padding(start = 16.dp, end = 16.dp, top = 2.dp, bottom = 12.dp), contentAlignment = Alignment.Center) {
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .background(Color(0xFF0B1120))
+            .navigationBarsPadding(),
+    ) {
+        Box(Modifier.fillMaxWidth().height(1.dp).background(Color(0xFF1E293B)))
         Row(
-            Modifier
-                .shadow(18.dp, pill, ambientColor = androidx.compose.ui.graphics.Color.Black, spotColor = androidx.compose.ui.graphics.Color.Black)
-                .clip(pill)
-                .background(Oryvex.card)
-                .border(1.dp, Oryvex.border, pill)
-                .padding(6.dp),
-            horizontalArrangement = Arrangement.spacedBy(2.dp),
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 6.dp, vertical = 6.dp),
+            horizontalArrangement = Arrangement.SpaceEvenly,
             verticalAlignment = Alignment.CenterVertically,
         ) {
             for ((target, label, icons) in items) {
                 val on = current == target
-                Row(
-                    Modifier
-                        .height(50.dp)
-                        .then(if (on) Modifier else Modifier.width(iconWidth))
-                        .clip(androidx.compose.foundation.shape.RoundedCornerShape(25.dp))
-                        .background(if (on) Oryvex.primary.copy(alpha = 0.2f) else androidx.compose.ui.graphics.Color.Transparent)
+                Column(
+                    modifier = Modifier
+                        .weight(1f)
+                        .clip(RoundedCornerShape(12.dp))
+                        .background(if (on) Oryvex.primary.copy(alpha = 0.14f) else Color.Transparent)
                         .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null) { onPage(target) }
-                        .animateContentSize()
-                        .padding(horizontal = if (on) 16.dp else 0.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.Center,
+                        .padding(vertical = 6.dp),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.spacedBy(3.dp),
                 ) {
-                    Icon(if (on) icons.second else icons.first, stringResource(label), Modifier.size(24.dp), tint = if (on) Oryvex.brand else Oryvex.mutedForeground)
-                    if (on && showName) {
-                        Spacer(Modifier.width(8.dp))
-                        Text(stringResource(label), style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.SemiBold), color = Oryvex.brand, maxLines = 1)
-                    }
+                    Box(
+                        modifier = Modifier
+                            .width(22.dp)
+                            .height(3.dp)
+                            .clip(RoundedCornerShape(2.dp))
+                            .background(if (on) Oryvex.primary else Color.Transparent),
+                    )
+                    Icon(
+                        if (on) icons.second else icons.first,
+                        stringResource(label),
+                        Modifier.size(21.dp),
+                        tint = if (on) Oryvex.brand else Color(0xFF94A3B8),
+                    )
+                    Text(
+                        text = stringResource(label),
+                        color = if (on) Color(0xFFF8FAFC) else Color(0xFF94A3B8),
+                        fontSize = 10.sp,
+                        fontWeight = if (on) FontWeight.SemiBold else FontWeight.Normal,
+                        maxLines = 1,
+                    )
                 }
             }
         }

@@ -45,7 +45,6 @@ import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
@@ -879,9 +878,8 @@ fun AddServersSheetContent(model: AppModel, onDone: () -> Unit, onEnter: () -> U
 @Composable
 fun EnterLinkDialog(onAdd: (String) -> Unit, onDismiss: () -> Unit) {
     var text by remember { mutableStateOf("") }
-    AlertDialog(
+    OryvexModalDialog(
         onDismissRequest = onDismiss,
-        containerColor = Oryvex.popover,
         title = { Text(stringResource(R.string.enter_title), style = MaterialTheme.typography.titleLarge) },
         text = {
             OutlinedTextField(
@@ -904,9 +902,8 @@ fun EnterLinkDialog(onAdd: (String) -> Unit, onDismiss: () -> Unit) {
 /** The warning before using public configs. */
 @Composable
 fun PublicConfigsDialog(onConfirm: () -> Unit, onDismiss: () -> Unit) {
-    AlertDialog(
+    OryvexModalDialog(
         onDismissRequest = onDismiss,
-        containerColor = Oryvex.popover,
         icon = { Icon(Icons.TriangleAlert, null, tint = Oryvex.warning) },
         title = { Text(stringResource(R.string.public_title), style = MaterialTheme.typography.titleLarge) },
         text = {
@@ -928,7 +925,6 @@ fun pasteInto(context: Context, model: AppModel) {
 }
 
 fun copy(context: Context, text: String) {
-    context.getSystemService(ClipboardManager::class.java).setPrimaryClip(ClipData.newPlainText("Bridge", text))
-    // Android 13 and up show their own confirmation.
-    if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU) Toast.makeText(context, R.string.copied, Toast.LENGTH_SHORT).show()
+    context.getSystemService(ClipboardManager::class.java).setPrimaryClip(ClipData.newPlainText("OryvexVPN", text))
+    OryvexToast.show(context.getString(R.string.copied), OryvexToastKind.Success)
 }

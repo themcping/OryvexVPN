@@ -5,7 +5,6 @@ import { LoaderCircle, Send } from 'lucide-react'
 import { openTelegram } from '@/components/TelegramInvite'
 import type { Settings, UpdateStatus } from '../../../shared/types'
 import { LAN_USER } from '../../../shared/lan'
-import { RemoteShareCard } from '@/components/RemoteShareCard'
 import { ago } from '../format'
 import { api, type PageProps } from '../App'
 import { cn } from '@/lib/utils'
@@ -142,7 +141,7 @@ export function SettingsPage({ state, status, update, run }: PageProps) {
             <CardDescription>{t('For Per-App and Full VPN. Use the speed test on the Tools page to compare.')}</CardDescription>
           </CardHeader>
           <CardContent className="divide-y">
-            <Row title={t('Network stack')} description={t('How the adapter hands traffic to Bridge. Which one is fastest depends on the PC, so change it only if the speed test says the adapter is costing speed.')}>
+            <Row title={t('Network stack')} description={t('How the adapter hands traffic to OryvexVPN. Which one is fastest depends on the PC, so change it only if the speed test says the adapter is costing speed.')}>
               <Select value={draft.tunStack} onValueChange={(v) => set('tunStack', v as Settings['tunStack'])}>
                 <SelectTrigger className="w-56">
                   <SelectValue />
@@ -183,20 +182,19 @@ export function SettingsPage({ state, status, update, run }: PageProps) {
         <OryvexThemePicker
           value={draft.oryvexTheme}
           onChange={(oryvexTheme) => {
-            set('oryvexTheme', oryvexTheme)
-            void api.updateSettings({ oryvexTheme })
+            setDraft((prev) => ({ ...prev, oryvexTheme }))
+            void run(() => api.updateSettings({ oryvexTheme }), () => t('Theme updated'))
           }}
         />
         <AdvancedConnectionCard
           value={draft.advanced}
           onChange={(advanced) => set('advanced', advanced)}
         />
-      <RemoteShareCard status={status} mixedPort={draft.mixedPort} />
 
         <Card>
           <CardHeader>
             <CardTitle>{t('Share with other devices')}</CardTitle>
-            <CardDescription>{t('Phones, TVs and computers on the same modem or cable use this computer\'s VPN while Bridge is connected.')}</CardDescription>
+            <CardDescription>{t('Phones, TVs and computers on the same modem or cable use this computer\'s VPN while OryvexVPN is connected.')}</CardDescription>
           </CardHeader>
           <CardContent className="divide-y">
             <Row title={t('Share over LAN')} description={t('Works in every mode. Only devices on your own network get in, and they can\'t reach this computer\'s files or your modem through it.')}>
@@ -260,10 +258,10 @@ export function SettingsPage({ state, status, update, run }: PageProps) {
         <Card>
           <CardHeader>
             <CardTitle>{t('About and updates')}</CardTitle>
-            <CardDescription>{t('Bridge looks for a new version on GitHub when it starts and a few times a day.')}</CardDescription>
+            <CardDescription>{t('OryvexVPN looks for a new version on GitHub when it starts and a few times a day.')}</CardDescription>
           </CardHeader>
           <CardContent className="divide-y">
-            <Row title={`Bridge ${update.current}`} description={updateText(update)}>
+            <Row title={`OryvexVPN ${update.current}`} description={updateText(update)}>
               {update.state === 'available' || (update.state === 'error' && update.update) ? (
                 <Button size="sm" onClick={() => run(() => api.installUpdate())}>
                   {t('Install')}{" "}{update.update!.version}
@@ -284,18 +282,12 @@ export function SettingsPage({ state, status, update, run }: PageProps) {
             <Row title={t('Made by')} description={t('OryvexVPN by Muvixo: github.com/TheMcPing/OryvexVPN. All rights reserved.')}>
               {null}
             </Row>
-            <Row
-              title={t('Cores')}
-              description={t('sing-box (GPL-3.0) and Xray-core (MPL-2.0) run your servers. Free WARP runs on Aether by CluvexStudio (AGPL-3.0, unmodified; source github.com/CluvexStudio/Aether, channel t.me/CluvexStudio).')}
-            >
-              {null}
-            </Row>
           </CardContent>
         </Card>
       </div>
 
       {dirty && (
-        <div className="bg-popover/95 fixed bottom-5 left-1/2 z-40 flex -translate-x-1/2 items-center gap-4 rounded-xl border px-4 py-3 shadow-2xl backdrop-blur [margin-left:7rem] rtl:[margin-left:-7rem]">
+        <div className="animate-page-in fixed bottom-14 left-1/2 z-40 flex -translate-x-1/2 items-center gap-4 rounded-full border border-border bg-[#131B2E] px-5 py-2.5 shadow-[0_14px_34px_rgba(0,0,0,0.55)]">
           <span className="text-sm">{t('You have unsaved changes')}</span>
           <Button variant="ghost" size="sm" onClick={() => setDraft(state.settings)}>
             {t('Discard')}

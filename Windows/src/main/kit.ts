@@ -32,9 +32,9 @@ export function readKit(text: string): Kit {
   try {
     raw = JSON.parse(text) as typeof raw
   } catch {
-    throw new Error("This isn't a Bridge kit")
+    throw new Error("This isn't an OryvexVPN kit")
   }
-  if (!raw || typeof raw !== 'object' || raw.bridgeKit !== 1) throw new Error("This isn't a Bridge kit")
+  if (!raw || typeof raw !== 'object' || raw.bridgeKit !== 1) throw new Error("This isn't an OryvexVPN kit")
   const subscriptions = (Array.isArray(raw.subscriptions) ? raw.subscriptions : []).slice(0, 50).flatMap((s: { name?: unknown; url?: unknown; links?: unknown } | null) => {
     const url = String(s?.url ?? '')
     return /^https?:\/\/[^\s]+$/i.test(url) && url.length < 2000 ? [{ name: String(s?.name ?? '').slice(0, 80), url, links: links(s?.links) }] : []
@@ -56,16 +56,16 @@ export function readKit(text: string): Kit {
 /** Put beside the kits, so whoever finds the folder months later knows what is what. */
 export function kitReadme(o: { mine: string; friends: string; installer?: string }): string {
   return [
-    'Bridge: بسته‌ی روزهای قطعی اینترنت',
+    'OryvexVPN: بسته‌ی روزهای قطعی اینترنت',
     '',
-    ...(o.installer ? [`${o.installer}`, '  نصب Bridge. اول این را روی کامپیوتر نصب کنید.', ''] : []),
+    ...(o.installer ? [`${o.installer}`, '  نصب OryvexVPN. اول این را روی کامپیوتر نصب کنید.', ''] : []),
     `${o.mine}`,
     '  فقط برای خودتان: سرورها، ساب‌ها و راه‌هایی که آماده کرده‌اید. هر کس این فایل را داشته باشد می‌تواند از سرورهای شما استفاده کند. آن را به کسی ندهید.',
     '',
     `${o.friends}`,
     '  برای دوستان: فقط کانفیگ‌های عمومی و پل‌های تور. چیزی از شما در آن نیست.',
     '',
-    'باز کردن بسته: Bridge را باز کنید، در «تنظیمات» گزینه‌ی «راه‌های روزهای قطعی اینترنت» را روشن کنید، بعد به صفحه‌ی «سرورها» بروید، «آمادگی» را باز کنید و دکمه‌ی «باز کردن بسته» را بزنید.',
+    'باز کردن بسته: OryvexVPN را باز کنید، در «تنظیمات» گزینه‌ی «راه‌های روزهای قطعی اینترنت» را روشن کنید، بعد به صفحه‌ی «سرورها» بروید، «آمادگی» را باز کنید و دکمه‌ی «باز کردن بسته» را بزنید.',
     ''
   ].join('\r\n')
 }
