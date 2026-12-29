@@ -1,0 +1,20 @@
+{
+  "enabled": true,
+  "clientId": "1348572940284928000",
+  "appName": "OryvexVPN",
+  "detailsConnected": "Protected by OryvexVPN",
+  "detailsIdle": "Ready to connect",
+  "stateTemplate": "{country} • {protocol}",
+  "largeImageKey": "oryvex_logo",
+  "largeImageText": "OryvexVPN by Muvixo",
+  "buttons": [
+    {
+      "label": "Get OryvexVPN",
+      "url": "https://github.com/TheMcPing/OryvexVPN"
+    },
+    {
+      "label": "Releases",
+      "url": "https://github.com/TheMcPing/OryvexVPN/releases"
+    }
+  ]
+}

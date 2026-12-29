@@ -1,0 +1,2 @@
+# OryvexVPN Free Public Configs Mirror
+# Updated automatically every 6 hours via .github/workflows/update-mirror.yml

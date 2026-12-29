@@ -1,0 +1,60 @@
+appId: com.muvixo.oryvexvpn
+productName: OryvexVPN
+copyright: Copyright (C) 2026 Muvixo. All Rights Reserved.
+directories:
+  output: dist
+files:
+  - out/main/**/*
+  - out/preload/**/*
+  - out/renderer/**/*
+  - package.json
+electronLanguages:
+  - en-US
+  - fa
+  - ru
+  - zh-CN
+compression: maximum
+extraResources:
+  - from: resources/core
+    to: core
+  - from: resources/xray
+    to: xray
+  - from: resources/aether
+    to: aether
+  - from: resources/fox
+    to: fox
+  - from: resources/rules
+    to: rules
+  - from: resources/perapp
+    to: perapp
+  - from: resources/hello
+    to: hello
+  - from: resources/free
+    to: free
+  - from: resources/tor
+    to: tor
+  - from: resources/lantern
+    to: lantern
+  - from: resources/proton
+    to: proton
+  - from: resources/ownways
+    to: ownways
+  - from: ../Assets/brand/oryvex-icon.png
+    to: icon.png
+  - from: ../Assets/fonts
+    to: fonts
+  - from: ../Mirror/sni.txt
+    to: sni.txt
+win:
+  target:
+    - nsis
+  icon: ../Assets/icons/windows/app_icon.ico
+  requestedExecutionLevel: asInvoker
+nsis:
+  oneClick: false
+  perMachine: false
+  allowToChangeInstallationDirectory: true
+  createDesktopShortcut: true
+  include: build/installer.nsh
+  shortcutName: OryvexVPN
+  artifactName: OryvexVPN-Update-${version}.${ext}
