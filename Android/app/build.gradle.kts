@@ -92,6 +92,9 @@ android {
             all {
                 it.systemProperty("roborazzi.test.record", "true")
                 System.getenv("BRIDGE_SHOTS")?.let { dir -> it.environment("BRIDGE_SHOTS", dir) }
+                for (prop in listOf("robolectric.dependency.repo.url", "robolectric.dependency.repo.id", "robolectric.dependency.dir")) {
+                    System.getProperty(prop)?.let { v -> it.systemProperty(prop, v) }
+                }
             }
         }
     }

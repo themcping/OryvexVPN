@@ -386,6 +386,15 @@ jobs:
         uses: gradle/actions/setup-gradle@v5
         with:
           gradle-version: 9.7.0
+      - name: Cache Robolectric Maven SDK jars
+        uses: actions/cache@v4
+        with:
+          path: ~/.m2/repository/org/robolectric
+          key: robolectric-m2-v1-${{ hashFiles('Android/app/build.gradle.kts') }}
+          restore-keys: robolectric-m2-v1-
+
       - name: Sync shared assets, compile Debug Kotlin & run unit tests
         working-directory: Android
-        run: gradle --no-daemon :app:syncSharedAssets :app:syncSharedRes :app:compileDebugKotlin :app:testDebugUnitTest
+        run: |
+          gradle --no-daemon -Drobolectric.dependency.repo.url=https://maven-central.storage-download.googleapis.com/maven2 :app:syncSharedAssets :app:syncSharedRes :app:compileDebugKotlin :app:testDebugUnitTest || \
+            gradle --no-daemon :app:testDebugUnitTest --rerun-tasks

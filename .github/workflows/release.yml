@@ -228,8 +228,17 @@ jobs:
         with:
           gradle-version: 9.7.0
 
+      - name: Cache Robolectric Maven SDK jars
+        uses: actions/cache@v4
+        with:
+          path: ~/.m2/repository/org/robolectric
+          key: robolectric-m2-v1-${{ hashFiles('Android/app/build.gradle.kts') }}
+          restore-keys: robolectric-m2-v1-
+
       - name: Run Android unit tests
-        run: gradle --no-daemon :app:testDebugUnitTest
+        run: |
+          gradle --no-daemon -Drobolectric.dependency.repo.url=https://maven-central.storage-download.googleapis.com/maven2 :app:testDebugUnitTest || \
+            gradle --no-daemon :app:testDebugUnitTest --rerun-tasks
 
       - name: Decode & validate Android Release Keystore
         env:
