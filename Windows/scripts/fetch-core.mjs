@@ -364,7 +364,7 @@ function buildLantern() {
   }
   execFileSync('git', ['-C', work, 'checkout', '-q', '--force', RADIANCE_COMMIT], { stdio: 'inherit' })
   mkdirSync(join(work, 'cmd', 'oryvex-lantern'), { recursive: true })
-  for (const f of readdirSync(join(root, '..', 'Core', 'lantern')).filter((x) => x.endsWith('.go'))) cpSync(join(root, '..', 'Core', 'lantern', f), join(work, 'cmd', 'bridge-lantern', f))
+  for (const f of readdirSync(join(root, '..', 'Core', 'lantern')).filter((x) => x.endsWith('.go'))) cpSync(join(root, '..', 'Core', 'lantern', f), join(work, 'cmd', 'oryvex-lantern', f))
   // Bridge's one addition inside radiance: dialling Lantern's servers through a relay when asked (--through).
   applyBridgeUpstream(work)
   console.log('Building oryvex-lantern.exe')

@@ -15,14 +15,14 @@ bin=${ANDROID_NDK_HOME:?}/toolchains/llvm/prebuilt/linux-x86_64/bin
 work=$(mktemp -d)
 git clone -q https://github.com/getlantern/radiance.git "$work/radiance"
 git -C "$work/radiance" checkout -q "$commit"
-mkdir -p "$work/radiance/cmd/bridge-lantern"
-cp ../Core/lantern/*.go "$work/radiance/cmd/bridge-lantern/"
+mkdir -p "$work/radiance/cmd/oryvex-lantern"
+cp ../Core/lantern/*.go "$work/radiance/cmd/oryvex-lantern/"
 # OryvexVPN's one addition inside radiance: dialling Lantern's servers through a relay when asked (--through).
 node ../Core/lantern/radiance/apply.mjs "$work/radiance"
 while read -r abi arch clang; do
   mkdir -p "$out/$abi"
   (cd "$work/radiance" && CGO_ENABLED=1 GOOS=android GOARCH=$arch GOARM=7 CC="$bin/$clang" CXX="$bin/$clang++" \
-    go build -tags "$tags" -trimpath -buildvcs=false -ldflags "-checklinkname=0 -s -w -buildid= -extldflags=-static-libstdc++" -o "$out/$abi/liblantern.so" ./cmd/bridge-lantern)
+    go build -tags "$tags" -trimpath -buildvcs=false -ldflags "-checklinkname=0 -s -w -buildid= -extldflags=-static-libstdc++" -o "$out/$abi/liblantern.so" ./cmd/oryvex-lantern)
   # The C++ part is linked in: an app's own program finds no libc++_shared.so on many phones ("CANNOT LINK EXECUTABLE").
   needs=$("$bin/llvm-readelf" -d "$out/$abi/liblantern.so" | grep NEEDED || true)
   echo "$abi needs: $needs"

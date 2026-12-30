@@ -121,6 +121,9 @@ jobs:
               for p in Path(root_dir).rglob("*"):
                   if p.is_file() and p.suffix in (".ts", ".tsx", ".kt", ".xml"):
                       txt = p.read_text(encoding="utf-8", errors="ignore")
+                      fetch_core_txt = open("Windows/scripts/fetch-core.mjs", encoding="utf-8").read()
+                      for bad_fc in ("'bridge-lantern'", "'bridge-proton'", "'bridge-fox'", "'bridge-free'", "'bridge-hello'", "'bridge-perapp'"):
+                          assert bad_fc not in fetch_core_txt, f"Legacy build path in fetch-core.mjs: {bad_fc}"
                       for bad in ("bridge_proton", "bridge_lantern", "bridge_psiphon", "bridge_opera", "bridge_firefox", "bridge_perapp", "BridgeVPN"):
                           if bad in txt:
                               legacy_hits.append(f"{p}:{bad}")

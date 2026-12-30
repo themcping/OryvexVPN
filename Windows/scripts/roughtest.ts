@@ -72,7 +72,7 @@ class Client {
 const HELPER = `$t = Add-Type -PassThru -Name F -Namespace N -MemberDefinition '[DllImport("ntdll.dll")] public static extern int NtSuspendProcess(IntPtr h); [DllImport("ntdll.dll")] public static extern int NtResumeProcess(IntPtr h);';`
 /** Holds every tunnel's program this process runs for `ms`. */
 async function stall(ms: number): Promise<void> {
-  const list = execFileSync('powershell.exe', ['-NoProfile', '-Command', `Get-CimInstance Win32_Process -Filter 'ParentProcessId=${process.pid}' | Where-Object { $_.Name -match '^(aether|bridge-free|psiphon|bridge-hello|tor|bridge-fox)' } | ForEach-Object { $_.ProcessId }`], { encoding: 'utf8' })
+  const list = execFileSync('powershell.exe', ['-NoProfile', '-Command', `Get-CimInstance Win32_Process -Filter 'ParentProcessId=${process.pid}' | Where-Object { $_.Name -match '^(aether|oryvex-free|psiphon|oryvex-hello|tor|oryvex-fox)' } | ForEach-Object { $_.ProcessId }`], { encoding: 'utf8' })
   const pids = list.split(/\s+/).filter(Boolean).join(',')
   if (!pids) return
   const p = spawn('powershell.exe', ['-NoProfile', '-Command', `${HELPER} $l = Get-Process -Id ${pids} -ErrorAction SilentlyContinue; foreach ($x in $l) { [void]$t::NtSuspendProcess($x.Handle) }; Start-Sleep -Milliseconds ${ms}; foreach ($x in $l) { [void]$t::NtResumeProcess($x.Handle) }`], { windowsHide: true, stdio: 'ignore' })

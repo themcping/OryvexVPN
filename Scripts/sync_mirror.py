@@ -125,9 +125,9 @@ def sync_lantern() -> dict[str, int]:
     stdout_log = LANTERN_SYNC_DIR / "stdout.log"
     if stdout_log.exists():
         for line in stdout_log.read_text(encoding="utf-8", errors="replace").splitlines():
-            if line.startswith("BRIDGE-LANTERN PLACES "):
+            if line.startswith("ORYVEX-LANTERN PLACES ") or line.startswith("BRIDGE-LANTERN PLACES "):
                 try:
-                    parsed = json.loads(line[len("BRIDGE-LANTERN PLACES "):].strip())
+                    parsed = json.loads(line.split(" PLACES ", 1)[1].strip())
                     if isinstance(parsed, list) and parsed:
                         places_list = parsed
                 except Exception as exc:
