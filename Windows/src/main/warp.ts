@@ -481,7 +481,7 @@ const METHOD_ARGS: Record<WarpMethod, string[]> = {
   h3: ['--masque', '--h3', '-4'],
   h2: ['--masque', '--h2', '-4'],
   'h2-fragment': ['--masque', '--h2', '--fragment', '-4'],
-  // Through bridge-hello.exe, which hides the server name (see hello.ts).
+  // Through oryvex-hello.exe, which hides the server name (see hello.ts).
   'h2-hidden': ['--masque', '--h2', '-4'],
   'h2-ipv6': ['--masque', '--h2', '-6'],
   'h3-ipv6': ['--masque', '--h3', '-6'],
@@ -734,7 +734,7 @@ export function fastestTry(tries: WarpSpeedTry[]): WarpSpeedTry | undefined {
   return tries.filter((x) => x.state === 'ok' && !!x.peer && (x.mbps ?? 0) > 0).sort((a, b) => (b.mbps ?? 0) - (a.mbps ?? 0))[0]
 }
 
-export const WARP_STATE_FILE = 'bridge-warp-state.json'
+export const WARP_STATE_FILE = 'oryvex-warp-state.json'
 /** After Gool misses, how long Auto connects without waiting for it (it still runs in the race). */
 export const GOOL_RETRY_MS = 30 * 60 * 1000
 const H3_RETRY_MS = 6 * 60 * 60 * 1000

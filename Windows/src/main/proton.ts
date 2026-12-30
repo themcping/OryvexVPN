@@ -1,5 +1,5 @@
 // Proton VPN with the user's own Proton account (the free plan is enough), through Bridge's own
-// bridge-proton.exe (native/proton, the same source as the Android app's libproton.so): it signs in,
+// oryvex-proton.exe (native/proton, the same source as the Android app's libproton.so): it signs in,
 // keeps the session and this computer's WireGuard key in Bridge's data folder, and opens Proton's
 // WireGuard servers as a local SOCKS5 port, like the other free ways. Bridge never keeps the password:
 // it goes to the program once, on its input, and only the session stays.
@@ -20,7 +20,7 @@ import { quickPing } from './speedtest'
 import { freePort } from './system'
 
 /** Every line meant for Bridge starts with this. */
-const LINE = 'BRIDGE-PROTON '
+const LINE = 'ORYVEX-PROTON '
 /** How long connecting gets: up to three servers on several ports each, and Proton's API through a way in first. */
 const PROTON_READY_MS = 130_000
 /** Through a relay: up to three servers on two ports each, 15 s per handshake, and the API through the relay. */
@@ -109,7 +109,7 @@ export class ProtonVpn {
   get user(): string | undefined {
     if (!existsSync(this.file('session.json'))) return undefined
     try {
-      return readFileSync(this.file('bridge-user.txt'), 'utf8').trim() || undefined
+      return readFileSync(this.file('oryvex-user.txt'), 'utf8').trim() || undefined
     } catch {
       return undefined
     }
@@ -125,12 +125,12 @@ export class ProtonVpn {
   }
 
   private start(args: string[], data = this.dir): ChildProcess {
-    if (!this.installed) throw new Error('Proton VPN (bridge-proton.exe) is missing; reinstall OryvexVPN')
+    if (!this.installed) throw new Error('Proton VPN (oryvex-proton.exe) is missing; reinstall OryvexVPN')
     mkdirSync(data, { recursive: true })
     const child = spawn(this.exe!, [...args, '--data', data], { windowsHide: true, cwd: data })
     // Writing to a program that has just ended must not bring Bridge down.
     child.stdin?.on('error', () => undefined)
-    child.on('error', (e) => this.log(`bridge-proton.exe: ${e.message}`, 'error'))
+    child.on('error', (e) => this.log(`oryvex-proton.exe: ${e.message}`, 'error'))
     return child
   }
 
@@ -172,8 +172,9 @@ export class ProtonVpn {
       try {
         const child = this.start(['places', ...ProtonVpn.proxyArgs(route)])
         readLines(child, (line) => {
-          if (line.startsWith(`${LINE}PLACES `)) this.savePlaces(line.slice(LINE.length + 7))
-          else if (line.startsWith(`${LINE}ERROR `)) this.log(`Proton VPN: no countries (${line.slice(LINE.length + 6)})`, 'warn')
+          const pLine = line.startsWith(LINE) ? LINE : line.startsWith('BRIDGE-PROTON ') ? 'BRIDGE-PROTON ' : ''
+          if (pLine && line.startsWith(`${pLine}PLACES `)) this.savePlaces(line.slice(pLine.length + 7))
+          else if (pLine && line.startsWith(`${pLine}ERROR `)) this.log(`Proton VPN: no countries (${line.slice(pLine.length + 6)})`, 'warn')
         })
         await new Promise<void>((resolve) => child.once('close', () => resolve()))
       } finally {
@@ -205,7 +206,7 @@ export class ProtonVpn {
     user = user.trim()
     if (!user || !password) throw new Error('The e-mail and the password are both needed')
     if (this.login || (this.step.state !== 'idle' && this.step.state !== 'failed')) return
-    if (!this.installed) throw new Error('Proton VPN (bridge-proton.exe) is missing; reinstall OryvexVPN')
+    if (!this.installed) throw new Error('Proton VPN (oryvex-proton.exe) is missing; reinstall OryvexVPN')
     const login: Login = { cancelled: false, abort: new AbortController() }
     this.login = login
     const alive = () => this.login === login && !login.cancelled
@@ -274,11 +275,12 @@ export class ProtonVpn {
       let last = ''
       let result: string | undefined = "Proton's sign-in stopped"
       readLines(child, (line) => {
-        if (!line.startsWith(LINE)) {
+        const pLine = line.startsWith(LINE) ? LINE : line.startsWith('BRIDGE-PROTON ') ? 'BRIDGE-PROTON ' : ''
+      if (!pLine) {
           last = line.slice(0, 200)
           return
         }
-        const t = line.slice(LINE.length)
+        const t = line.slice(pLine.length)
         if (t === 'CODE') update({ state: 'code' })
         else if (t.startsWith('CODE ')) update({ state: 'code', again: true })
         else if (t.startsWith('CHECK ')) void this.check(login, t.slice(6), update)
@@ -292,7 +294,7 @@ export class ProtonVpn {
           } catch {
             // The name typed is the same account.
           }
-          writeFileSync(this.file('bridge-user.txt'), who)
+          writeFileSync(this.file('oryvex-user.txt'), who)
         } else if (t.startsWith('ERROR ')) result = t.slice(6)
       })
       child.once('error', (e) => (result = e.message))
@@ -375,7 +377,7 @@ export class ProtonVpn {
     } catch {
       // Removed below all the same.
     }
-    for (const name of ['session.json', 'key.json', 'servers.json', 'bridge-user.txt', 'places.json']) rmSync(this.file(name), { force: true })
+    for (const name of ['session.json', 'key.json', 'servers.json', 'oryvex-user.txt', 'places.json']) rmSync(this.file(name), { force: true })
     this.set({ state: 'idle' })
     if (!moved) {
       rmSync(out, { recursive: true, force: true })
@@ -410,7 +412,7 @@ export class ProtonVpn {
    * (`o.through`), WireGuard and the API both go through that way's local SOCKS (--relay).
    */
   async open(location: string | undefined, o: OpenOptions): Promise<Opened> {
-    if (!this.installed) throw new Error('Proton VPN (bridge-proton.exe) is missing; reinstall OryvexVPN')
+    if (!this.installed) throw new Error('Proton VPN (oryvex-proton.exe) is missing; reinstall OryvexVPN')
     if (!this.user) throw new Error('Sign in to Proton VPN first, on the Free page')
     if (o.through) return this.connect(location, o, undefined, o.through)
     if (!this.needsApi()) {
@@ -445,8 +447,9 @@ export class ProtonVpn {
     const child = this.start(['connect', '--port', String(port), ...(country ? ['--country', country] : []), ...(relay ? ['--relay', `127.0.0.1:${relay}`] : ProtonVpn.proxyArgs(route))])
     this.track(child)
     readLines(child, (line) => {
-      if (!line.startsWith(LINE)) return this.log(`[proton] ${line.slice(0, 300)}`)
-      const t = line.slice(LINE.length)
+      const pLine = line.startsWith(LINE) ? LINE : line.startsWith('BRIDGE-PROTON ') ? 'BRIDGE-PROTON ' : ''
+      if (!pLine) return this.log(`[proton] ${line.slice(0, 300)}`)
+      const t = line.slice(pLine.length)
       if (t.startsWith('READY')) {
         ready = true
         this.log(`Proton VPN: connected (local SOCKS ${port})`)

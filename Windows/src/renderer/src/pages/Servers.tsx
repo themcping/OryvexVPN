@@ -831,8 +831,29 @@ function PublicConfigsCard(props: {
 }) {
   const { sub, servers, all, through, selectedId, pinging, status, testing, onTest, onAdd, run } = props
   const [showAll, setShowAll] = useState(false)
+  const [countryFilter, setCountryFilter] = useState<string | null>(null)
+  const countryBuckets = (() => {
+    const map = new Map<string, ServerProfile[]>()
+    for (const s of servers) {
+      const cc = s.country?.toUpperCase()
+      const key = cc && cc.length === 2 ? cc : ''
+      const arr = map.get(key)
+      if (arr) arr.push(s)
+      else map.set(key, [s])
+    }
+    return [...map.entries()].sort((a, b) => {
+      if (!a[0] && b[0]) return 1
+      if (a[0] && !b[0]) return -1
+      const bestA = a[1].find((x) => x.latency !== undefined && x.latency >= 0)?.latency ?? 1e9
+      const bestB = b[1].find((x) => x.latency !== undefined && x.latency >= 0)?.latency ?? 1e9
+      return bestA - bestB
+    })
+  })()
+  const detectedCountries = countryBuckets.filter(([cc]) => cc !== '')
+  const activeFilter = countryFilter && detectedCountries.some(([cc]) => cc === countryFilter) ? countryFilter : null
+  const filteredServers = activeFilter ? servers.filter((s) => s.country?.toUpperCase() === activeFilter) : servers
   const responding = servers.filter((s) => s.latency !== undefined && s.latency >= 0).length
-  const shown = showAll ? servers : servers.slice(0, PUBLIC_SHOWN)
+  const shown = showAll || activeFilter ? filteredServers : filteredServers.slice(0, PUBLIC_SHOWN)
   const inUse = servers.some((s) => s.id === selectedId)
   return (
     <Card className={cn(inUse && 'border-brand/50')}>
@@ -840,8 +861,8 @@ function PublicConfigsCard(props: {
         <CardTitle className="flex min-w-0 items-center gap-2">
           <Sparkles className="text-brand size-5 shrink-0" />
           <span className="truncate">{t('Public configs')}</span>
-          <Badge variant="warning" className="shrink-0">
-            {t('Unknown servers')}
+          <Badge variant="secondary" className="shrink-0 border-brand/30 bg-brand/12 text-brand">
+            {t('Community')}
           </Badge>
         </CardTitle>
         <CardDescription className="min-w-0">
@@ -905,17 +926,78 @@ function PublicConfigsCard(props: {
               <AlertDescription>{t('Last update failed: {error}', { error: t(sub.lastError) })}</AlertDescription>
             </Alert>
           )}
-          {shown.length > 0 && (
-            <div className="flex flex-col gap-1.5">
-              {shown.map((s) => (
-                <ServerRow key={s.id} server={s} servers={all} through={through} selected={s.id === selectedId} pinging={pinging?.includes(s.id)} run={run} />
-              ))}
+          {detectedCountries.length > 0 && (
+            <div className="flex flex-wrap items-center gap-1.5">
+              <button
+                type="button"
+                onClick={() => setCountryFilter(null)}
+                className={cn(
+                  'inline-flex cursor-pointer items-center gap-1.5 rounded-full border px-2.5 py-1 text-xs font-medium transition-colors',
+                  !activeFilter ? 'border-primary bg-primary/15 text-foreground' : 'border-border bg-background/60 text-muted-foreground hover:text-foreground'
+                )}
+              >
+                <span>{t('All')}</span>
+                <span className="text-brand tabular">{servers.length}</span>
+              </button>
+              {detectedCountries.map(([cc, list]) => {
+                const active = activeFilter === cc
+                return (
+                  <button
+                    key={cc}
+                    type="button"
+                    onClick={() => setCountryFilter(active ? null : cc)}
+                    className={cn(
+                      'inline-flex cursor-pointer items-center gap-1.5 rounded-full border px-2.5 py-1 text-xs font-medium transition-colors',
+                      active ? 'border-primary bg-primary/15 text-foreground' : 'border-border bg-background/60 text-muted-foreground hover:text-foreground'
+                    )}
+                  >
+                    <Flag code={cc} className="h-3 w-4 rounded-[2px]" />
+                    <span>{cc}</span>
+                    <span className="text-brand tabular">{list.length}</span>
+                  </button>
+                )
+              })}
             </div>
           )}
-          {servers.length > PUBLIC_SHOWN && (
+          {shown.length > 0 && (
+            <div className="flex flex-col gap-2">
+              {(() => {
+                if (detectedCountries.length === 0 || activeFilter) {
+                  return (
+                    <div className="flex flex-col gap-1.5">
+                      {shown.map((s) => (
+                        <ServerRow key={s.id} server={s} servers={all} through={through} selected={s.id === selectedId} pinging={pinging?.includes(s.id)} run={run} />
+                      ))}
+                    </div>
+                  )
+                }
+                const grouped = new Map<string, ServerProfile[]>()
+                for (const s of shown) {
+                  const cc = s.country?.toUpperCase()
+                  const key = cc && cc.length === 2 ? cc : ''
+                  const arr = grouped.get(key)
+                  if (arr) arr.push(s)
+                  else grouped.set(key, [s])
+                }
+                return [...grouped.entries()].map(([cc, list]) => (
+                  <div key={cc || 'other'} className="flex flex-col gap-1.5">
+                    <div className="flex items-center gap-1.5 px-1 pt-1 text-xs font-semibold text-foreground">
+                      {cc ? <Flag code={cc} className="h-3.5 w-5 rounded-[2px]" /> : <Globe className="size-3.5 text-muted-foreground" />}
+                      <span>{cc || t('Other')}</span>
+                      <span className="text-brand tabular text-[11px]">{list.length}</span>
+                    </div>
+                    {list.map((s) => (
+                      <ServerRow key={s.id} server={s} servers={all} through={through} selected={s.id === selectedId} pinging={pinging?.includes(s.id)} run={run} />
+                    ))}
+                  </div>
+                ))
+              })()}
+            </div>
+          )}
+          {!activeFilter && filteredServers.length > PUBLIC_SHOWN && (
             <Button variant="ghost" size="sm" className="self-start" onClick={() => setShowAll(!showAll)}>
               <ChevronDown className={cn('transition-transform', showAll && 'rotate-180')} />
-              {showAll ? t('Show fewer') : t('Show all ({n})', { n: servers.length })}
+              {showAll ? t('Show fewer') : t('Show all ({n})', { n: filteredServers.length })}
             </Button>
           )}
         </CardContent>

@@ -16,7 +16,6 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -33,36 +32,31 @@ fun CfScannerSheet(
     onDismiss: () -> Unit,
     autoStartWarp: Boolean = false,
 ) {
-    val scope = rememberCoroutineScope()
     val ctx = LocalContext.current
     val theme = OryvexThemes.byId(OryvexPrefs.currentThemeId)
-    var mode by remember { mutableStateOf("warp") }
-    var progress by remember { mutableStateOf(CfScanProgress()) }
-    var appliedIp by remember { mutableStateOf("") }
-    var autoApply by remember { mutableStateOf(autoStartWarp) }
+    var mode by remember { mutableStateOf(CfScanner.liveMode) }
+    val progress = CfScanner.liveProgress
+    var appliedIp by remember { mutableStateOf(CfScanner.liveAppliedIp) }
 
     fun startScan(targetMode: String) {
-        autoApply = true
+        CfScanner.liveMode = targetMode
         appliedIp = ""
-        progress = CfScanProgress(running = true, tested = 0, total = 36, results = emptyList())
-        scope.launch {
-            CfScanner.scan(mode = targetMode) { p ->
-                progress = p
-                if (!p.running && autoApply && p.results.isNotEmpty() && appliedIp.isEmpty()) {
-                    val best = p.results.first()
-                    appliedIp = best.ip
-                    onApplyIp(best.ip)
-                    OryvexToast.show(
-                        ctx.getString(R.string.cf_scanner_applied_best, best.ip, PersianDigits.format(best.rttMs)),
-                        OryvexToastKind.Success,
-                    )
-                }
+        CfScanner.startBackground(mode = targetMode) { p ->
+            if (!p.running && p.results.isNotEmpty() && CfScanner.liveAppliedIp.isEmpty()) {
+                val best = p.results.first()
+                CfScanner.liveAppliedIp = best.ip
+                appliedIp = best.ip
+                onApplyIp(best.ip)
+                OryvexToast.show(
+                    ctx.getString(R.string.cf_scanner_applied_best, best.ip, PersianDigits.format(best.rttMs)),
+                    OryvexToastKind.Success,
+                )
             }
         }
     }
 
     LaunchedEffect(autoStartWarp) {
-        if (autoStartWarp && !progress.running) {
+        if (autoStartWarp && !CfScanner.liveProgress.running) {
             mode = "warp"
             startScan("warp")
         }
@@ -92,7 +86,7 @@ fun CfScannerSheet(
                     overflow = TextOverflow.Ellipsis,
                     modifier = Modifier.weight(1f),
                 )
-                TextButton(onClick = { CfScanner.stop(); onDismiss() }) {
+                TextButton(onClick = { onDismiss() }) {
                     Text(
                         stringResource(R.string.close),
                         color = theme.hi,
@@ -187,7 +181,7 @@ fun CfScannerSheet(
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
                         Column(modifier = Modifier.weight(1f)) {
-                            Text("${item.ip}:${item.port}", color = Color.White, fontFamily = FontFamily.Monospace, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
+                            Text("${item.ip}:${item.port}", color = Color.White, fontFamily = OryvexMonoFont(), fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
                             Text(
                                 "${PersianDigits.formatMs(item.rttMs)} • ±${PersianDigits.format(item.jitterMs)} • ${PersianDigits.format(item.lossPct)}%",
                                 color = Color(0xFF34D399),
@@ -195,6 +189,7 @@ fun CfScannerSheet(
                             )
                         }
                         TextButton(onClick = {
+                            CfScanner.liveAppliedIp = item.ip
                             appliedIp = item.ip
                             onApplyIp(item.ip)
                             OryvexToast.show(

@@ -7,8 +7,8 @@ export function RemoteSharePage({ state, status }: PageProps) {
   return (
     <div>
       <PageHeader
-        title={t('Remote Share')}
-        description={t('Share your active OryvexVPN connection with phones or PCs over the internet, Tailscale, or local Wi-Fi with one-click proxy links.')}
+        title={t('LAN / Hotspot')}
+        description={t('Share your active OryvexVPN connection with phones, tablets, PCs, or consoles on the same Wi-Fi or Hotspot via QR code and local proxy links.')}
       />
       <div className="flex flex-col gap-4">
         <RemoteShareCard status={status} mixedPort={state.settings.mixedPort} />

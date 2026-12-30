@@ -147,7 +147,7 @@ type route struct {
 }
 
 // vpnAdapter is the name of Bridge's own adapter (interface_name in config.ts).
-const vpnAdapter = "Bridge"
+const vpnAdapter = "OryvexVPN"
 
 // pickRoute is the way out past Bridge's VPN: a real card's default route before another tool's
 // tunnel, then the lowest metric. The same choice as networkInfo in system.ts.

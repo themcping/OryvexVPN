@@ -576,7 +576,7 @@ private fun TorBridges(model: AppModel) {
         text,
         { text = it },
         Modifier.fillMaxWidth(),
-        textStyle = MaterialTheme.typography.bodySmall.copy(fontFamily = GeistMono, textDirection = TextDirection.Ltr, color = Oryvex.foreground),
+        textStyle = MaterialTheme.typography.bodySmall.copy(fontFamily = OryvexMonoFont(), textDirection = TextDirection.Ltr, color = Oryvex.foreground),
         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Uri, autoCorrectEnabled = false),
         minLines = 2,
         maxLines = 5,

@@ -260,7 +260,7 @@ export function buildConfig(o: BuildOptions): Json {
     inbounds.unshift({
       type: 'tun',
       tag: 'tun-in',
-      interface_name: 'Bridge',
+      interface_name: 'OryvexVPN',
       address: o.noIpv6 ? ['172.19.0.1/30'] : ['172.19.0.1/30', 'fdfe:dcba:9876::1/126'],
       mtu: settings.tunMtu >= 1280 && settings.tunMtu <= DEFAULT_TUN_MTU ? settings.tunMtu : DEFAULT_TUN_MTU,
       auto_route: true,
@@ -310,16 +310,22 @@ export function buildConfig(o: BuildOptions): Json {
     ...(useTun && (o.server.protocol === 'tor' || o.server.way?.hops?.some((h) => h.kind === 'tor')) ? [{ inbound: ['tun-in'], network: 'udp', action: 'reject', no_drop: true }] : []),
     { ip_is_private: true, outbound: 'direct' }
   ]
-  if (o.bypassProcesses?.length) routeRules.push({ process_path_regex: o.bypassProcesses.map(processPathRegex), outbound: 'direct' })
-  // App rules live in rule-set files (always present, possibly empty) so they can change while connected.
-  routeRules.push({ rule_set: ['apps-block'], action: 'reject' })
+  // Process-based rules are only needed when TUN is active (when o.redirect is active,
+  // oryvex-perapp.exe already classifies every process into dedicated SOCKS inbounds; skipping
+  // find_process avoids "router: failed to search process: Access is denied" errors on system PIDs).
+  if (useTun) {
+    if (o.bypassProcesses?.length) routeRules.push({ process_path_regex: o.bypassProcesses.map(processPathRegex), outbound: 'direct' })
+    routeRules.push({ rule_set: ['apps-block'], action: 'reject' })
+  }
   // Sites on the VPN go through it from every app (Block still wins). Through the Per-App driver
   // they arrive on the sites inbound; through the VPN adapter the name comes from the fake address
   // or from sniffing.
   if (o.redirect) routeRules.push({ inbound: [SITES_INBOUND], outbound: 'proxy' })
   else if (settings.mode === 'per-app') routeRules.push({ rule_set: ['sites-proxy'], outbound: 'proxy' })
-  routeRules.push({ rule_set: ['apps-direct'], outbound: 'direct' })
-  routeRules.push({ rule_set: ['apps-other'], outbound: 'direct-other' })
+  if (useTun) {
+    routeRules.push({ rule_set: ['apps-direct'], outbound: 'direct' })
+    routeRules.push({ rule_set: ['apps-other'], outbound: 'direct-other' })
+  }
   if (settings.bypassIran) {
     routeRules.push({ domain_suffix: ['.ir'], outbound: 'direct' })
     if (iranRules) routeRules.push({ rule_set: ['geosite-ir', 'geoip-ir'], outbound: 'direct' })
@@ -331,7 +337,7 @@ export function buildConfig(o: BuildOptions): Json {
   }
   if (o.redirect) routeRules.push({ inbound: o.redirect.ports.map((_, i) => appsInbound(i)), outbound: 'proxy' })
   if (settings.mode === 'per-app') {
-    routeRules.push({ rule_set: ['apps-proxy'], outbound: 'proxy' })
+    if (useTun) routeRules.push({ rule_set: ['apps-proxy'], outbound: 'proxy' })
     // Apps pointed at Bridge's local proxy on purpose (e.g. Telegram's proxy setting) want
     // the VPN even when they aren't in the app list. Apps set to Direct / Block still win.
     routeRules.push({ inbound: o.lanListen ? ['mixed-in', 'lan-in'] : ['mixed-in'], outbound: 'proxy' })
@@ -357,7 +363,7 @@ export function buildConfig(o: BuildOptions): Json {
     rule_set: ruleSets,
     final: settings.mode === 'per-app' ? 'direct' : 'proxy',
     default_domain_resolver: 'dns-local',
-    find_process: true
+    find_process: useTun
   }
   if (o.defaultInterface) route.default_interface = o.defaultInterface
   else route.auto_detect_interface = true

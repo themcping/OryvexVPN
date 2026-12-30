@@ -108,7 +108,7 @@ export function Apps({ state, run }: PageProps) {
                   <TooltipTrigger asChild>
                     <div className="flex cursor-default items-center gap-2 text-sm">
                       <Icon className={cn('size-4', ACTION_TONE[id].text)} />
-                      <span className="tabular font-semibold">{counts[id]}</span>
+                      <span className="tabular font-semibold">{toLocalizedDigits(counts[id])}</span>
                       <span className="text-muted-foreground">{t(label)}</span>
                     </div>
                   </TooltipTrigger>

@@ -107,7 +107,7 @@ export type ProtonStep =
 
 /** Proton VPN with the user's own account: who is signed in (never the password), and where signing in stands. */
 export interface ProtonInfo {
-  /** bridge-proton.exe ships with Bridge; false only in a broken install. */
+  /** oryvex-proton.exe ships with Bridge; false only in a broken install. */
   installed: boolean
   user?: string
   step: ProtonStep
@@ -275,7 +275,7 @@ export const PSIPHON_REGIONS = ['AL', 'AT', 'AU', 'BE', 'BG', 'BR', 'CA', 'CH', 
  * lands on Cloudflare's Frankfurt node, only Germany works. Needs UDP.
  */
 export const WARP_FULL_SPEED = 'fast:'
-export const WARP_FULL_SPEED_REGIONS = ['DE', 'NL', 'GB', 'FR', 'SE', 'FI', 'CH', 'AT', 'PL', 'US', 'CA', 'JP', 'SG']
+export const WARP_FULL_SPEED_REGIONS = ['DE']
 
 /**
  * Settings.warpPsiphon's value for WARP through Firefox VPN. With any other, Free WARP never uses it.
@@ -447,6 +447,8 @@ export interface Settings {
   oryvexTheme?: string
   /** Advanced connection & Cloudflare clean-IP settings. */
   advanced?: AdvancedConnectionSettings
+  /** Verify real end-to-end internet connectivity through the tunnel (up to 5 retries) before marking connected. */
+  realConnectivity?: boolean
 }
 
 /** sing-box's TUN stacks. mixed: Windows' own TCP with gVisor's UDP (default). system: Windows' own for both. gvisor: gVisor for both. */
@@ -899,6 +901,7 @@ export type DiagnosticAlertCode =
   | 'warp_no_endpoint'
   | 'doh_blocked'
   | 'censored_dns'
+  | 'real_connectivity_failed'
   | 'port_53_conflict'
   | 'lan_port_conflict'
   | 'core_start_failed'

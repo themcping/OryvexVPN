@@ -284,7 +284,7 @@ check('Per-App config without TUN', redirected)
     exclude: string[]
     sites: { range: string; port: number }
   }
-  if (pf.sites?.range === '198.18.0.0/15' && pf.sites.port === 19104) ok('bridge-perapp.exe sends fake addresses to the sites inbound')
+  if (pf.sites?.range === '198.18.0.0/15' && pf.sites.port === 19104) ok('oryvex-perapp.exe sends fake addresses to the sites inbound')
   else fail('Per-App sites', JSON.stringify(pf.sites))
   const [block, discord, telegram] = pf.proxies
   if (block?.port === 19102 && block.apps.join() === 'C:\\Tools\\Spy.exe') ok('Block is the first rule, to the refusing port')
@@ -292,7 +292,7 @@ check('Per-App config without TUN', redirected)
   if (pf.proxies.length === 3 && discord?.port === 19101 && telegram?.port === 19103 && telegram.apps[0].endsWith('Telegram.exe'))
     ok('each VPN app has its own inbound, so the traffic table can name it; Direct and disabled apps are not named at all')
   else fail('Per-App VPN rules', JSON.stringify(pf.proxies))
-  if (pf.user === 'u' && pf.password === 'p') ok("bridge-perapp.exe gets the inbounds' password")
+  if (pf.user === 'u' && pf.password === 'p') ok("oryvex-perapp.exe gets the inbounds' password")
   else fail('Per-App password', JSON.stringify(pf))
   const shared = appSlots([...redirectRules, { id: 'f', name: 'x.exe', path: 'C:\\X\\x.exe', action: 'proxy', enabled: true }], 2)
   if (shared.map((s) => s.slot).join() === '0,1,1') ok('apps beyond the inbounds share the last one')

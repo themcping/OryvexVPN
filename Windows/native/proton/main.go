@@ -4,12 +4,12 @@
 // (github.com/ProtonVPN, GPL-3.0) show how the API is spoken to; SRP comes from Proton's go-srp
 // (MIT) and WireGuard from wireguard-go (MIT). Not made, sponsored or endorsed by Proton AG.
 //
-//	bridge-proton.exe login  --data DIR        reads the e-mail or user name, then the password, one a line, from stdin
-//	bridge-proton.exe places --data DIR        the countries this account can use
-//	bridge-proton.exe connect --data DIR --port P [--country CC] [--relay HOST:PORT]
-//	bridge-proton.exe logout --data DIR
+//	oryvex-proton.exe login  --data DIR        reads the e-mail or user name, then the password, one a line, from stdin
+//	oryvex-proton.exe places --data DIR        the countries this account can use
+//	oryvex-proton.exe connect --data DIR --port P [--country CC] [--relay HOST:PORT]
+//	oryvex-proton.exe logout --data DIR
 //
-// On Windows it is bridge-proton.exe, on Android libproton.so; the same source.
+// On Windows it is oryvex-proton.exe, on Android libproton.so; the same source.
 //
 // Every line meant for Bridge starts with "BRIDGE-PROTON ".
 package main
@@ -57,7 +57,7 @@ const api = "https://vpn-api.proton.me"
 // appVersion says what client this is. Bridge doesn't pass itself off as one of Proton's own apps.
 var appVersion = "Other"
 
-func say(format string, a ...any) { fmt.Printf("BRIDGE-PROTON "+format+"\n", a...) }
+func say(format string, a ...any) { fmt.Printf("ORYVEX-PROTON "+format+"\n", a...) }
 
 // withCodes: while signing in, an error from Proton starts with its number ("ERROR 8002 ..."), so
 // Bridge can say it in the user's language. Other commands keep the plain text they always had.
@@ -88,7 +88,7 @@ func fail(err error) {
 
 func main() {
 	if len(os.Args) < 2 {
-		fail(errors.New("usage: bridge-proton.exe login|places|connect|logout --data DIR"))
+		fail(errors.New("usage: oryvex-proton.exe login|places|connect|logout --data DIR"))
 	}
 	cmd := os.Args[1]
 	fs := flag.NewFlagSet(cmd, flag.ExitOnError)
@@ -381,7 +381,7 @@ func (c *client) tryLogin(user string, password []byte) error {
 		return err
 	}
 	if out.ServerProof != base64.StdEncoding.EncodeToString(proofs.ExpectedServerProof) {
-		return errors.New("Proton's server didn't prove who it is; Bridge stopped signing in")
+		return errors.New("Proton's server didn't prove who it is; OryvexVPN stopped signing in")
 	}
 	c.s = session{UID: out.UID, AccessToken: out.AccessToken, RefreshToken: out.RefreshToken}
 	if out.TwoFA.Enabled&1 != 0 {
@@ -404,7 +404,7 @@ func (c *client) tryLogin(user string, password []byte) error {
 			say("CODE AGAIN")
 		}
 	} else if out.TwoFA.Enabled != 0 {
-		return errors.New("this account signs in with a security key only; Bridge can use a code from an authenticator app")
+		return errors.New("this account signs in with a security key only; OryvexVPN can use a code from an authenticator app")
 	}
 	return nil
 }
@@ -814,7 +814,7 @@ type tunnel struct {
 func open(private ed25519.PrivateKey, serverKey, endpoint, relay string) (*tunnel, error) {
 	peer, err := base64.StdEncoding.DecodeString(serverKey)
 	if err != nil || len(peer) != 32 {
-		return nil, errors.New("Proton gave a server key Bridge can't read")
+		return nil, errors.New("Proton gave a server key OryvexVPN can't read")
 	}
 	tun, tnet, err := netstack.CreateNetTUN([]netip.Addr{netip.MustParseAddr("10.2.0.2")}, []netip.Addr{netip.MustParseAddr("10.2.0.1")}, 1280)
 	if err != nil {

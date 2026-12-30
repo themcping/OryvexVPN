@@ -1,9 +1,11 @@
 package com.muvixo.oryvexvpn.ui
 
+import androidx.compose.material3.LocalTextStyle
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Typography
 import androidx.compose.material3.darkColorScheme
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.remember
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalConfiguration
@@ -49,20 +51,42 @@ object Oryvex {
  * English, Russian, or Chinese is selected.
  */
 val Vazirmatn = FontFamily(
+    Font(R.font.vazirmatn_regular, FontWeight.Thin),
+    Font(R.font.vazirmatn_regular, FontWeight.ExtraLight),
+    Font(R.font.vazirmatn_regular, FontWeight.Light),
     Font(R.font.vazirmatn_regular, FontWeight.Normal),
     Font(R.font.vazirmatn_medium, FontWeight.Medium),
     Font(R.font.vazirmatn_semibold, FontWeight.SemiBold),
     Font(R.font.vazirmatn_bold, FontWeight.Bold),
+    Font(R.font.vazirmatn_bold, FontWeight.ExtraBold),
+    Font(R.font.vazirmatn_bold, FontWeight.Black),
 )
 
 val GeistMono = FontFamily(Font(R.font.geist_mono_regular, FontWeight.Normal))
 
+/**
+ * Monospace/numeric font that NEVER drops Persian glyphs to system fallback:
+ * returns Vazirmatn when Persian is active (with tabular numerals via fontFeatureSettings="tnum"),
+ * and GeistMono for non-Persian locales.
+ */
+@Composable
+fun OryvexMonoFont(): FontFamily = if (LocalConfiguration.current.locales[0].language == "fa" || com.muvixo.oryvexvpn.PersianDigits.isPersian()) Vazirmatn else GeistMono
+
 private fun typography(family: FontFamily, persian: Boolean): Typography {
     fun tight(sp: Double) = if (persian) 0.sp else sp.sp
-    val base = TextStyle(fontFamily = family, color = Oryvex.foreground, letterSpacing = tight(-0.08))
+    val base = TextStyle(
+        fontFamily = family,
+        color = Oryvex.foreground,
+        letterSpacing = tight(-0.08),
+        fontFeatureSettings = null,
+    )
     return Typography(
+        displayLarge = base.copy(fontSize = 44.sp, lineHeight = 52.sp, fontWeight = FontWeight.Bold, letterSpacing = tight(-0.8)),
+        displayMedium = base.copy(fontSize = 36.sp, lineHeight = 44.sp, fontWeight = FontWeight.Bold, letterSpacing = tight(-0.7)),
+        displaySmall = base.copy(fontSize = 32.sp, lineHeight = 38.sp, fontWeight = FontWeight.Bold, letterSpacing = tight(-0.6)),
         headlineLarge = base.copy(fontSize = 30.sp, lineHeight = 36.sp, fontWeight = FontWeight.Bold, letterSpacing = tight(-0.6)),
         headlineMedium = base.copy(fontSize = 26.sp, lineHeight = 32.sp, fontWeight = FontWeight.Bold, letterSpacing = tight(-0.5)),
+        headlineSmall = base.copy(fontSize = 22.sp, lineHeight = 28.sp, fontWeight = FontWeight.SemiBold, letterSpacing = tight(-0.3)),
         titleLarge = base.copy(fontSize = 18.sp, lineHeight = 24.sp, fontWeight = FontWeight.SemiBold),
         titleMedium = base.copy(fontSize = 15.sp, lineHeight = 21.sp, fontWeight = FontWeight.SemiBold),
         titleSmall = base.copy(fontSize = 14.sp, lineHeight = 20.sp, fontWeight = FontWeight.Medium),
@@ -78,7 +102,7 @@ private fun typography(family: FontFamily, persian: Boolean): Typography {
 @Composable
 fun OryvexTheme(content: @Composable () -> Unit) {
     val preset = OryvexThemes.byId(OryvexPrefs.currentThemeId)
-    val persian = LocalConfiguration.current.locales[0].language == "fa"
+    val persian = LocalConfiguration.current.locales[0].language == "fa" || com.muvixo.oryvexvpn.PersianDigits.isPersian()
     val type = remember(persian) { typography(Vazirmatn, persian) }
     val colors = darkColorScheme(
         primary = preset.primary,
@@ -100,5 +124,7 @@ fun OryvexTheme(content: @Composable () -> Unit) {
         inverseSurface = Oryvex.foreground,
         inverseOnSurface = Oryvex.background,
     )
-    MaterialTheme(colorScheme = colors, typography = type, content = content)
+    MaterialTheme(colorScheme = colors, typography = type) {
+        CompositionLocalProvider(LocalTextStyle provides type.bodyMedium, content = content)
+    }
 }

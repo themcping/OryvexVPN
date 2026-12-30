@@ -11,7 +11,7 @@ import { buildConfig, buildHelperConfig, NORMAL_MODE, TCP_ONLY_MODE, buildTestCo
 import { siteDomains } from '../shared/sites'
 import { allowLan, lanAddresses, portIsFree } from './lan'
 import { lanPort } from '../shared/lan'
-import { appSlots, dnsPortOwners, freeDnsAddress, perAppDriverReady, perAppRouteProblem, pointDnsHere, restoreDns, startPerApp, startWatchdog, type PerAppOptions, type PerAppRun } from './perapp'
+import { appSlots, dnsPortOwners, ensurePerAppDriverStarted, freeDnsAddress, perAppDriverReady, perAppRouteProblem, pointDnsHere, restoreDns, startPerApp, startWatchdog, type PerAppOptions, type PerAppRun } from './perapp'
 import { connect, isIP } from 'node:net'
 import { networkInterfaces } from 'node:os'
 import { DnsRelay } from './dnsrelay'
@@ -52,21 +52,21 @@ export interface CorePaths {
   psiphon?: string
   /** aether.exe, for the built-in free WARP server. */
   aether?: string
-  /** bridge-perapp.exe, which hands the chosen apps to Bridge in Per-App mode (see perapp.ts). */
+  /** oryvex-perapp.exe, which hands the chosen apps to Bridge in Per-App mode (see perapp.ts). */
   perApp?: string
-  /** bridge-fox.exe (Arman VPN's core, renamed), for Firefox VPN (see firefox.ts). */
+  /** oryvex-fox.exe (Arman VPN's core, renamed), for Firefox VPN (see firefox.ts). */
   fox?: string
-  /** bridge-hello.exe, which hides the server name of Free WARP's tunnels (see hello.ts). */
+  /** oryvex-hello.exe, which hides the server name of Free WARP's tunnels (see hello.ts). */
   hello?: string
-  /** bridge-free.exe, for Opera's, VeePN's and VPN Gate's free networks and the Tor bridge test (see ways.ts). */
+  /** oryvex-free.exe, for Opera's, VeePN's and VPN Gate's free networks and the Tor bridge test (see ways.ts). */
   free?: string
   /** The folder with masterdnsvpn.exe and mhrv-rs.exe, for the ways the user sets up (see ownways.ts). */
   ownways?: string
   /** tor.exe, the Tor Project's own; its lyrebird.exe, pt_config.json and geoip are beside it. */
   tor?: string
-  /** bridge-lantern.exe, Lantern's own client core as a local proxy (see native/lantern). */
+  /** oryvex-lantern.exe, Lantern's own client core as a local proxy (see native/lantern). */
   lantern?: string
-  /** bridge-proton.exe, Bridge's own client for Proton VPN with the user's own account (see proton.ts). */
+  /** oryvex-proton.exe, Bridge's own client for Proton VPN with the user's own account (see proton.ts). */
   proton?: string
 }
 
@@ -533,8 +533,12 @@ export class Core extends EventEmitter {
   private tunUp = false
   /** Per-App through the driver: its SOCKS details, while it runs (see perapp.ts). */
   private redirect?: Omit<PerAppOptions, 'rules'>
-  /** bridge-perapp.exe while it redirects. */
+  /** oryvex-perapp.exe while it redirects. */
   private perAppRun?: PerAppRun
+  /** Number of automatic Per-App driver recoveries during the current connection. */
+  private perAppRestarts = 0
+  /** Serializes live Per-App rule reloads so rapid toggles never spawn overlapping helpers. */
+  private perAppQueue: Promise<void> = Promise.resolve()
   /** The app path behind each Per-App inbound (apps-in-N), for the traffic table. */
   private slotPaths: string[] = []
   /** Sites on the VPN in Per-App mode, as the user listed them (see setSites). */
@@ -1182,11 +1186,13 @@ export class Core extends EventEmitter {
       case 'opera':
       case 'veepn':
       case 'onevpn':
-      case 'vpngate':
-        return this.free.openNetwork(hop.kind, normalizeLocationCode(hop.kind, hop.location), o)
+      case 'vpngate': {
+        const warpBoot = this.paths.aether && existsSync(this.paths.aether) ? () => this.openWarpApart(o.cancelled, false, false) : undefined
+        return this.free.openNetwork(hop.kind, normalizeLocationCode(hop.kind, hop.location), o, warpBoot)
+      }
       case 'tor':
         return this.free.openTor(normalizeLocationCode('tor', hop.location), o).catch(async (torErr) => {
-          if (o.through || o.cancelled() || !this.paths.aether || !existsSync(this.paths.aether)) throw torErr
+          if (o.through || o.noWarpFallback || o.cancelled() || !this.paths.aether || !existsSync(this.paths.aether)) throw torErr
           this.log('Tor: direct & bridge transports failed; bootstrapping Tor automatically through local WARP SOCKS5 fallback')
           const outer = await this.openWarpApart(o.cancelled, false, false)
           try {
@@ -1206,15 +1212,81 @@ export class Core extends EventEmitter {
             throw innerErr
           }
         })
-      case 'lantern':
-        return this.free.openLantern(normalizeLocationCode('lantern', hop.location), o)
-      case 'proton':
-        return this.proton.open(normalizeLocationCode('proton', hop.location), o)
-      case 'firefox':
-        return {
-          port: await this.firefox.connect(normalizeLocationCode('firefox', hop.location), async (p) => (await quickPing(p, 6000)) !== undefined, o.cancelled, undefined, o.through),
-          stop: () => this.firefox.disconnect()
+      case 'lantern': {
+        const loc = normalizeLocationCode('lantern', hop.location)
+        return this.free.openLantern(loc, o).catch(async (err) => {
+          const msg = err instanceof Error ? err.message : String(err)
+          if (o.through || o.noWarpFallback || o.cancelled() || msg.includes('has no active server in') || !this.paths.aether || !existsSync(this.paths.aether)) throw err
+          this.log(`Lantern: direct connection failed (${msg}); bootstrapping Lantern through local WARP fallback`, 'warn')
+          const outer = await this.openWarpApart(o.cancelled, false, false)
+          try {
+            const inner = await this.free.openLantern(loc, { ...o, through: outer.port, inside: 'warp-fallback' })
+            return {
+              port: inner.port,
+              via: 'Lantern via WARP',
+              child: inner.child,
+              stop: async () => {
+                await inner.stop().catch(() => undefined)
+                await outer.stop().catch(() => undefined)
+              }
+            }
+          } catch (innerErr) {
+            await outer.stop().catch(() => undefined)
+            throw innerErr
+          }
+        })
+      }
+      case 'proton': {
+        const loc = normalizeLocationCode('proton', hop.location)
+        return this.proton.open(loc, o).catch(async (err) => {
+          const msg = err instanceof Error ? err.message : String(err)
+          if (o.through || o.noWarpFallback || o.cancelled() || msg.includes('has no active server in') || !this.paths.aether || !existsSync(this.paths.aether)) throw err
+          this.log(`Proton VPN: direct connection failed (${msg}); bootstrapping Proton VPN through local WARP fallback`, 'warn')
+          const outer = await this.openWarpApart(o.cancelled, false, false)
+          try {
+            const inner = await this.proton.open(loc, { ...o, through: outer.port, inside: 'warp-fallback' })
+            return {
+              port: inner.port,
+              via: 'Proton VPN via WARP',
+              child: inner.child,
+              stop: async () => {
+                await inner.stop().catch(() => undefined)
+                await outer.stop().catch(() => undefined)
+              }
+            }
+          } catch (innerErr) {
+            await outer.stop().catch(() => undefined)
+            throw innerErr
+          }
+        })
+      }
+      case 'firefox': {
+        const loc = normalizeLocationCode('firefox', hop.location)
+        try {
+          return {
+            port: await this.firefox.connect(loc, async (p) => (await quickPing(p, 6000)) !== undefined, o.cancelled, undefined, o.through),
+            stop: () => this.firefox.disconnect()
+          }
+        } catch (err) {
+          if (o.through || o.noWarpFallback || o.cancelled() || !this.paths.aether || !existsSync(this.paths.aether)) throw err
+          this.log(`Firefox VPN: direct connection failed (${err instanceof Error ? err.message : err}); bootstrapping through local WARP fallback`, 'warn')
+          const outer = await this.openWarpApart(o.cancelled, false, false)
+          try {
+            const port = await this.firefox.connect(loc, async (p) => (await quickPing(p, 6000)) !== undefined, o.cancelled, undefined, outer.port)
+            return {
+              port,
+              via: 'Firefox VPN via WARP',
+              stop: async () => {
+                await this.firefox.disconnect().catch(() => undefined)
+                await outer.stop().catch(() => undefined)
+              }
+            }
+          } catch (innerErr) {
+            await outer.stop().catch(() => undefined)
+            throw innerErr
+          }
         }
+      }
       case 'server': {
         const server = hop.serverId ? this.findServer?.(hop.serverId) : undefined
         if (!server) throw new Error('The server chosen for this tunnel is gone; pick another one')
@@ -1263,7 +1335,8 @@ export class Core extends EventEmitter {
         mkdirSync(this.warpDir, { recursive: true })
         const port = await freePort()
         const data = join(this.warpDir, friend ? 'friend-psiphon' : `${o.inside ?? 'own'}-psiphon`)
-        const start = (): ChildProcess => this.spawnAether([...psiphonArgs(port, friend ? undefined : o.through, data, bin, friend ? undefined : normalizeLocationCode('psiphon', hop.location)), ...(friend ? ['--psiphon-config', this.own.friendConfig()] : [])], friend ? 'friend' : 'psiphon', (text) => (locked ||= /tryDatastoreOpenDB/.test(text)))
+        const wantedRegion = friend ? undefined : normalizeLocationCode('psiphon', hop.location)
+        const start = (): ChildProcess => this.spawnAether([...psiphonArgs(port, friend ? undefined : o.through, data, bin, wantedRegion), ...(friend ? ['--psiphon-config', this.own.friendConfig()] : [])], friend ? 'friend' : 'psiphon', (text) => (locked ||= /tryDatastoreOpenDB/.test(text)))
         let locked = false
         let child = start()
         let retried = false
@@ -1280,7 +1353,14 @@ export class Core extends EventEmitter {
             }
             continue
           }
-          if (await quickExit(port).catch(() => undefined)) return opened()
+          const actual = (await quickExit(port).catch(() => undefined))?.toUpperCase()
+          if (actual) {
+            if (wantedRegion && actual !== wantedRegion.toUpperCase()) {
+              await opened().stop()
+              throw new Error(`Psiphon has no active server in ${wantedRegion} right now (routed via ${actual}). Pick another country or Fastest.`)
+            }
+            return opened()
+          }
           await new Promise((r) => setTimeout(r, 1000))
         }
         const why = o.cancelled() ? 'Cancelled' : child.exitCode !== null ? 'Psiphon could not start (see the [psiphon] lines above)' : `Psiphon did not connect within ${PSIPHON_READY_MS / 1000} s`
@@ -1569,7 +1649,7 @@ export class Core extends EventEmitter {
         if (relay !== 'none') outer = await this.openHop({ kind: relay }, { cancelled: halt }, () => this.openWarpApart(halt))
         if (halt()) throw new Cancelled()
         const progress = relay === 'none' ? (text: string) => ((signingIn = true), this.progress(text)) : undefined
-        opened = await this.openHop(hop, { through: outer?.port, inside: relay === 'none' ? undefined : relay, cancelled: halt, progress }, () => this.openWarpApart(halt))
+        opened = await this.openHop(hop, { through: outer?.port, inside: relay === 'none' ? undefined : relay, cancelled: halt, progress, noWarpFallback: order.includes('warp') }, () => this.openWarpApart(halt))
         if ((await quickPing(opened.port, 8000)) === undefined && (await quickPing(opened.port, 8000)) === undefined) throw new Error('connected, but nothing got through')
         if (halt()) throw new Cancelled()
         won = { relay, outer, opened }
@@ -2259,14 +2339,33 @@ export class Core extends EventEmitter {
     // A saved config keeps the method it was found with.
     if (!server.warp?.peer) server = { ...server, warp: { ...server.warp, method: 'auto' } }
     // '' is Fastest and 'IR' Iran: both WARP alone. Anything else is Psiphon inside WARP.
-    const choice = this.settings?.warpPsiphon
+    let choice = this.settings?.warpPsiphon
     const fullSpeed = warpFullSpeedRegion(choice)
-    if (fullSpeed) return this.viaWarpFullSpeed(server, gen, fullSpeed)
+    if (fullSpeed) {
+      try {
+        const fsTunnel = await this.viaWarpFullSpeed(server, gen, fullSpeed, false)
+        const fsPort = this.wonWarp?.port
+        const actual = fsPort ? (await quickExit(fsPort).catch(() => undefined))?.toUpperCase() : undefined
+        if (!actual || actual === fullSpeed.toUpperCase()) return fsTunnel
+        this.log(`Free WARP: full-speed exit routed via ${actual} instead of ${fullSpeed}; switching to Psiphon-in-WARP for ${fullSpeed}`, 'warn')
+        await this.dropWonWarp()
+      } catch (e) {
+        if (e instanceof Cancelled) throw e
+        this.checkCancelled(gen)
+        this.log(`Free WARP: full-speed ${fullSpeed} unavailable (${e instanceof Error ? e.message : e}); routing through Psiphon-in-WARP for ${fullSpeed}`, 'warn')
+      }
+      // Fall through to Psiphon-inside-WARP targeting the exact requested country (never plain WARP).
+      choice = fullSpeed
+    }
     if (choice === WARP_FIREFOX) return this.viaWarpAlone(server, gen, true)
-    if (!choice || choice === 'IR') return this.viaWarpChecked(server, gen, !choice)
+    if (!choice || choice === 'IR') {
+      const targetServer = choice === 'IR' ? { ...server, warp: { ...server.warp, method: 'h2' as const } } : server
+      return this.viaWarpChecked(targetServer, gen, !choice)
+    }
     const bin = this.paths.psiphon
     if (!bin || !existsSync(bin)) throw new Error('Psiphon (psiphon-tunnel-core.exe) not found; reinstall OryvexVPN')
-    this.psiphonChain = { bin, region: choice === 'auto' ? undefined : choice }
+    const wantedRegion = choice === 'auto' ? undefined : choice.toUpperCase()
+    this.psiphonChain = { bin, region: wantedRegion }
     let tunnel: ServerProfile
     try {
       // Psiphon is there for the exit, so a second WARP hop would only cost speed.
@@ -2275,12 +2374,13 @@ export class Core extends EventEmitter {
     } finally {
       this.psiphonChain = undefined
     }
-    // Psiphon doesn't get through on some networks at some times. WARP itself is up by then, so
-    // OryvexVPN connects with it alone, as Fastest would, instead of failing.
-    // When Psiphon fails to start, Aether stops with it, so WARP then starts again on its own.
     const won = this.wonWarp
     const alive = () => !!won && won.child.exitCode === null && won.child.signalCode === null
     const fastest = async (why: string): Promise<ServerProfile> => {
+      if (wantedRegion) {
+        await this.dropWonWarp()
+        throw new Error(`Could not connect to an exit in ${wantedRegion} through WARP (${why}). Pick another country or Fastest.`)
+      }
       this.log(`Free WARP: ${why}, so OryvexVPN connects with Fastest (WARP alone) instead`, 'warn')
       if (alive()) return tunnel
       this.checkCancelled(gen)
@@ -2288,14 +2388,18 @@ export class Core extends EventEmitter {
     }
     const port = won?.psiphonPort
     if (!port) return fastest('Psiphon did not start inside WARP')
-    this.log(`Free WARP: connecting Psiphon through WARP${choice === 'auto' ? '' : `, asking for an exit in ${choice}`}`)
+    this.log(`Free WARP: connecting Psiphon through WARP${wantedRegion ? `, asking for an exit in ${wantedRegion}` : ''}`)
     this.progress('Connecting Psiphon through WARP for an exit outside Iran')
     const deadline = Date.now() + PSIPHON_READY_MS
     while (Date.now() < deadline) {
       this.checkCancelled(gen)
-      if (!alive()) return fastest('Psiphon could not start, and the WARP core stopped with it (see the [warp] lines above)')
-      const exit = await quickExit(port).catch(() => undefined)
+      if (!alive()) return fastest('Psiphon could not start, and the WARP core stopped with it')
+      const exit = (await quickExit(port).catch(() => undefined))?.toUpperCase()
       if (exit) {
+        if (wantedRegion && exit !== wantedRegion) {
+          await this.dropWonWarp()
+          throw new Error(`WARP/Psiphon has no active exit in ${wantedRegion} right now (routed via ${exit}). Pick another country or Fastest.`)
+        }
         this.log(`Free WARP: Psiphon connected, exit ${exit} (local SOCKS ${port})`)
         if (this.wonWarp) this.wonWarp.exit = exit
         return { ...tunnel, outbound: socksOutbound(port) }
@@ -4104,7 +4208,10 @@ export class Core extends EventEmitter {
       pinning.catch(() => undefined)
       // Per-App hands only the chosen apps to Bridge through its driver when that is installed,
       // and falls back to the VPN adapter (which every app's traffic passes) when it isn't.
-      const driverInstalled = settings.mode === 'per-app' && !!this.paths.perApp && (await perAppDriverReady(this.paths.perApp))
+      const driverInstalled =
+        settings.mode === 'per-app' &&
+        !!this.paths.perApp &&
+        ((await ensurePerAppDriverStarted(this.paths.perApp, log)) || (await perAppDriverReady(this.paths.perApp)))
       const routeProblem = driverInstalled ? await perAppRouteProblem(this.paths.perApp!) : undefined
       const redirect = driverInstalled && !routeProblem
       if (settings.mode === 'per-app' && !driverInstalled) {
@@ -4265,7 +4372,7 @@ export class Core extends EventEmitter {
           dnsRelayPort,
           // xray.exe's traffic (a safety net; it is bound to the real adapter) and aether.exe's
           // (which can't be bound on Windows, so it does reach TUN) must not loop back into the VPN.
-          // bridge-hello.exe finds its own way past TUN (see dial in native/hello). aether.exe always: the network test and SNI finder run it while connected to any server.
+          // oryvex-hello.exe finds its own way past TUN (see dial in native/hello). aether.exe always: the network test and SNI finder run it while connected to any server.
           bypassProcesses: [...(this.xrayChild && this.paths.xray ? [this.paths.xray] : []), ...[this.paths.aether, this.paths.hello, ...(usesWarp || usesWay || throughKind || usesFirefox ? [this.paths.fox] : []), ...(usesWay || this.warpRelayed || throughKind ? [this.paths.psiphon, this.paths.free, this.own.googleExe, this.paths.tor, this.paths.lantern, this.paths.proton, ...(this.paths.tor ? [join(dirname(this.paths.tor), 'lyrebird.exe')] : [])] : [])].flatMap((p) => p ?? [])],
           dnsProcess: usesWay ? this.own.dnsExe : undefined,
           defaultInterface,
@@ -4334,8 +4441,11 @@ export class Core extends EventEmitter {
           : Promise.resolve()
         this.progress('Starting the Per-App driver')
         this.redirect = redirectTo
+        this.perAppRestarts = 0
         this.slotPaths = appSlots(appRules, redirectTo.ports.length).map((a) => a.path)
-        const [, run] = await Promise.all([pointing, timed('Per-App driver', startPerApp(this.paths.perApp!, this.perAppConfig, redirectTo, log))])
+        const onPerAppExit = (code: number | null) => this.handlePerAppUnexpectedExit(code, appRules)
+        const boundedPointing = Promise.race([pointing, new Promise<void>((r) => setTimeout(r, 6000))])
+        const [, run] = await Promise.all([boundedPointing, timed('Per-App driver', startPerApp(this.paths.perApp!, this.perAppConfig, redirectTo, log, onPerAppExit))])
         this.perAppRun = run
         this.checkCancelled(gen)
         this.log(`Per-App: ${appRules.filter((r) => r.enabled && r.action === 'proxy').length} app(s) go through the VPN; nothing else on this PC was changed`)
@@ -4355,6 +4465,59 @@ export class Core extends EventEmitter {
       }
       // Cancelled during the last steps: don't report it connected.
       this.checkCancelled(gen)
+
+      // Real Connectivity verification: verify actual end-to-end internet access through the tunnel
+      // (up to 5 automatic retries) before marking the connection as live.
+      if (settings.realConnectivity !== false) {
+        const primaryUrl = settings.testUrl || 'https://www.gstatic.com/generate_204'
+        const fallbackUrl = 'https://cp.cloudflare.com/generate_204'
+        let verified = false
+        let lastErr = 'No response through tunnel'
+        for (let attempt = 1; attempt <= 5; attempt++) {
+          this.checkCancelled(gen)
+          this.progress(`Verifying real connectivity (attempt ${attempt}/5)`)
+          this.log(`Real connectivity check (attempt ${attempt}/5)…`)
+          let res = await this.probe(api, 'proxy', primaryUrl)
+          if (!res.ok) {
+            this.checkCancelled(gen)
+            const fb = await this.probe(api, 'proxy', fallbackUrl)
+            if (fb.ok) res = fb
+          }
+          if (res.ok) {
+            verified = true
+            this.log(`Real connectivity verified on attempt ${attempt}/5 (${res.latency ?? 0} ms)`)
+            break
+          }
+          lastErr = res.error || 'No response (timeout)'
+          this.log(`Real connectivity attempt ${attempt}/5 failed: ${lastErr}`, 'warn')
+          if (attempt < 5) {
+            for (let waited = 0; waited < 1200; waited += 200) {
+              this.checkCancelled(gen)
+              await new Promise((r) => setTimeout(r, 200))
+            }
+          }
+        }
+        if (!verified) {
+          await this.cleanup()
+          const errMsg = `Real connectivity check failed after 5 attempts (${lastErr})`
+          this.log(errMsg, 'error')
+          this.setStatus({ state: 'stopped', error: errMsg })
+          this.emitAlert({
+            code: 'real_connectivity_failed',
+            tone: 'error',
+            title: 'Real connectivity failed',
+            message: 'The tunnel started, but real internet access could not be verified after 5 attempts. Try another server, country, or protocol.',
+            detail: lastErr,
+            actions: [
+              { id: 'retry-connect', label: 'Retry', variant: 'primary' },
+              { id: 'open-servers', label: 'Switch Server', variant: 'secondary' },
+              { id: 'open-logs', label: 'View Logs', variant: 'ghost' }
+            ]
+          })
+          return
+        }
+      }
+
       this.resetStats()
       this.handoffIf = tun ? net.otherInterface : undefined
       this.directSource = tun ? adapterIpv4(net.interfaceAlias) : undefined
@@ -4619,21 +4782,28 @@ ${msg}` : msg,
    */
   async updateAppRules(rules: AppRule[], affectedPaths: string[]): Promise<boolean> {
     writeAppRuleSets(this.appRulesDir, rules)
-    // bridge-perapp.exe reads its rules when it starts; restarting it only interrupts the apps it redirects.
+    // oryvex-perapp.exe reads its rules when it starts; restarting it only interrupts the apps it redirects.
     if (this.redirect && this.status.state === 'running') {
       // More apps on the VPN than inbounds: the caller reconnects, which makes enough of them.
       if (appSlots(rules, Infinity).length > this.redirect.ports.length) return true
       const log = (text: string, level?: 'info' | 'warn') => this.log(text, level)
-      await this.perAppRun?.stop()
-      this.perAppRun = undefined
-      await startPerApp(this.paths.perApp!, this.perAppConfig, { ...this.redirect, rules }, log).then(
-        (run) => {
-          this.perAppRun = run
-          this.slotPaths = appSlots(rules, this.redirect?.ports.length ?? 1).map((a) => a.path)
-          this.log('App list applied to the Per-App driver')
-        },
-        (e) => this.log(`Per-App: could not apply the app list: ${e instanceof Error ? e.message : e}`, 'error')
-      )
+      const redirect = this.redirect
+      const task = this.perAppQueue.then(async () => {
+        if (!this.redirect || this.status.state !== 'running') return
+        await this.perAppRun?.stop()
+        this.perAppRun = undefined
+        const onExit = (code: number | null) => this.handlePerAppUnexpectedExit(code, rules)
+        await startPerApp(this.paths.perApp!, this.perAppConfig, { ...redirect, rules }, log, onExit).then(
+          (run) => {
+            this.perAppRun = run
+            this.slotPaths = appSlots(rules, this.redirect?.ports.length ?? 1).map((a) => a.path)
+            this.log('App list applied to the Per-App driver')
+          },
+          (e) => this.log(`Per-App: could not apply the app list: ${e instanceof Error ? e.message : e}`, 'error')
+        )
+      })
+      this.perAppQueue = task.catch(() => undefined)
+      await task
       return false
     }
     const api = this.api
@@ -4672,7 +4842,34 @@ ${msg}` : msg,
     return [process.execPath, this.paths.singBox, this.paths.xray, this.paths.aether, this.paths.psiphon, this.paths.perApp, this.paths.hello, this.paths.free, this.paths.tor, this.paths.lantern, this.paths.proton, this.paths.tor && join(dirname(this.paths.tor), 'lyrebird.exe')].filter((p): p is string => !!p)
   }
 
-  /** The rules bridge-perapp.exe reads. */
+  /** Automatically restarts oryvex-perapp.exe if it exits unexpectedly while connected. */
+  private handlePerAppUnexpectedExit(code: number | null, rules: AppRule[]): void {
+    if (this.status.state !== 'running' || !this.redirect || !this.paths.perApp) return
+    if (this.perAppRestarts >= 3) {
+      this.log(`Per-App driver exited unexpectedly (code ${code}) too many times; please reconnect`, 'error')
+      return
+    }
+    this.perAppRestarts++
+    const attempt = this.perAppRestarts
+    const redirect = this.redirect
+    const log = (text: string, level?: 'info' | 'warn') => this.log(text, level)
+    this.log(`Per-App driver exited unexpectedly (code ${code}); restarting automatically (${attempt}/3)…`, 'warn')
+    const task = this.perAppQueue.then(async () => {
+      await new Promise((r) => setTimeout(r, 500))
+      if (this.status.state !== 'running' || !this.redirect || !this.paths.perApp) return
+      const onExit = (c: number | null) => this.handlePerAppUnexpectedExit(c, rules)
+      await startPerApp(this.paths.perApp, this.perAppConfig, { ...redirect, rules }, log, onExit).then(
+        (run) => {
+          this.perAppRun = run
+          this.log('Per-App driver recovered and is active again')
+        },
+        (e) => this.log(`Per-App driver recovery failed: ${e instanceof Error ? e.message : e}`, 'error')
+      )
+    })
+    this.perAppQueue = task.catch(() => undefined)
+  }
+
+  /** The rules oryvex-perapp.exe reads. */
   private get perAppConfig(): string {
     return join(this.paths.dataDir, 'perapp.json')
   }
@@ -4856,7 +5053,7 @@ ${msg}` : msg,
       const live = new Map<string, number>()
       const routes = new Map<string, Set<string>>()
       for (const c of snap.connections || []) {
-        // Through the Per-App driver the program is always bridge-perapp.exe; the inbound says which app it is.
+        // Through the Per-App driver the program is always oryvex-perapp.exe; the inbound says which app it is.
         const slot = c.metadata.type?.match(/\/apps-in-(\d+)$/)?.[1]
         const viaSites = c.metadata.type?.endsWith(`/${SITES_INBOUND}`)
         const path = viaSites ? SITES_TRAFFIC : (slot !== undefined && this.slotPaths[Number(slot)]) || c.metadata.processPath || ''
@@ -4866,7 +5063,7 @@ ${msg}` : msg,
         const prev = this.seenConns.get(c.id) || { path, up: 0, down: 0 }
         let app = this.appTotals.get(path)
         if (!app) {
-          // With the Per-App driver, every app on the VPN reaches sing-box through bridge-perapp.exe.
+          // With the Per-App driver, every app on the VPN reaches sing-box through oryvex-perapp.exe.
           const name = !path ? 'Other / system' : path === SITES_TRAFFIC ? 'Sites on VPN' : this.redirect && /\\bridge-perapp\.exe$/i.test(path) ? 'Apps on VPN (Per-App driver)' : path.split('\\').pop()!
           app = { path, name, upload: 0, download: 0, connections: 0 }
           this.appTotals.set(path, app)

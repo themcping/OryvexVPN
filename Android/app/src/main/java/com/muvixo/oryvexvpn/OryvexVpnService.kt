@@ -237,6 +237,35 @@ class OryvexVpnService : VpnService(), PlatformInterface, CommandServerHandler {
                 server.startOrReloadService(built.json, overrides())
             }
             if (stopping) return@synchronized
+            // Real Connectivity verification: verify actual end-to-end internet access through the tunnel
+            // (up to 5 automatic retries) before marking connected.
+            if (store.realConnectivity) {
+                var verified = false
+                for (attempt in 1..5) {
+                    if (stopping) return@synchronized
+                    VpnState.progress(R.string.progress_real_connectivity, listOf(PersianDigits.format(attempt)))
+                    warpNote("Real connectivity check (attempt $attempt/5)…")
+                    val delayMs = Clash.delay(clash, "proxy", CHECK_TIMEOUT_MS)
+                    if (stopping) return@synchronized
+                    if (delayMs > 0) {
+                        verified = true
+                        warpNote("Real connectivity verified on attempt $attempt/5 ($delayMs ms)")
+                        break
+                    }
+                    warpNote("Real connectivity attempt $attempt/5 failed")
+                    if (attempt < 5) {
+                        for (step in 1..6) {
+                            if (stopping) return@synchronized
+                            Thread.sleep(200)
+                        }
+                    }
+                }
+                if (!verified) {
+                    warpNote("Real connectivity check failed after 5 attempts")
+                    if (!stopping) cleanUp("REAL_CONNECTIVITY_FAILED: No response after 5 attempts")
+                    return@synchronized
+                }
+            }
             VpnState.session = VpnState.Session(clash, proxy, built.tags, way?.hops.orEmpty(), way?.relayed == true, way?.failed.orEmpty(), way?.note)
             VpnState.set(VpnState.Status.Running)
             OryvexTileService.requestSync(this)
@@ -656,14 +685,22 @@ class OryvexVpnService : VpnService(), PlatformInterface, CommandServerHandler {
                 while (routes6.hasNext()) routes6.next().let { builder.addRoute(it.address(), it.prefix()) }
             }
             val include = options.includePackage
+            var requestedIncludes = 0
+            var appliedIncludes = 0
             while (include.hasNext()) {
                 val name = include.next()
+                requestedIncludes++
                 // An app removed since it was chosen shouldn't stop the VPN from starting.
                 try {
                     builder.addAllowedApplication(name)
+                    appliedIncludes++
                 } catch (e: NameNotFoundException) {
                     Log.w(TAG, "not installed: $name", e)
                 }
+            }
+            if (requestedIncludes > 0 && appliedIncludes == 0) {
+                Log.w(TAG, "Per-App: none of the selected apps are installed; excluding self to avoid routing loop")
+                runCatching { builder.addDisallowedApplication(packageName) }
             }
             val exclude = options.excludePackage
             while (exclude.hasNext()) {

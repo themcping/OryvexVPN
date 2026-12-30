@@ -8,7 +8,7 @@ import { LAN_USER } from '../../../shared/lan'
 import { ago } from '../format'
 import { api, type PageProps } from '../App'
 import { cn } from '@/lib/utils'
-import { t } from '@/i18n'
+import { t, toLocalizedDigits } from '@/i18n'
 import { PageHeader } from '@/components/common'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
@@ -238,6 +238,9 @@ export function SettingsPage({ state, status, update, run }: PageProps) {
             <CardDescription>{t('For latency tests, health checks and logs.')}</CardDescription>
           </CardHeader>
           <CardContent className="divide-y">
+            <Row title={t('Real Connectivity')} description={t('Verify real internet access through the tunnel before marking connected (up to 5 retries).')}>
+              <Switch checked={draft.realConnectivity !== false} onCheckedChange={(v) => set('realConnectivity', v)} />
+            </Row>
             <Row title={t('Test URL')} description={t('Fetched through each server for latency and health. Should return quickly and be reachable through the VPN.')}>
               <Input className="w-80 font-mono text-xs" value={draft.testUrl} onChange={(e) => set('testUrl', e.target.value)} />
             </Row>
@@ -298,7 +301,7 @@ export function SettingsPage({ state, status, update, run }: PageProps) {
                     .then((r) => {
                       if (r?.ok) {
                         const when = r.manifestUpdatedAt ? ` · ${r.manifestUpdatedAt.slice(0, 16).replace('T', ' ')}` : ''
-                        setMirrorInfo(`${t('Last synced')}: ${r.syncedFiles}/${r.totalFiles}${when}`)
+                        setMirrorInfo(`${t('Last synced')}: ${toLocalizedDigits(r.syncedFiles)}/${toLocalizedDigits(r.totalFiles)}${toLocalizedDigits(when)}`)
                       } else {
                         setMirrorErr(r?.error || t('Mirror sync failed'))
                       }

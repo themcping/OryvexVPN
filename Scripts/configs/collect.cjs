@@ -600,7 +600,7 @@ var METHOD_ARGS = {
   h3: ["--masque", "--h3", "-4"],
   h2: ["--masque", "--h2", "-4"],
   "h2-fragment": ["--masque", "--h2", "--fragment", "-4"],
-  // Through bridge-hello.exe, which hides the server name (see hello.ts).
+  // Through oryvex-hello.exe, which hides the server name (see hello.ts).
   "h2-hidden": ["--masque", "--h2", "-4"],
   "h2-ipv6": ["--masque", "--h2", "-6"],
   "h3-ipv6": ["--masque", "--h3", "-6"],
@@ -2979,7 +2979,7 @@ async function flushDns() {
 var RELAY_READY_MS = 5e3;
 var NETWORK_MS = 4e3;
 async function startHelloRelay(exe, style) {
-  if (!exe || !(0, import_node_fs4.existsSync)(exe)) throw new Error("bridge-hello.exe not found; reinstall Bridge");
+  if (!exe || !(0, import_node_fs4.existsSync)(exe)) throw new Error("oryvex-hello.exe not found; reinstall Bridge");
   const port = await freePort();
   const child = (0, import_node_child_process4.spawn)(exe, ["relay", String(port), String(style)], { windowsHide: true });
   child.stdin.on("error", () => void 0);
@@ -2988,7 +2988,7 @@ async function startHelloRelay(exe, style) {
     const fail = (why) => {
       clearTimeout(timer);
       child.kill();
-      reject(new Error(`bridge-hello.exe did not start (${why})`));
+      reject(new Error(`oryvex-hello.exe did not start (${why})`));
     };
     const timer = setTimeout(() => fail("no answer"), RELAY_READY_MS);
     child.once("error", (e) => fail(e.message));
@@ -3122,7 +3122,7 @@ var FirefoxVpn = class {
     return this.starting;
   }
   async start() {
-    if (!this.installed) throw new Error("The Firefox VPN core (bridge-fox.exe) is missing; reinstall Bridge");
+    if (!this.installed) throw new Error("The Firefox VPN core (oryvex-fox.exe) is missing; reinstall Bridge");
     (0, import_node_fs5.mkdirSync)(this.dataDir, { recursive: true });
     const tokenFile = (0, import_node_path2.join)(this.dataDir, "local-api.token");
     const before = (0, import_node_fs5.existsSync)(tokenFile) ? (0, import_node_fs5.statSync)(tokenFile).mtimeMs : 0;
@@ -4203,7 +4203,7 @@ var FreeWays = class {
     return child;
   }
   runFree(args, tag, onEvent) {
-    if (!this.exe || !(0, import_node_fs6.existsSync)(this.exe)) throw new Error("bridge-free.exe is missing; reinstall Bridge");
+    if (!this.exe || !(0, import_node_fs6.existsSync)(this.exe)) throw new Error("oryvex-free.exe is missing; reinstall Bridge");
     return this.run(this.exe, args, (line) => {
       let e;
       try {
@@ -4439,7 +4439,7 @@ var FreeWays = class {
     }
   }
   async openLantern(location, o) {
-    if (!this.installed("lantern")) throw new Error("Lantern (bridge-lantern.exe) is missing; reinstall Bridge");
+    if (!this.installed("lantern")) throw new Error("Lantern (oryvex-lantern.exe) is missing; reinstall Bridge");
     if (o.through) throw new Error("Lantern can only use your own internet, not another tunnel");
     const port = await freePort();
     const data = (0, import_node_path3.join)(this.dataDir, "lantern");
@@ -5578,7 +5578,7 @@ var Core = class extends import_node_events.EventEmitter {
   tunUp = false;
   /** Per-App through the driver: its SOCKS details, while it runs (see perapp.ts). */
   redirect;
-  /** bridge-perapp.exe while it redirects. */
+  /** oryvex-perapp.exe while it redirects. */
   perAppRun;
   /** The app path behind each Per-App inbound (apps-in-N), for the traffic table. */
   slotPaths = [];
@@ -8549,7 +8549,7 @@ var Core = class extends import_node_events.EventEmitter {
         dnsRelayPort,
         // xray.exe's traffic (a safety net; it is bound to the real adapter) and aether.exe's
         // (which can't be bound on Windows, so it does reach TUN) must not loop back into the VPN.
-        // bridge-hello.exe finds its own way past TUN (see dial in native/hello). aether.exe always: the network test and SNI finder run it while connected to any server.
+        // oryvex-hello.exe finds its own way past TUN (see dial in native/hello). aether.exe always: the network test and SNI finder run it while connected to any server.
         bypassProcesses: [...this.xrayChild && this.paths.xray ? [this.paths.xray] : [], ...[this.paths.aether, this.paths.hello, ...usesWarp || usesWay || throughKind ? [this.paths.fox] : [], ...usesWay || this.warpRelayed || throughKind ? [this.paths.psiphon, this.paths.free, this.own.googleExe, this.paths.tor, this.paths.lantern, ...this.paths.tor ? [(0, import_node_path5.join)((0, import_node_path5.dirname)(this.paths.tor), "lyrebird.exe")] : []] : []].flatMap((p) => p ?? [])],
         dnsProcess: usesWay ? this.own.dnsExe : void 0,
         defaultInterface,
@@ -8858,7 +8858,7 @@ var Core = class extends import_node_events.EventEmitter {
   ownPrograms() {
     return [process.execPath, this.paths.singBox, this.paths.xray, this.paths.aether, this.paths.psiphon, this.paths.perApp, this.paths.hello, this.paths.free, this.paths.tor, this.paths.lantern, this.paths.tor && (0, import_node_path5.join)((0, import_node_path5.dirname)(this.paths.tor), "lyrebird.exe")].filter((p) => !!p);
   }
-  /** The rules bridge-perapp.exe reads. */
+  /** The rules oryvex-perapp.exe reads. */
   get perAppConfig() {
     return (0, import_node_path5.join)(this.paths.dataDir, "perapp.json");
   }

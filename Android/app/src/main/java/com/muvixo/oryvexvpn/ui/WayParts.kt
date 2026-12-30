@@ -330,10 +330,12 @@ private fun Networks(model: AppModel, index: Int, onPick: (WayPick?) -> Unit) {
     LaunchedEffect(Unit) { model.loadFox() }
     LazyColumn(Modifier.fillMaxWidth().padding(horizontal = 12.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
         item { SheetTitle(stringResource(if (index == 0) R.string.way_relay else R.string.chain_tunnel)) }
-        // Every way, in both parts. One that can't go with the other part (Proton VPN inside a TCP-only
-        // relay) changes that part to one that fits, WARP first; the same network twice changes places.
-        items(model.ways) { k ->
-            PickRow(model.chain[index].kind == k, { WayMark(k) }, k.label, networkLine(model, k), enabled = usable(model, k)) {
+        // Relay (index 0) only enables relays compatible with the chosen Tunnel (never Proton as relay,
+        // and never TCP-only relays when Tunnel is Proton VPN) so picking a relay never overwrites the Tunnel.
+        val list = if (index == 0) model.ways.filter { it != WayKind.Proton } else model.ways
+        items(list) { k ->
+            val ok = usable(model, k) && (index != 0 || Ways.canNest(k, model.chain[1].kind))
+            PickRow(model.chain[index].kind == k, { WayMark(k) }, k.label, networkLine(model, k), enabled = ok) {
                 model.changeChain(Ways.pickInChain(model.chain, index, k))
                 onPick(null)
             }
@@ -450,7 +452,8 @@ private fun ExitChip(model: AppModel, kind: WayKind?, onPick: (WayPick) -> Unit)
     ) {
         RoundFlag(country ?: place.flag, 20.dp)
         Spacer(Modifier.width(6.dp))
-        Text(place.title, style = MaterialTheme.typography.labelMedium, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f, fill = false))
+        val chipTitle = if (country != null && place.code.isEmpty()) countryName(country) else if (country != null && !country.equals(place.code, ignoreCase = true)) countryName(country) else place.title
+        Text(chipTitle, style = MaterialTheme.typography.labelMedium, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f, fill = false))
         if (pick != null) {
             Spacer(Modifier.width(2.dp))
             Icon(Icons.ChevronDown, null, Modifier.size(14.dp), tint = Oryvex.mutedForeground)

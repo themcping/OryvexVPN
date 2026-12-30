@@ -1,4 +1,4 @@
-// Per-App without TUN, the way Proxifier works: bridge-perapp.exe (Bridge's own, in native/perapp)
+// Per-App without TUN, the way Proxifier works: oryvex-perapp.exe (Bridge's own, in native/perapp)
 // uses the Windows Packet Filter driver to hand only the chosen apps' connections to Bridge's SOCKS
 // inbounds. Routes, adapters and every other app's connections stay as they are, so connecting or
 // disconnecting never drops a game that isn't on the VPN.
@@ -20,15 +20,22 @@ const exec = promisify(execFile)
 
 /** Windows Packet Filter's driver service. */
 const DRIVER = 'NDISRD'
-/** The firewall rule that lets bridge-perapp.exe take the connections it redirects (see install-driver.ps1). */
-const FIREWALL_RULE = 'Bridge Per-App'
+/** The firewall rule that lets oryvex-perapp.exe take the connections it redirects (see install-driver.ps1). */
+const FIREWALL_RULE = 'OryvexVPN Per-App'
 /** The comment on the DNS policy rule Bridge adds while connected (see pointDnsHere). */
-const NRPT_COMMENT = 'Bridge'
+const NRPT_COMMENT = 'OryvexVPN'
 
 type Log = (text: string, level?: 'info' | 'warn') => void
 
-function powershell(script: string): Promise<{ stdout: string }> {
-  return exec('powershell.exe', ['-NoProfile', '-NonInteractive', '-ExecutionPolicy', 'Bypass', '-Command', script], { windowsHide: true })
+function powershell(script: string, timeout = 8000): Promise<{ stdout: string }> {
+  return exec('powershell.exe', ['-NoProfile', '-NonInteractive', '-ExecutionPolicy', 'Bypass', '-Command', script], { windowsHide: true, timeout })
+}
+
+let lastDriverReadyAt = 0
+
+/** Stops any leftover oryvex-perapp.exe so no stale helper holds the NDISRD adapter filter handle. */
+async function killStalePerApp(): Promise<void> {
+  await exec('taskkill.exe', ['/F', '/IM', 'oryvex-perapp.exe'], { windowsHide: true, timeout: 2500 }).catch(() => undefined)
 }
 
 /**
@@ -45,9 +52,58 @@ async function serviceState(name: string): Promise<string | undefined> {
   }
 }
 
-/** True once the driver is installed, so Per-App can run without TUN. */
+/** Checks whether the helper itself can open the loaded Windows Packet Filter driver. */
+async function driverLoadedByHelper(helper: string): Promise<boolean> {
+  try {
+    await exec(helper, ['-check'], { windowsHide: true, timeout: 5000 })
+    return true
+  } catch {
+    return false
+  }
+}
+
+/**
+ * Ensures the NDISRD driver service is actually running and loaded before Per-App starts.
+ * If the service exists in SCM but is STOPPED (e.g. after install or sleep), starts it cleanly.
+ */
+export async function ensurePerAppDriverStarted(helper: string, log?: Log): Promise<boolean> {
+  if (!existsSync(helper)) return false
+  if (Date.now() - lastDriverReadyAt < 10_000) return true
+  if (await driverLoadedByHelper(helper)) {
+    lastDriverReadyAt = Date.now()
+    return true
+  }
+  const state = await serviceState(DRIVER)
+  if (!state) return false
+  if (state !== 'RUNNING') {
+    log?.('Per-App driver service (NDISRD) is stopped; starting it automatically')
+    await exec('sc.exe', ['start', DRIVER], { windowsHide: true, timeout: 6000 }).catch(() => undefined)
+    for (let i = 0; i < 5; i++) {
+      await new Promise((r) => setTimeout(r, 350))
+      if (await driverLoadedByHelper(helper)) {
+        lastDriverReadyAt = Date.now()
+        log?.('Per-App driver service (NDISRD) started successfully')
+        return true
+      }
+    }
+  }
+  const ok = await driverLoadedByHelper(helper)
+  if (ok) lastDriverReadyAt = Date.now()
+  return ok
+}
+
+/** True once the driver is installed and loaded (or its service is ready), so Per-App can run without TUN. */
 export async function perAppDriverReady(helper: string): Promise<boolean> {
-  return existsSync(helper) && !!(await serviceState(DRIVER))
+  if (!existsSync(helper)) return false
+  if (await driverLoadedByHelper(helper)) return true
+  const state = await serviceState(DRIVER)
+  if (!state) return false
+  if (state === 'STOPPED') {
+    await exec('sc.exe', ['start', DRIVER], { windowsHide: true, timeout: 6000 }).catch(() => undefined)
+    await new Promise((r) => setTimeout(r, 400))
+    if (await driverLoadedByHelper(helper)) return true
+  }
+  return state === 'RUNNING' || state === 'START_PENDING' || state === 'UNKNOWN'
 }
 
 /** Why the installed driver can't redirect on the current network, or undefined when it can. */
@@ -63,7 +119,7 @@ export async function perAppRouteProblem(helper: string): Promise<string | undef
 
 /** What install-driver.ps1's exit codes mean. */
 const INSTALL_RESULTS: Record<number, string> = {
-  3: 'The Per-App driver file that came with Bridge is damaged; reinstall Bridge',
+  3: 'The Per-App driver file that came with OryvexVPN is damaged; reinstall OryvexVPN',
   1602: 'The installation was cancelled',
   1603: 'Windows could not install the Per-App driver',
   1223: 'Windows permission was declined'
@@ -75,7 +131,7 @@ const INSTALL_RESULTS: Record<number, string> = {
  * blocked. Windows asks for permission once; resolves with whether everything is in place.
  */
 export async function installPerAppDriver(script: string, helper: string, log: Log): Promise<boolean> {
-  if (!existsSync(script)) throw new Error('The Per-App driver files are missing; reinstall Bridge')
+  if (!existsSync(script)) throw new Error('The Per-App driver files are missing; reinstall OryvexVPN')
   log('Installing the Per-App driver (Windows Packet Filter); Windows asks for permission')
   const quoted = script.replace(/'/g, "''")
   let code: number
@@ -91,15 +147,15 @@ export async function installPerAppDriver(script: string, helper: string, log: L
   }
   // What the script did, so it shows in Bridge's Logs (an elevated run as the same user shares %TEMP%).
   try {
-    const lines = readFileSync(join(process.env.TEMP || '', 'bridge-install-driver.log'), 'utf8').trim().split(/\r?\n/)
+    const lines = readFileSync(join(process.env.TEMP || '', 'oryvex-install-driver.log'), 'utf8').trim().split(/\r?\n/)
     const start = lines.map((l) => l.includes('Installing the Per-App driver from')).lastIndexOf(true)
     for (const line of lines.slice(Math.max(start, lines.length - 30))) log(`[driver] ${line.replace(/^\S+ /, '')}`)
   } catch {
     // No log: the script never started (for example, the permission prompt was declined).
   }
   if (code === 3010) log('Windows needs a restart to finish the Per-App driver; restart, then press Install driver again', 'warn')
-  else if (code !== 0) log(`${INSTALL_RESULTS[code] ?? `The Per-App driver installation failed (code ${code})`}. Details: %TEMP%\\bridge-install-driver.log`, 'warn')
-  if (!existsSync(helper)) log('bridge-perapp.exe is missing from Bridge\'s folder; an antivirus may have removed it. Allow it and reinstall Bridge', 'warn')
+  else if (code !== 0) log(`${INSTALL_RESULTS[code] ?? `The Per-App driver installation failed (code ${code})`}. Details: %TEMP%\\oryvex-install-driver.log`, 'warn')
+  if (!existsSync(helper)) log('oryvex-perapp.exe is missing from OryvexVPN\'s folder; an antivirus may have removed it. Allow it and reinstall OryvexVPN', 'warn')
   const ready = await perAppDriverReady(helper)
   log(ready ? 'Per-App driver is installed' : 'Per-App driver is not installed', ready ? 'info' : 'warn')
   return ready
@@ -121,7 +177,7 @@ export function perAppName(path: string): string {
 export interface PerAppOptions {
   /**
    * Bridge's SOCKS inbounds for apps on the VPN, one per app (see appSlots), and the one that
-   * refuses everything (Block). sing-box only sees bridge-perapp.exe as the program behind every
+   * refuses everything (Block). sing-box only sees oryvex-perapp.exe as the program behind every
    * connection, so the inbound a connection arrives on is how Bridge knows which app it is.
    */
   ports: number[]
@@ -164,7 +220,7 @@ export function appSlots(rules: AppRule[], slots: number): AppSlot[] {
   return out
 }
 
-/** The rules bridge-perapp.exe reads (its Config in native/perapp/rules.go). */
+/** The rules oryvex-perapp.exe reads (its Config in native/perapp/rules.go). */
 export function buildPerAppConfig(o: PerAppOptions): Record<string, unknown> {
   const blocked = [...new Set(o.rules.filter((r) => r.enabled && r.action === 'block').map((r) => perAppName(r.path)))]
   // Block first, so an app that is both (an exe inside a VPN app's folder) stays blocked.
@@ -181,21 +237,22 @@ export function buildPerAppConfig(o: PerAppOptions): Record<string, unknown> {
   }
 }
 
-/** Lets bridge-perapp.exe take redirected connections (Windows Firewall would refuse them). Needs administrator rights. */
+/** Lets oryvex-perapp.exe take redirected connections (Windows Firewall would refuse them). Needs administrator rights. */
 async function allowThroughFirewall(helper: string, log: Log): Promise<void> {
   try {
-    const { stdout } = await exec('netsh.exe', ['advfirewall', 'firewall', 'show', 'rule', `name=${FIREWALL_RULE}`, 'verbose'], { windowsHide: true })
+    const { stdout } = await exec('netsh.exe', ['advfirewall', 'firewall', 'show', 'rule', `name=${FIREWALL_RULE}`, 'verbose'], { windowsHide: true, timeout: 3500 })
     if (stdout.toLowerCase().includes(helper.toLowerCase())) return
   } catch {
-    // No rule yet.
+    // No rule yet or firewall service slow/off.
   }
-  await exec('netsh.exe', ['advfirewall', 'firewall', 'delete', 'rule', `name=${FIREWALL_RULE}`], { windowsHide: true }).catch(() => undefined)
-  await exec('netsh.exe', ['advfirewall', 'firewall', 'add', 'rule', `name=${FIREWALL_RULE}`, 'dir=in', 'action=allow', `program=${helper}`, 'enable=yes', 'profile=any'], { windowsHide: true }).catch((e) =>
+  await exec('netsh.exe', ['advfirewall', 'firewall', 'delete', 'rule', `name=${FIREWALL_RULE}`], { windowsHide: true, timeout: 3500 }).catch(() => undefined)
+  await exec('netsh.exe', ['advfirewall', 'firewall', 'delete', 'rule', 'name=Bridge Per-App'], { windowsHide: true, timeout: 3500 }).catch(() => undefined)
+  await exec('netsh.exe', ['advfirewall', 'firewall', 'add', 'rule', `name=${FIREWALL_RULE}`, 'dir=in', 'action=allow', `program=${helper}`, 'enable=yes', 'profile=any'], { windowsHide: true, timeout: 3500 }).catch((e) =>
     log(`Could not let the Per-App helper through Windows Firewall: ${e instanceof Error ? e.message : e}`, 'warn')
   )
 }
 
-/** A running bridge-perapp.exe. */
+/** A running oryvex-perapp.exe. */
 export interface PerAppRun {
   /** Whether QUIC passes through the server in use now (see PerAppOptions.noQuic). */
   setQuic(passes: boolean): void
@@ -203,22 +260,59 @@ export interface PerAppRun {
 }
 
 /**
- * Starts redirecting the apps in the rules: bridge-perapp.exe, which stops by itself when Bridge
+ * Starts redirecting the apps in the rules: oryvex-perapp.exe, which stops by itself when Bridge
  * exits, so a crash never leaves apps redirected. Needs administrator rights.
  */
-export async function startPerApp(helper: string, configFile: string, o: PerAppOptions, log: Log): Promise<PerAppRun> {
-  await allowThroughFirewall(helper, log)
+export async function startPerApp(
+  helper: string,
+  configFile: string,
+  o: PerAppOptions,
+  log: Log,
+  onUnexpectedExit?: (code: number | null) => void
+): Promise<PerAppRun> {
+  await ensurePerAppDriverStarted(helper, log)
+  // Run firewall rule check in parallel with a short cap so a slow/disabled Windows Firewall never stalls Per-App startup.
+  const fw = allowThroughFirewall(helper, log).catch(() => undefined)
+  await killStalePerApp()
   writeFileSync(configFile, JSON.stringify(buildPerAppConfig(o), null, 2))
+  let lastError: unknown
+  for (let attempt = 1; attempt <= 2; attempt++) {
+    try {
+      const run = await spawnPerAppOnce(helper, configFile, log, onUnexpectedExit)
+      await Promise.race([fw, new Promise((r) => setTimeout(r, 800))])
+      return run
+    } catch (e) {
+      lastError = e
+      await killStalePerApp()
+      if (attempt < 2) {
+        log(`Per-App helper start attempt ${attempt} failed (${e instanceof Error ? e.message : e}); retrying…`, 'warn')
+        await new Promise((r) => setTimeout(r, 500))
+      }
+    }
+  }
+  throw lastError instanceof Error ? lastError : new Error(String(lastError))
+}
+
+async function spawnPerAppOnce(
+  helper: string,
+  configFile: string,
+  log: Log,
+  onUnexpectedExit?: (code: number | null) => void
+): Promise<PerAppRun> {
   const child = spawn(helper, ['-config', configFile, '-parent', String(process.pid)], { windowsHide: true, stdio: ['pipe', 'pipe', 'pipe'] })
   const lines: string[] = []
   const tail = () => (lines.length ? `:\n${lines.slice(-5).join('\n')}` : '')
+  let ready = false
+  let stopping = false
   await new Promise<void>((resolve, reject) => {
     const timer = setTimeout(() => {
+      stopping = true
       child.kill()
       reject(new Error(`The Per-App driver did not start in time${tail()}`))
-    }, 15000)
+    }, 8000)
     const onLine = (line: string) => {
       if (line === 'ready') {
+        ready = true
         clearTimeout(timer)
         resolve()
         return
@@ -229,20 +323,27 @@ export async function startPerApp(helper: string, configFile: string, o: PerAppO
     createInterface({ input: child.stdout! }).on('line', onLine)
     createInterface({ input: child.stderr! }).on('line', onLine)
     child.once('error', (e) => {
-      clearTimeout(timer)
-      reject(e)
+      if (!ready) {
+        clearTimeout(timer)
+        reject(e)
+      }
     })
     child.once('exit', (code) => {
-      clearTimeout(timer)
-      reject(new Error(`The Per-App driver stopped (code ${code})${tail()}`))
+      if (!ready) {
+        clearTimeout(timer)
+        reject(new Error(`The Per-App driver stopped (code ${code})${tail()}`))
+      } else if (!stopping) {
+        onUnexpectedExit?.(code)
+      }
     })
   })
-  // Writing to a program that just ended fails here, not in the caller; its exit is handled elsewhere.
+  // Writing to a program that just ended fails here, not in the caller; its exit is handled via onUnexpectedExit.
   child.stdin?.on('error', () => undefined)
   return {
     setQuic: (passes) => void child.stdin?.write(passes ? 'quic on\n' : 'quic off\n'),
     stop: () =>
       new Promise<void>((resolve) => {
+        stopping = true
         if (child.exitCode !== null) return resolve()
         const timer = setTimeout(() => {
           child.kill()
@@ -259,7 +360,7 @@ export async function startPerApp(helper: string, configFile: string, o: PerAppO
 }
 
 /**
- * Removes the ProxiFyre that Bridge 0.6.0 and 0.6.1 installed (they used it before bridge-perapp.exe
+ * Removes the ProxiFyre that Bridge 0.6.0 and 0.6.1 installed (they used it before oryvex-perapp.exe
  * did its work); one someone set up with their own rules stays. Needs administrator rights.
  */
 export async function removeOldProxiFyre(log: Log): Promise<void> {
@@ -328,20 +429,21 @@ export async function dnsPortOwners(): Promise<string> {
 export async function pointDnsHere(address: string, fallback: string[]): Promise<void> {
   const servers = [address, ...fallback.filter((ip) => isIPv4(ip) && !ip.startsWith('127.'))].map((ip) => `'${ip}'`).join(',')
   await powershell(
-    `Get-DnsClientNrptRule | Where-Object Comment -eq '${NRPT_COMMENT}' | Remove-DnsClientNrptRule -Force; ` +
-      `Add-DnsClientNrptRule -Namespace '.' -NameServers ${servers} -Comment '${NRPT_COMMENT}'; Clear-DnsClientCache`
+    `Get-DnsClientNrptRule | Where-Object { $_.Comment -eq '${NRPT_COMMENT}' -or $_.Comment -eq 'Bridge' } | Remove-DnsClientNrptRule -Force; ` +
+      `Add-DnsClientNrptRule -Namespace '.' -NameServers ${servers} -Comment '${NRPT_COMMENT}'; Clear-DnsClientCache`,
+    6000
   )
 }
 
 /**
  * A hidden PowerShell that waits for Bridge to exit and then removes Bridge's DNS rule. A clean
  * disconnect does that itself and ends the watchdog; it only matters when Bridge crashes or is
- * killed while connected (bridge-perapp.exe stops by itself then).
+ * killed while connected (oryvex-perapp.exe stops by itself then).
  */
 export function startWatchdog(bridgePid: number): ChildProcess {
   const script =
     `try { (Get-Process -Id ${bridgePid} -ErrorAction Stop).WaitForExit() } catch {}; ` +
-    `$r = @(Get-DnsClientNrptRule | Where-Object Comment -eq '${NRPT_COMMENT}'); if ($r.Count) { $r | Remove-DnsClientNrptRule -Force; Clear-DnsClientCache }`
+    `$r = @(Get-DnsClientNrptRule | Where-Object { $_.Comment -eq '${NRPT_COMMENT}' -or $_.Comment -eq 'Bridge' }); if ($r.Count) { $r | Remove-DnsClientNrptRule -Force; Clear-DnsClientCache }`
   const child = spawn('powershell.exe', ['-NoProfile', '-NonInteractive', '-ExecutionPolicy', 'Bypass', '-Command', script], {
     windowsHide: true,
     detached: true,
@@ -354,8 +456,9 @@ export function startWatchdog(bridgePid: number): ChildProcess {
 /** Undoes pointDnsHere. Safe to call when it never ran (also at startup, after a crash). */
 export async function restoreDns(): Promise<boolean> {
   const { stdout } = await powershell(
-    `$r = @(Get-DnsClientNrptRule | Where-Object Comment -eq '${NRPT_COMMENT}'); ` +
-      `if ($r.Count) { $r | Remove-DnsClientNrptRule -Force; Clear-DnsClientCache }; $r.Count`
+    `$r = @(Get-DnsClientNrptRule | Where-Object { $_.Comment -eq '${NRPT_COMMENT}' -or $_.Comment -eq 'Bridge' }); ` +
+      `if ($r.Count) { $r | Remove-DnsClientNrptRule -Force; Clear-DnsClientCache }; $r.Count`,
+    6000
   )
   return Number(stdout.trim()) > 0
 }

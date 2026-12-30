@@ -102,7 +102,7 @@ fun AppsPage(model: AppModel, filter: String, onFilter: (String) -> Unit, onBack
             item {
                 Spacer(Modifier.height(10.dp))
                 SearchField(filter, onFilter, stringResource(R.string.search_apps))
-                Text(stringResource(R.string.apps_chosen, chosen.size), style = MaterialTheme.typography.bodySmall, modifier = Modifier.padding(start = 2.dp, top = 10.dp, bottom = 4.dp))
+                Text(com.muvixo.oryvexvpn.PersianDigits.format(stringResource(R.string.apps_chosen, chosen.size)), style = MaterialTheme.typography.bodySmall, modifier = Modifier.padding(start = 2.dp, top = 10.dp, bottom = 4.dp))
             }
             if (apps == null) {
                 item { Text(stringResource(R.string.loading_apps), style = MaterialTheme.typography.bodySmall, modifier = Modifier.padding(8.dp)) }
@@ -141,7 +141,7 @@ private fun AppRow(app: InstalledApp, on: Boolean, onToggle: () -> Unit) {
         Spacer(Modifier.width(12.dp))
         Column(Modifier.weight(1f)) {
             Text(app.label, style = MaterialTheme.typography.titleSmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
-            Text(app.packageName, style = MaterialTheme.typography.bodySmall.copy(fontFamily = GeistMono, fontSize = 11.sp), maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Text(app.packageName, style = MaterialTheme.typography.bodySmall.copy(fontFamily = OryvexMonoFont(), fontSize = 11.sp), maxLines = 1, overflow = TextOverflow.Ellipsis)
         }
         Checkbox(
             checked = on,
@@ -248,7 +248,7 @@ fun LogsPage(log: String) {
                             itemsIndexed(shown) { _, line ->
                                 Text(
                                     line.text,
-                                    style = MaterialTheme.typography.bodySmall.copy(fontFamily = GeistMono, fontSize = 11.5.sp, lineHeight = 18.sp),
+                                    style = MaterialTheme.typography.bodySmall.copy(fontFamily = OryvexMonoFont(), fontSize = 11.5.sp, lineHeight = 18.sp),
                                     color = when (line.level) {
                                         Level.Error -> Oryvex.destructive
                                         Level.Warning -> Oryvex.warning
@@ -306,7 +306,7 @@ private fun SetRow(icon: ImageVector, title: String, line: String?, modifier: Mo
 
 @Composable
 private fun ToggleRow(icon: ImageVector, title: String, line: String, on: Boolean, onChange: (Boolean) -> Unit) {
-    SetRow(icon, title, line, Modifier.toggleable(on, role = Role.Switch, onValueChange = onChange)) { BridgeSwitch(on, null) }
+    SetRow(icon, title, line, Modifier.toggleable(on, role = Role.Switch, onValueChange = onChange)) { OryvexSwitch(on, null) }
 }
 
 @Composable
@@ -349,7 +349,7 @@ fun SettingsPage(model: AppModel, onOpenApps: () -> Unit) {
                     Text(stringResource(if (model.perApp) R.string.mode_per_app_hint else R.string.mode_full_hint), style = MaterialTheme.typography.bodySmall, modifier = Modifier.padding(top = 8.dp))
                 }
                 HorizontalDivider(color = Oryvex.border)
-                LinkRow(Icons.Smartphone, stringResource(R.string.apps_on_vpn), if (model.perApp) stringResource(R.string.apps_count, model.chosenApps.size) else stringResource(R.string.apps_every), onClick = onOpenApps)
+                LinkRow(Icons.SquaresFour, stringResource(R.string.apps_on_vpn), if (model.perApp) com.muvixo.oryvexvpn.PersianDigits.format(stringResource(R.string.apps_count, model.chosenApps.size)) else stringResource(R.string.apps_every), onClick = onOpenApps)
             }
             SetGroup(stringResource(R.string.connection)) {
                 val phone = androidx.compose.ui.platform.LocalContext.current
@@ -358,6 +358,8 @@ fun SettingsPage(model: AppModel, onOpenApps: () -> Unit) {
                     stringResource(R.string.background_title),
                     stringResource(if (model.backgroundAllowed) R.string.background_on else R.string.background_off),
                 ) { KeepUp.ask(phone) }
+                HorizontalDivider(color = Oryvex.border)
+                ToggleRow(Icons.ShieldCheck, stringResource(R.string.real_connectivity_title), stringResource(R.string.real_connectivity_hint), model.realConnectivity, { model.changeRealConnectivity(it) })
                 HorizontalDivider(color = Oryvex.border)
                 ToggleRow(Icons.MapPin, stringResource(R.string.bypass_iran), stringResource(R.string.bypass_iran_hint), model.bypassIran, { model.changeBypassIran(it) })
                 HorizontalDivider(color = Oryvex.border)
@@ -368,7 +370,7 @@ fun SettingsPage(model: AppModel, onOpenApps: () -> Unit) {
                 ToggleRow(Icons.Zap, stringResource(R.string.fake_ip), stringResource(R.string.fake_ip_hint), model.fakeIp, { model.changeFakeIp(it) })
                 HorizontalDivider(color = Oryvex.border)
                 LinkRow(
-                    Icons.Send,
+                    Icons.WifiHigh,
                     stringResource(R.string.remote_share_title),
                     stringResource(if (model.remoteShare.enabled) R.string.remote_share_on_summary else R.string.remote_share_off_summary, model.remoteShare.port),
                 ) { sheet = SettingsSheet.RemoteShare }
@@ -383,7 +385,7 @@ fun SettingsPage(model: AppModel, onOpenApps: () -> Unit) {
                 HorizontalDivider(color = Oryvex.border)
                 LinkRow(Icons.SlidersHorizontal, stringResource(R.string.adv_settings_title), stringResource(R.string.settings_advanced_hint)) { sheet = SettingsSheet.Advanced }
                 HorizontalDivider(color = Oryvex.border)
-                LinkRow(Icons.Zap, stringResource(R.string.cf_scanner_title), stringResource(R.string.settings_cf_scanner_hint)) { sheet = SettingsSheet.CfScanner }
+                LinkRow(Icons.Wrench, stringResource(R.string.cf_scanner_title), stringResource(R.string.settings_cf_scanner_hint)) { sheet = SettingsSheet.CfScanner }
                 HorizontalDivider(color = Oryvex.border)
                 LinkRow(Icons.RefreshCw, stringResource(R.string.mirror_settings_title), stringResource(R.string.mirror_settings_hint)) { sheet = SettingsSheet.Mirror }
             }

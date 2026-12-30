@@ -1,4 +1,4 @@
-// Hidden name: bridge-hello.exe (native/hello), a small local relay between aether.exe and
+// Hidden name: oryvex-hello.exe (native/hello), a small local relay between aether.exe and
 // Cloudflare's WARP gateways. It sends the tunnel's first message so that the firewall can't read
 // the server name in it, while Cloudflare can, so the tunnel doesn't depend on a clean name. Each
 // tunnel gets a relay of its own, which ends with it.
@@ -20,7 +20,7 @@ export interface HelloRelay {
 }
 
 export async function startHelloRelay(exe: string | undefined, style: HelloStyle): Promise<HelloRelay> {
-  if (!exe || !existsSync(exe)) throw new Error('bridge-hello.exe not found; reinstall Bridge')
+  if (!exe || !existsSync(exe)) throw new Error('oryvex-hello.exe not found; reinstall OryvexVPN')
   const port = await freePort()
   // Its stdin stays open: it ends by itself when Bridge does.
   const child = spawn(exe, ['relay', String(port), String(style)], { windowsHide: true })
@@ -30,7 +30,7 @@ export async function startHelloRelay(exe: string | undefined, style: HelloStyle
     const fail = (why: string) => {
       clearTimeout(timer)
       child.kill()
-      reject(new Error(`bridge-hello.exe did not start (${why})`))
+      reject(new Error(`oryvex-hello.exe did not start (${why})`))
     }
     const timer = setTimeout(() => fail('no answer'), RELAY_READY_MS)
     child.once('error', (e) => fail(e.message))

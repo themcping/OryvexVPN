@@ -29,7 +29,7 @@ class WaysLiveTest {
         // Tor ends with the process that owns it, so it wants a real one.
         org.robolectric.shadows.ShadowProcess.setPid((Class.forName("java.lang.ProcessHandle").let { it.getMethod("pid").invoke(it.getMethod("current").invoke(null)) } as Long).toInt())
         val libs = File(context.filesDir, "libs").apply { mkdirs() }
-        for ((from, to) in listOf("free/bridge-free.exe" to "free", "tor/tor.exe" to "tor", "tor/lyrebird.exe" to "lyrebird", "hello/bridge-hello.exe" to "hello", "aether/aether.exe" to "aether", "aether/pt/psiphon-tunnel-core.exe" to "psiphon"))
+        for ((from, to) in listOf("free/oryvex-free.exe" to "free", "tor/tor.exe" to "tor", "tor/lyrebird.exe" to "lyrebird", "hello/oryvex-hello.exe" to "hello", "aether/aether.exe" to "aether", "aether/pt/psiphon-tunnel-core.exe" to "psiphon"))
             File(programs, from).copyTo(File(libs, "lib$to.so"))
         context.applicationInfo.nativeLibraryDir = libs.path
     }

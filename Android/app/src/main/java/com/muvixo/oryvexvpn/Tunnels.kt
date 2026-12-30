@@ -53,11 +53,11 @@ class Tunnels(private val context: Context, private val log: File, private val a
     }
 
     /** Opens one tunnel: straight from this phone, or through the one on `through`. */
-    fun openHop(hop: Hop, through: Int?, inside: WayKind?, halt: () -> Boolean, say: (Int, String) -> Unit = { _, _ -> }): Opened {
+    fun openHop(hop: Hop, through: Int?, inside: WayKind?, halt: () -> Boolean, say: (Int, String) -> Unit = { _, _ -> }, allowWarpFallback: Boolean = true): Opened {
         if (!free.installed(hop.kind)) throw IOException("${hop.kind.label} isn't available on this phone")
         val loc = Ways.normalizeLocation(hop.kind, hop.location)
         val safeSay: (Int, String) -> Unit = { res, arg -> if (!halt() && !off()) say(res, arg) }
-        val o = FreeWays.Options(through, inside?.id, apart, safeSay, halt)
+        val o = FreeWays.Options(through, inside?.id, apart, safeSay, halt, allowWarpFallback)
         val opened = when (hop.kind) {
             WayKind.Opera, WayKind.VeePN, WayKind.OneVPN, WayKind.VpnGate -> free.openNetwork(hop.kind, loc, o)
             WayKind.Tor -> free.openTor(loc, o)
@@ -165,7 +165,7 @@ class Tunnels(private val context: Context, private val log: File, private val a
                 if (off()) throw e
                 // Psiphon inside Firefox VPN didn't answer: Firefox VPN alone works, and the Dashboard says so.
                 if (i == 1 && before?.kind == WayKind.Firefox && hop.kind == WayKind.Psiphon) {
-                    note("Psiphon didn't connect through Firefox VPN (${e.message}), so Bridge goes on with Firefox VPN alone")
+                    note("Psiphon didn't connect through Firefox VPN (${e.message}), so OryvexVPN goes on with Firefox VPN alone")
                     return Result(outer!!.port, hops.take(1), false, note = R.string.way_firefox_alone)
                 }
                 throw e
@@ -182,7 +182,7 @@ class Tunnels(private val context: Context, private val log: File, private val a
 
     /** One of the user's own configs as the relay another config connects inside (see Store.serverRelays). */
     fun ownServer(id: String, store: Store): Result {
-        val server = store.servers.firstOrNull { it.id == id } ?: throw IOException("The config chosen as the relay is no longer in Bridge; choose another relay")
+        val server = store.servers.firstOrNull { it.id == id } ?: throw IOException("The config chosen as the relay is no longer in OryvexVPN; choose another relay")
         note("Connecting to ${server.name} (your config) as the relay for your config")
         progress(Step(R.string.progress_to, listOf(server.name)))
         val relay = OwnRelay.open(context, server, log)
@@ -194,7 +194,7 @@ class Tunnels(private val context: Context, private val log: File, private val a
 
     /** The way through one of the user's own servers, which Xray runs as a local SOCKS port (see OwnRelay). */
     private fun viaServer(id: String, hop: Hop, store: Store): Result {
-        val server = store.servers.firstOrNull { it.id == id } ?: throw IOException("The server chosen as the relay is no longer in Bridge; choose another relay")
+        val server = store.servers.firstOrNull { it.id == id } ?: throw IOException("The server chosen as the relay is no longer in OryvexVPN; choose another relay")
         val name = hop.kind.label
         note("Connecting to ${server.name} (your server) as the relay for $name")
         progress(Step(R.string.progress_to, listOf(server.name), listOf(hop)))
@@ -241,7 +241,7 @@ class Tunnels(private val context: Context, private val log: File, private val a
             try {
                 if (relay != null) outer = openHop(Hop(relay), null, null, halt)
                 if (halt()) throw IOException("cancelled")
-                opened = openHop(hop, outer?.port, relay, halt)
+                opened = openHop(hop, outer?.port, relay, halt, allowWarpFallback = WayKind.Warp !in order)
                 if (!Net.pingThroughSocks(opened.port, 8_000) && !Net.pingThroughSocks(opened.port, 8_000)) throw IOException("connected, but nothing got through")
                 if (halt() || !won.compareAndSet(null, Attempt(relay, outer, opened))) throw IOException("not needed")
             } catch (e: Exception) {
@@ -259,7 +259,7 @@ class Tunnels(private val context: Context, private val log: File, private val a
         for ((i, relay) in order.withIndex()) {
             if (halt()) break
             val trying = if (relay == null) listOf(hop) else listOf(Hop(relay), hop)
-            if (i > 0) note("$name: ${called(before)} doesn't answer, so Bridge tries ${called(relay)}")
+            if (i > 0) note("$name: ${called(before)} doesn't answer, so OryvexVPN tries ${called(relay)}")
             if (!halt()) progress(if (relay == null) Step(R.string.progress_to, listOf(name), trying) else Step(if (i > 0) R.string.progress_switch_relay else R.string.progress_through, listOf(name, relay.label), trying))
             before = relay
             val one = Thread {
@@ -384,6 +384,9 @@ class Tunnels(private val context: Context, private val log: File, private val a
                 val retried = own()
                 if (retried != null) return retried
             }
+        }
+        if (location == Warp.IRAN) {
+            throw failure ?: IOException("Free WARP (Iran) could not connect directly right now. Try Fastest or another country.")
         }
         note("Free WARP: trying WARP through another free way")
         return try {

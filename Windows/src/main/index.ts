@@ -42,19 +42,19 @@ const resourcesDir = app.isPackaged ? process.resourcesPath : join(app.getAppPat
 const sharedAssetsDir = join(app.getAppPath(), '..', 'Assets')
 const dataDir = app.getPath('userData')
 const store = new Store(join(dataDir, 'state.json'))
-const perAppHelper = join(resourcesDir, 'perapp', 'bridge-perapp.exe')
-const helloHelper = join(resourcesDir, 'hello', 'bridge-hello.exe')
-const freeHelper = join(resourcesDir, 'free', 'bridge-free.exe')
+const perAppHelper = join(resourcesDir, 'perapp', 'oryvex-perapp.exe')
+const helloHelper = join(resourcesDir, 'hello', 'oryvex-hello.exe')
+const freeHelper = join(resourcesDir, 'free', 'oryvex-free.exe')
 const torExe = join(resourcesDir, 'tor', 'tor.exe')
-const lanternExe = join(resourcesDir, 'lantern', 'bridge-lantern.exe')
-const protonExe = join(resourcesDir, 'proton', 'bridge-proton.exe')
+const lanternExe = join(resourcesDir, 'lantern', 'oryvex-lantern.exe')
+const protonExe = join(resourcesDir, 'proton', 'oryvex-proton.exe')
 const core = new Core({
   singBox: join(resourcesDir, 'core', 'sing-box.exe'),
   xray: join(resourcesDir, 'xray', 'xray.exe'),
   aether: join(resourcesDir, 'aether', 'aether.exe'),
   psiphon: join(resourcesDir, 'aether', 'pt', 'psiphon-tunnel-core.exe'),
   perApp: perAppHelper,
-  fox: join(resourcesDir, 'fox', 'bridge-fox.exe'),
+  fox: join(resourcesDir, 'fox', 'oryvex-fox.exe'),
   hello: helloHelper,
   free: freeHelper,
   ownways: join(resourcesDir, 'ownways'),

@@ -6,7 +6,7 @@ import { networkInterfaces } from 'node:os'
 import { promisify } from 'node:util'
 
 const exec = promisify(execFile)
-const RULE = 'Bridge LAN sharing'
+const RULE = 'OryvexVPN LAN sharing'
 
 const isLanIpv4 = (ip: string) => /^(10\.|192\.168\.|172\.(1[6-9]|2\d|3[01])\.)/.test(ip)
 /** Adapters that lead to programs on this computer, not to other devices. */

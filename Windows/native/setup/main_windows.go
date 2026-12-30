@@ -52,7 +52,7 @@ var vazirSemiBold []byte
 var vazirBold []byte
 
 // The window's size in the page's pixels; scaled to the screen.
-const width, height = 472, 608
+const width, height = 540, 648
 
 const (
 	// Asks a new copy of Bridge Setup to try WebView2 with a folder outside %TEMP%.

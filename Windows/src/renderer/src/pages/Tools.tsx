@@ -5,7 +5,7 @@ import type { MtuResult, SpeedResult, SpeedTestResult, SpeedTestStatus } from '.
 import { usesTun } from '../../../shared/types'
 import { bytes, errorMessage, mbps } from '../format'
 import { api, type PageProps } from '../App'
-import { t } from '@/i18n'
+import { t, toLocalizedDigits } from '@/i18n'
 import { PageHeader } from '@/components/common'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
@@ -111,7 +111,7 @@ function SpeedTable({ result, go }: { result: SpeedTestResult; go: PageProps['go
       <div className="text-muted-foreground flex flex-wrap gap-x-3 gap-y-1 text-xs">
         <span dir="auto">{result.serverName}</span>
         {usesTun(result.mode) && <span dir="ltr">{result.tunStack}</span>}
-        {usesTun(result.mode) && <span>MTU {result.tunMtu || t('automatic')}</span>}
+        {usesTun(result.mode) && <span>MTU {result.tunMtu ? toLocalizedDigits(result.tunMtu) : t('automatic')}</span>}
         <span>{t('{amount} used', { amount: bytes(used) })}</span>
       </div>
     </div>

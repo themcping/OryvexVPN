@@ -127,6 +127,11 @@ class Store(context: Context) {
         get() = prefs.getBoolean("fakeIp2", false)
         set(value) = prefs.edit().putBoolean("fakeIp2", value).apply()
 
+    /** Verify real internet access through the tunnel (up to 5 retries) before marking connected. */
+    var realConnectivity: Boolean
+        get() = prefs.getBoolean("realConnectivity", true)
+        set(value) = prefs.edit().putBoolean("realConnectivity", value).apply()
+
     /** Firefox VPN's country code, or empty for the one Mozilla recommends. */
     var foxLocation: String
         get() = prefs.getString("foxLocation", "") ?: ""

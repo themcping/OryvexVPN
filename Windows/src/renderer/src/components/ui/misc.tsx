@@ -1,6 +1,5 @@
 // Small shadcn/ui primitives: Separator, ScrollArea, Collapsible, Alert, Toaster.
 import * as React from 'react'
-import { CircleAlert, CircleCheck, Info, TriangleAlert } from 'lucide-react'
 import * as SeparatorPrimitive from '@radix-ui/react-separator'
 import * as ScrollAreaPrimitive from '@radix-ui/react-scroll-area'
 import * as CollapsiblePrimitive from '@radix-ui/react-collapsible'
@@ -8,6 +7,7 @@ import { cva, type VariantProps } from 'class-variance-authority'
 import { Toaster as Sonner } from 'sonner'
 import { cn } from '@/lib/utils'
 import { isRtl } from '@/i18n'
+import { SweetAlertBadge } from '@/components/SweetAlert'
 
 function Separator({ className, orientation = 'horizontal', decorative = true, ...props }: React.ComponentProps<typeof SeparatorPrimitive.Root>) {
   return (
@@ -80,30 +80,34 @@ function AlertDescription({ className, ...props }: React.ComponentProps<'div'>) 
  * circular status icons, and smooth slide/fade IN & OUT animations.
  */
 function Toaster(props: React.ComponentProps<typeof Sonner>) {
+  const rtl = isRtl()
   return (
     <Sonner
       theme="dark"
-      position="bottom-center"
+      dir={rtl ? 'rtl' : 'ltr'}
+      position={rtl ? 'bottom-left' : 'bottom-right'}
       gap={10}
       duration={3200}
       icons={{
-        success: <CircleCheck className="text-[#22C55E] size-[20px] shrink-0" />,
-        error: <CircleAlert className="text-destructive size-[20px] shrink-0" />,
-        warning: <TriangleAlert className="text-warning size-[20px] shrink-0" />,
-        info: <Info className="text-brand size-[20px] shrink-0" />
+        success: <SweetAlertBadge tone="success" size={30} />,
+        error: <SweetAlertBadge tone="error" size={30} />,
+        warning: <SweetAlertBadge tone="warning" size={30} />,
+        info: <SweetAlertBadge tone="info" size={30} />
       }}
       toastOptions={{
         unstyled: true,
         classNames: {
           toast:
-            'group/toast bg-[#131B2E] text-foreground flex w-auto min-w-[260px] max-w-[440px] items-center gap-3 rounded-full border border-[#1E293B] px-5 py-3 shadow-[0_12px_32px_-8px_rgba(0,0,0,0.65)]',
+            'group/toast bg-[#131B2E] text-foreground flex w-auto min-w-[240px] max-w-[390px] items-center gap-3 rounded-2xl border border-[#1E293B] px-4 py-3 shadow-[0_16px_40px_-8px_rgba(0,0,0,0.7)]',
+          success: 'border-[#22C55E]/35',
           error: 'border-destructive/40',
           warning: 'border-warning/40',
+          info: 'border-primary/40',
           icon: 'shrink-0 flex items-center justify-center',
           content: 'min-w-0 flex-1 gap-0.5',
           title: 'text-[13.5px] font-semibold leading-snug line-clamp-3 break-words',
           description: 'text-muted-foreground text-xs leading-relaxed',
-          actionButton: 'bg-secondary hover:bg-accent text-foreground ms-auto shrink-0 cursor-pointer rounded-full px-3 py-1 text-xs font-medium transition-colors',
+          actionButton: 'bg-secondary hover:bg-accent text-foreground ms-auto shrink-0 cursor-pointer rounded-xl px-3 py-1 text-xs font-medium transition-colors',
           closeButton: '!bg-[#131B2E] !border-[#1E293B] !text-muted-foreground hover:!text-foreground'
         }
       }}

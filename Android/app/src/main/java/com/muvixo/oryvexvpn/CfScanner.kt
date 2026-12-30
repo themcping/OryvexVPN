@@ -1,9 +1,16 @@
 package com.muvixo.oryvexvpn
 
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Semaphore
 import kotlinx.coroutines.sync.withPermit
 import kotlinx.coroutines.withContext
@@ -37,6 +44,36 @@ data class CfScanProgress(
 /** Concurrent Cloudflare CDN & WARP Clean IP Scanner with non-blocking IO & Main-thread progress dispatch. */
 object CfScanner {
     private val stopFlag = AtomicBoolean(false)
+    private val bgScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+    private var activeJob: Job? = null
+
+    /** Observable scan state that persists across sheet close and tab switches. */
+    var liveProgress by mutableStateOf(CfScanProgress())
+        private set
+    var liveMode by mutableStateOf("warp")
+    var liveAppliedIp by mutableStateOf("")
+
+    fun startBackground(
+        mode: String = "warp",
+        port: Int = if (mode == "warp") 2408 else 443,
+        maxIps: Int = 36,
+        onComplete: ((CfScanProgress) -> Unit)? = null,
+    ) {
+        if (liveProgress.running) return
+        liveMode = mode
+        liveAppliedIp = ""
+        liveProgress = CfScanProgress(running = true, tested = 0, total = maxIps, results = emptyList())
+        activeJob?.cancel()
+        activeJob = bgScope.launch {
+            val finalProgress = scan(mode = mode, port = port, maxIps = maxIps) { p ->
+                liveProgress = p
+            }
+            liveProgress = finalProgress
+            withContext(Dispatchers.Main) {
+                onComplete?.invoke(finalProgress)
+            }
+        }
+    }
 
     private val CURATED_CDN = listOf(
         "104.16.132.0/24", "104.16.133.0/24", "104.17.148.0/24", "104.18.2.0/24",

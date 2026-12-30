@@ -154,7 +154,7 @@ object Ways {
      * Whether `inner` can run inside `outer`. A network inside itself adds nothing (one Lantern, or one
      * Proton VPN, runs at a time), and the ways in NEEDS_UDP only go inside one that carries UDP.
      */
-    fun canNest(outer: WayKind, inner: WayKind): Boolean = outer != inner && (inner !in NEEDS_UDP || outer in CARRIES_UDP)
+    fun canNest(outer: WayKind, inner: WayKind): Boolean = outer != inner && outer != WayKind.Proton && (inner !in NEEDS_UDP || outer in CARRIES_UDP)
 
     /** What takes the other part of the advanced connection when the one picked doesn't fit with it, in this order. */
     private val FITS_FIRST = listOf(WayKind.Warp, WayKind.Opera, WayKind.VeePN, WayKind.Tor, WayKind.Psiphon, WayKind.OneVPN, WayKind.Firefox)
@@ -168,10 +168,20 @@ object Ways {
     fun pickInChain(chain: List<Hop>, index: Int, kind: WayKind): List<Hop> {
         val here = chain[index]
         val other = chain[1 - index]
-        var (mine, its) = if (other.kind == kind) other to here else (if (here.kind == kind) here else Hop(kind)) to other
-        val fits = { m: WayKind, o: WayKind -> if (index == 0) canNest(m, o) else canNest(o, m) }
-        if (!fits(mine.kind, its.kind)) FITS_FIRST.firstOrNull { it != mine.kind && fits(mine.kind, it) }?.let { its = Hop(it) }
-        return if (index == 0) listOf(mine, its) else listOf(its, mine)
+        if (index == 0) {
+            // Picking a Relay must NEVER silently replace the user's chosen Tunnel (e.g. Proton VPN).
+            if (other.kind == kind && canNest(kind, here.kind)) return listOf(other, here)
+            if (!canNest(kind, other.kind)) return chain
+            val mine = if (here.kind == kind) here else Hop(kind)
+            return listOf(mine, other)
+        }
+        // Picking a Tunnel preserves it and adjusts only the Relay if incompatible (e.g. Proton VPN -> WARP).
+        val mine = if (here.kind == kind) here else Hop(kind)
+        var its = if (other.kind == kind && canNest(here.kind, kind)) here else other
+        if (!canNest(its.kind, mine.kind)) {
+            FITS_FIRST.firstOrNull { it != mine.kind && canNest(it, mine.kind) }?.let { its = Hop(it) }
+        }
+        return listOf(its, mine)
     }
 
     /** Tunnels worth trying first, outer then inner; the reasons are in strings.xml (way_why_*). */

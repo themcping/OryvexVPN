@@ -3,7 +3,7 @@ import { normalizeLocationCode } from '../shared/countries'
 // as a local SOCKS5 port, for sing-box to use or for another tunnel to run inside or around (see openHop
 // in core.ts).
 //
-// Opera, VeePN, 1VPN and VPN Gate run in bridge-free.exe (native/free). Tor is the Tor Project's own tor.exe with its
+// Opera, VeePN, 1VPN and VPN Gate run in oryvex-free.exe (native/free). Tor is the Tor Project's own tor.exe with its
 // lyrebird.exe for bridges. All are separate programs; none is made, sponsored or endorsed by the
 // companies and the project behind those networks.
 import { spawn, type ChildProcess } from 'node:child_process'
@@ -12,6 +12,7 @@ import { dirname, join } from 'node:path'
 import type { PlacesKind, ServerProfile } from '../shared/types'
 import { WAY_NAMES, type FreeKind, type Hop, type OwnKind, type Relay } from '../shared/ways'
 import { quickPing } from './speedtest'
+import { lookupExit } from './geo'
 import { freePort } from './system'
 
 /** How long Lantern gets to fetch its servers and connect: its config can take a while on a filtered line. */
@@ -78,6 +79,8 @@ export interface OpenOptions {
   /** Set for a Tor that only carries a sign-in: it keeps its files apart, since another Tor may be running. */
   apart?: string
   progress?: (text: string) => void
+  /** Suppresses internal WARP fallback when openRelayed is already racing WARP in parallel. */
+  noWarpFallback?: boolean
 }
 
 interface FreeEvent {
@@ -154,7 +157,7 @@ export class FreeWays {
   constructor(
     private readonly exe: string | undefined,
     private readonly torExe: string | undefined,
-    /** bridge-lantern.exe: Lantern's own client core (radiance), as a local proxy. */
+    /** oryvex-lantern.exe: Lantern's own client core (radiance), as a local proxy. */
     private readonly lanternExe: string | undefined,
     private readonly dataDir: string,
     private readonly log: (text: string, level?: 'info' | 'warn' | 'error') => void,
@@ -188,7 +191,7 @@ export class FreeWays {
   }
 
   private runFree(args: string[], tag: string, onEvent: (e: FreeEvent) => void): ChildProcess {
-    if (!this.exe || !existsSync(this.exe)) throw new Error('bridge-free.exe is missing; reinstall OryvexVPN')
+    if (!this.exe || !existsSync(this.exe)) throw new Error('oryvex-free.exe is missing; reinstall OryvexVPN')
     return this.run(this.exe, args, (line) => {
       let e: FreeEvent
       try {
@@ -278,14 +281,56 @@ export class FreeWays {
     return this.places[kind] ?? []
   }
 
-  async openNetwork(kind: PlacesKind, location: string | undefined, o: OpenOptions): Promise<Opened> {
+  async openNetwork(kind: PlacesKind, location: string | undefined, o: OpenOptions, warpBootstrap?: () => Promise<Opened | undefined>): Promise<Opened> {
     const loc = normalizeLocationCode(kind, location)
+    const canBootstrap = !o.through && (!!warpBootstrap || this.installed('tor'))
     try {
-      return await this.startNetwork(kind, loc, o, undefined, !!o.through || !this.installed('tor'))
+      return await this.startNetwork(kind, loc, o, undefined, !canBootstrap)
     } catch (e) {
-      if (!(e instanceof SignInError) || o.through || o.cancelled() || !this.installed('tor')) throw e
-      // Only signing in fails from here: do that one thing through Tor, then go straight to the servers.
-      // Opera's API tells Iranian addresses it has no server, whatever the hour; its servers take them.
+      if (o.through || o.cancelled() || !canBootstrap) throw e
+      const isSignIn = e instanceof SignInError
+      // 1. Prefer fast local WARP bootstrap first (Opera's API rejects Iranian IPs; WARP connects in seconds even where Tor is blocked).
+      if (warpBootstrap) {
+        this.log(`${WAY_NAMES[kind]}: direct ${isSignIn ? 'sign-in' : 'connection'} failed (${e instanceof Error ? e.message : e}); bootstrapping via local WARP`, 'warn')
+        if (!o.cancelled()) o.progress?.(`Signing in to ${WAY_NAMES[kind]} through WARP`)
+        const warp = await warpBootstrap().catch((why: Error) => {
+          if (o.cancelled()) throw why
+          this.log(`${WAY_NAMES[kind]}: local WARP bootstrap unavailable (${why.message})`, 'warn')
+          return undefined
+        })
+        if (warp) {
+          if (isSignIn) {
+            try {
+              const direct = await this.startNetwork(kind, loc, o, warp.port, true)
+              await warp.stop().catch(() => undefined)
+              return direct
+            } catch (directErr) {
+              if (o.cancelled()) {
+                await warp.stop().catch(() => undefined)
+                throw directErr
+              }
+              this.log(`${WAY_NAMES[kind]}: direct servers unreachable after WARP sign-in; tunneling ${WAY_NAMES[kind]} through WARP`, 'warn')
+            }
+          }
+          try {
+            const inner = await this.startNetwork(kind, loc, { ...o, through: warp.port, inside: 'warp-fallback' }, undefined, true)
+            return {
+              port: inner.port,
+              child: inner.child,
+              via: `${WAY_NAMES[kind]} via WARP`,
+              stop: async () => {
+                await inner.stop().catch(() => undefined)
+                await warp.stop().catch(() => undefined)
+              }
+            }
+          } catch (innerErr) {
+            await warp.stop().catch(() => undefined)
+            if (o.cancelled() || !isSignIn || !this.installed('tor')) throw innerErr
+          }
+        }
+      }
+      // 2. Fallback to Tor sign-in if WARP wasn't available.
+      if (!isSignIn || !this.installed('tor')) throw e
       this.log(`${WAY_NAMES[kind]}: signing in from this network gives no server (${e.message}), so OryvexVPN signs in through Tor`, 'warn')
       if (!o.cancelled()) o.progress?.(`Signing in to ${WAY_NAMES[kind]} through Tor`)
       const tor = await this.openTor(undefined, { ...o, progress: undefined, apart: `sign-in-${kind}` }).catch((why: Error) => {
@@ -458,7 +503,7 @@ export class FreeWays {
    */
   /** Lantern's countries, as its helper reports them; saved for the next start, as with the other networks. */
   private lanternLine(line: string): boolean {
-    const found = line.match(/^BRIDGE-LANTERN PLACES (.+)$/)
+    const found = line.match(/^(?:ORYVEX|BRIDGE)-LANTERN PLACES (.+)$/)
     if (!found) return false
     try {
       const places = JSON.parse(found[1]) as FreePlace[]
@@ -493,7 +538,7 @@ export class FreeWays {
   }
 
   async openLantern(location: string | undefined, o: OpenOptions): Promise<Opened> {
-    if (!this.installed('lantern')) throw new Error('Lantern (bridge-lantern.exe) is missing; reinstall OryvexVPN')
+    if (!this.installed('lantern')) throw new Error('Lantern (oryvex-lantern.exe) is missing; reinstall OryvexVPN')
     const loc = normalizeLocationCode('lantern', location)
     const port = await freePort()
     const data = join(this.dataDir, 'lantern')
@@ -510,13 +555,13 @@ export class FreeWays {
     const args = ['--port', String(port), '--data', data, '--timeout', `${LANTERN_READY_MS / 1000}s`, ...(loc ? ['--country', loc] : [])]
     if (o.through) args.push('--through', `127.0.0.1:${o.through}`)
     const child = this.run(this.lanternExe!, args, (line) => {
-      if (!line.startsWith('BRIDGE-LANTERN ')) {
+      if (!line.startsWith('ORYVEX-LANTERN ') && !line.startsWith('BRIDGE-LANTERN ')) {
         tail.push(line)
         if (tail.length > LANTERN_TAIL) tail.shift()
         if (!crash && LANTERN_CRASH.test(line)) crash = line
       }
       if (this.lanternLine(line)) return
-      const cap = line.match(/^BRIDGE-LANTERN CAP (.+)$/)
+      const cap = line.match(/^(?:ORYVEX|BRIDGE)-LANTERN CAP (.+)$/)
       if (cap) {
         try {
           const c = JSON.parse(cap[1]) as { enabled?: boolean; usage?: { bytesAllotted?: string; bytesUsed?: string; allotmentEndTime?: string } }
@@ -527,7 +572,7 @@ export class FreeWays {
         }
         return
       }
-      if (line.startsWith('BRIDGE-LANTERN READY')) {
+      if (line.startsWith('ORYVEX-LANTERN READY') || line.startsWith('BRIDGE-LANTERN READY')) {
         ready = true
         return this.log(`Lantern: connected (local proxy ${port})`)
       }
@@ -536,7 +581,17 @@ export class FreeWays {
     })
     const deadline = Date.now() + LANTERN_READY_MS + 10_000
     while (Date.now() < deadline && !o.cancelled() && child.exitCode === null) {
-      if (ready && (await quickPing(port, 10_000)) !== undefined) return { port, child, stop: () => this.kill(child) }
+      if (ready && (await quickPing(port, 10_000)) !== undefined) {
+        if (loc) {
+          const exit = await lookupExit(port).catch(() => undefined)
+          const actual = exit?.country?.toUpperCase()
+          if (actual && actual !== loc.toUpperCase()) {
+            await this.kill(child)
+            throw new Error(`Lantern has no active server in ${loc} right now (routed via ${actual}). Pick another country or Fastest.`)
+          }
+        }
+        return { port, child, stop: () => this.kill(child) }
+      }
       await new Promise((r) => setTimeout(r, 250))
     }
     const ended = child.exitCode !== null

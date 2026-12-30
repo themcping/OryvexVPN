@@ -136,24 +136,50 @@ class WarpRunner(private val context: Context, private val log: File) {
         if (!available) throw WarpException(R.string.warp_unavailable, "Free WARP needs Android 10 or newer")
         dir.mkdirs()
         ensureAccount(progress)
-        val psiphon = Warp.usesPsiphon(location) && psiphonBin.exists()
-        val region = Warp.psiphonRegion(location)
+        var psiphon = Warp.usesPsiphon(location) && psiphonBin.exists()
+        var region = Warp.psiphonRegion(location)
         // The server name in MASQUE's ClientHello: one Iran's firewall hasn't learned (see Warp.MASQUE_SNIS).
         val names = names()
         val sni = customWarpSni().ifEmpty { names.current }
         this.sni = sni
         // A name found clean over IPv6 may be one the firewall knows over IPv4: there its tunnel would win the race, then be cut.
         val overIpv6 = sni in names.ipv6 && hasIpv6()
-        Warp.fullSpeedRegion(location)?.let { fast -> fullSpeed(fast, progress, sni)?.let { won -> return keep(won, onDied, sni, fullSpeed = true) } }
+        val fastRegion = Warp.fullSpeedRegion(location)
+        if (fastRegion != null) {
+            val fastWon = fullSpeed(fastRegion, progress, sni)
+            if (fastWon != null) {
+                val actual = runCatching { traceCountry(fastWon.port) }.getOrNull()?.uppercase()
+                if (actual == null || actual == fastRegion.uppercase()) {
+                    return keep(fastWon, onDied, sni, fullSpeed = true)
+                }
+                note("Free WARP: full-speed exit routed via $actual instead of $fastRegion; switching to Psiphon-in-WARP for $fastRegion")
+                fastWon.process.destroyForcibly()
+                fastWon.relay?.destroyForcibly()
+            }
+            // Never silently fall back to plain WARP (Germany): route through Psiphon-in-WARP for the exact requested country.
+            if (!psiphonBin.exists()) {
+                throw WarpException(R.string.warp_failed, "Could not connect to $fastRegion right now (Psiphon core missing).")
+            }
+            psiphon = true
+            region = fastRegion
+        }
+        // When Iran (IR) or a specific Psiphon country is selected, use direct single-hop WARP methods
+        // (never Gool/MiM which pass --exit-loc !IR and force Germany).
+        val activeMethods = if (location == Warp.IRAN || psiphon) {
+            listOf(Warp.Method.H3, Warp.Method.H2, Warp.Method.H2_FRAGMENT, Warp.Method.H2_IPV6, Warp.Method.H2_HIDDEN)
+                .filter { it != Warp.Method.H2_HIDDEN || hello.exists() }
+        } else {
+            methods()
+        }
         // The way and gateway that worked last time on this network go first, alone and without a
         // scan: that takes seconds. Only if they don't work any more is every way tried.
-        val last = knownWay()?.takeIf { !overIpv6 || it.method in Warp.IPV6_NAME_METHODS }
+        val last = knownWay()?.takeIf { (!overIpv6 || it.method in Warp.IPV6_NAME_METHODS) && it.method in activeMethods }
         val customPeer = customWarpEndpoint().ifEmpty { null }
         val userNoize = warpNoizeProfile()
         val won = (if (customPeer != null) {
             note("Free WARP: trying custom endpoint $customPeer")
             try {
-                race(methods(), psiphon, region, progress, sni, peer = customPeer, timeoutMs = if (psiphon) QUICK_MS * 2 else QUICK_MS, noize = userNoize)
+                race(activeMethods, psiphon, region, progress, sni, peer = customPeer, timeoutMs = if (psiphon) QUICK_MS * 2 else QUICK_MS, noize = userNoize)
             } catch (e: WarpException) {
                 note("Free WARP: custom endpoint $customPeer did not respond; falling back to automatic gateways")
                 null
@@ -168,12 +194,12 @@ class WarpRunner(private val context: Context, private val log: File) {
                 null
             }
         } ?: (if (overIpv6) ipv6First(psiphon, region, progress, sni) else null) ?: try {
-            race(methods(), psiphon, region, progress, sni, noize = userNoize)
+            race(activeMethods, psiphon, region, progress, sni, noize = userNoize)
         } catch (e: WarpException) {
             checkCancelled()
             // Fast/cached gateways failed ("no gateway to connect"): engage Aether's native built-in thorough scanner + GFW obfuscation.
             note("Free WARP: no fast gateway responded; engaging Aether built-in thorough scanner (--scan thorough --no-quick-reconnect --noize ${userNoize ?: "gfw"})")
-            val deepMethods = (methods() + listOf(Warp.Method.H2, Warp.Method.H2_FRAGMENT, Warp.Method.H3, Warp.Method.WIREGUARD)).distinct()
+            val deepMethods = (activeMethods + listOf(Warp.Method.H2, Warp.Method.H2_FRAGMENT, Warp.Method.H3, Warp.Method.WIREGUARD)).distinct()
             race(deepMethods, psiphon, region, progress, sni, peer = null, timeoutMs = ATTEMPT_MS + 30_000L, fresh = true, scanMode = "thorough", noize = userNoize ?: "gfw", skipHardcodedGateways = true)
         }
         val port = keep(won, onDied, sni)
@@ -183,15 +209,24 @@ class WarpRunner(private val context: Context, private val log: File) {
         val deadline = System.currentTimeMillis() + PSIPHON_READY_MS
         while (System.currentTimeMillis() < deadline) {
             checkCancelled()
-            val country = runCatching { traceCountry(port) }.getOrNull()
+            val country = runCatching { traceCountry(port) }.getOrNull()?.uppercase()
             if (country != null) {
+                if (region != null && country != region.uppercase()) {
+                    note("Free WARP: Psiphon exited in $country instead of requested $region; rejecting mismatched exit")
+                    stop()
+                    throw WarpException(R.string.warp_failed, "No active exit in $region right now (routed via $country). Pick another country or Fastest.")
+                }
                 exit = country
                 note("Free WARP: Psiphon connected, exit $country (local SOCKS $port)")
                 return port
             }
             Thread.sleep(2_000)
         }
-        // WARP itself works, so the connection goes on without Psiphon rather than failing.
+        if (region != null) {
+            stop()
+            throw WarpException(R.string.warp_failed, "Could not reach an exit in $region through WARP within ${PSIPHON_READY_MS / 1000} s. Pick another country or Fastest.")
+        }
+        // Only "Any country" falls back to WARP alone.
         note("Psiphon didn't connect through WARP within ${PSIPHON_READY_MS / 1000} s, so OryvexVPN connects with Fastest (WARP alone) instead")
         exit = null
         return won.port
@@ -379,8 +414,12 @@ class WarpRunner(private val context: Context, private val log: File) {
         val deadline = System.currentTimeMillis() + PSIPHON_READY_MS
         while (exitCode(process) == null && System.currentTimeMillis() < deadline && !over()) {
             checkCancelled()
-            val country = runCatching { traceCountry(port) }.getOrNull()
+            val country = runCatching { traceCountry(port) }.getOrNull()?.uppercase()
             if (country != null) {
+                if (region.isNotEmpty() && country != region.uppercase()) {
+                    stop()
+                    throw IOException("Psiphon has no active server in $region right now (routed via $country). Pick another country or Fastest.")
+                }
                 exit = country
                 return Opened(port, process) { stop() }
             }
@@ -1131,14 +1170,14 @@ class WarpRunner(private val context: Context, private val log: File) {
 
     companion object {
         private const val TAG = "OryvexVPN"
-        private const val WAYS_FILE = "bridge-warp-ways.json"
+        private const val WAYS_FILE = "oryvex-warp-ways.json"
 
         /** The ways that were cut while connected, and when: the next move leaves them for last. */
         private val CUTS = mutableListOf<Pair<Warp.Method, Long>>()
 
         /** Which ways a silent tunnel moves to first. */
         private val MOVE_ORDER = listOf(Warp.Method.GOOL, Warp.Method.GOOL_H3, Warp.Method.MIM_H2, Warp.Method.H3, Warp.Method.H2_HIDDEN, Warp.Method.H2, Warp.Method.H2_FRAGMENT, Warp.Method.H2_IPV6, Warp.Method.WIREGUARD)
-        private const val NAMES_FILE = "bridge-warp-names.json"
+        private const val NAMES_FILE = "oryvex-warp-names.json"
         private val NAMES_LOCK = Any()
         private val FINDER_LOCK = Any()
 

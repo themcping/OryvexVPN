@@ -16,7 +16,7 @@ mkdirSync(dataDir, { recursive: true })
 const r = (...p: string[]) => join(root, 'resources', ...p)
 const core = new Core({
   singBox: r('core', 'sing-box.exe'), xray: r('xray', 'xray.exe'), rulesDir: r('rules'), aether: r('aether', 'aether.exe'), psiphon: r('aether', 'pt', 'psiphon-tunnel-core.exe'),
-  fox: r('fox', 'bridge-fox.exe'), hello: r('hello', 'bridge-hello.exe'), free: r('free', 'bridge-free.exe'), tor: r('tor', 'tor.exe'), ownways: r('ownways'), dataDir, manageSystemProxy: false
+  fox: r('fox', 'oryvex-fox.exe'), hello: r('hello', 'oryvex-hello.exe'), free: r('free', 'oryvex-free.exe'), tor: r('tor', 'tor.exe'), ownways: r('ownways'), dataDir, manageSystemProxy: false
 } as ConstructorParameters<typeof Core>[0])
 let via = ''
 if (process.argv.includes('--direct')) Object.assign(core, { steadyTunnel: (_: string, cancelled: () => boolean, open: (halt: () => boolean, spare: boolean) => unknown) => open(cancelled, false) })

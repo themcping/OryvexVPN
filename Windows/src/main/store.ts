@@ -28,6 +28,7 @@ export const DEFAULT_SETTINGS: Settings = {
   buttonStyle: 'dashboard',
   warpPsiphon: '',
   through: '',
+  realConnectivity: true,
   settingsVersion: 4
 }
 

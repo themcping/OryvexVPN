@@ -56,7 +56,7 @@ import com.muvixo.oryvexvpn.Warp
 import com.muvixo.oryvexvpn.WarpRunner
 
 /** A host name inside a Persian sentence keeps its own direction (Unicode isolates). */
-private fun host(name: String) = "\u2066$name\u2069"
+private fun host(name: String) = name
 
 /** The name in use: the one the tunnel shows now, or the one the next connection will. */
 private fun nowName(model: AppModel) = model.liveName ?: model.names.current

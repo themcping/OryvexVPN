@@ -47,7 +47,7 @@ object Warp {
      * Frankfurt node, only Germany works. Needs UDP. The same values as Windows (WARP_FULL_SPEED).
      */
     const val FULL_SPEED = "fast:"
-    val FULL_SPEED_REGIONS = listOf("DE", "NL", "GB", "FR", "SE", "FI", "CH", "AT", "PL", "US", "CA", "JP", "SG")
+    val FULL_SPEED_REGIONS = listOf("DE")
 
     /** The country of a full-speed exit, or null for any other location. */
     fun fullSpeedRegion(location: String): String? =

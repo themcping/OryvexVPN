@@ -2,7 +2,7 @@ import { TitleBar } from './components/TitleBar'
 import { getOryvexTheme } from '../../shared/themes'
 import { useCallback, useEffect, useRef, useState, type ReactElement, type ReactNode } from 'react'
 import { ArrowDown, ArrowUp, Download, Sliders, Zap } from 'lucide-react'
-import { Planet, PlugsConnected, ShareNetwork, ShieldCheck, SlidersHorizontal, SquaresFour, TerminalWindow, Wrench, type Icon as PhosphorIcon } from '@phosphor-icons/react'
+import { Planet, PlugsConnected, WifiHigh, ShieldCheck, SlidersHorizontal, SquaresFour, TerminalWindow, Wrench, type Icon as PhosphorIcon } from '@phosphor-icons/react'
 import { toast } from 'sonner'
 import type { AppState, CoreStatus, DiagnosticAlert, DiagnosticAlertActionId, LogLine, TrafficStats, UpdateStatus } from '../../shared/types'
 import { errorMessage, speed } from './format'
@@ -43,13 +43,13 @@ export interface PageProps {
   tab?: string
 }
 
-/** OryvexVPN Top Navigation pages (including dedicated Remote Share section). */
+/** OryvexVPN Top Navigation pages (including dedicated LAN / Hotspot sharing section). */
 const NAV: { id: Page; label: string; icon: PhosphorIcon }[] = [
   { id: 'home', label: 'Home', icon: ShieldCheck },
   { id: 'free', label: 'Connections', icon: PlugsConnected },
   { id: 'servers', label: 'Nodes', icon: Planet },
   { id: 'apps', label: 'App Routing', icon: SquaresFour },
-  { id: 'share', label: 'Remote Share', icon: ShareNetwork },
+  { id: 'share', label: 'LAN / Hotspot', icon: WifiHigh },
   { id: 'tools', label: 'Toolkit', icon: Wrench },
   { id: 'logs', label: 'Activity', icon: TerminalWindow },
   { id: 'settings', label: 'Settings', icon: SlidersHorizontal }
@@ -84,6 +84,7 @@ function errorToast(openLogs: () => void) {
 
 export function App() {
   const [page, setPage] = useState<Page>('home')
+  const [visitedPages, setVisitedPages] = useState<Page[]>(['home'])
   const [tab, setTab] = useState<string>()
   const pageRef = useRef(page)
   pageRef.current = page
@@ -196,6 +197,7 @@ export function App() {
     update,
     run,
     go: (p: Page, t?: string) => {
+      setVisitedPages((prev) => (prev.includes(p) ? prev : [...prev, p]))
       setPage(p)
       setTab(t)
     },
@@ -239,15 +241,15 @@ export function App() {
         </nav>
 
         <main className="min-w-0 flex-1 overflow-x-hidden overflow-y-auto">
-          <div key={page} className="animate-page-in mx-auto max-w-5xl px-8 pt-5 pb-7">
-            {page === 'home' && <Home {...props} />}
-            {page === 'free' && <Free {...props} />}
-            {page === 'servers' && <Servers {...props} />}
-            {page === 'apps' && <Apps {...props} />}
-            {page === 'share' && <RemoteSharePage {...props} />}
-            {page === 'logs' && <Logs {...props} />}
-            {page === 'tools' && <Tools {...props} />}
-            {page === 'settings' && <SettingsPage {...props} />}
+          <div className="mx-auto max-w-5xl px-8 pt-5 pb-7">
+            {visitedPages.includes('home') && <div className={page === 'home' ? 'animate-page-in block' : 'hidden'}><Home {...props} /></div>}
+            {visitedPages.includes('free') && <div className={page === 'free' ? 'animate-page-in block' : 'hidden'}><Free {...props} /></div>}
+            {visitedPages.includes('servers') && <div className={page === 'servers' ? 'animate-page-in block' : 'hidden'}><Servers {...props} /></div>}
+            {visitedPages.includes('apps') && <div className={page === 'apps' ? 'animate-page-in block' : 'hidden'}><Apps {...props} /></div>}
+            {visitedPages.includes('share') && <div className={page === 'share' ? 'animate-page-in block' : 'hidden'}><RemoteSharePage {...props} /></div>}
+            {visitedPages.includes('logs') && <div className={page === 'logs' ? 'animate-page-in block' : 'hidden'}><Logs {...props} /></div>}
+            {visitedPages.includes('tools') && <div className={page === 'tools' ? 'animate-page-in block' : 'hidden'}><Tools {...props} /></div>}
+            {visitedPages.includes('settings') && <div className={page === 'settings' ? 'animate-page-in block' : 'hidden'}><SettingsPage {...props} /></div>}
           </div>
         </main>
 
@@ -255,7 +257,7 @@ export function App() {
         <footer className="flex h-11 shrink-0 items-center justify-between gap-4 border-t border-border bg-[#080C14] px-5 text-xs">
           <button
             type="button"
-            onClick={() => setPage('home')}
+            onClick={() => props.go('home')}
             className="flex min-w-0 cursor-pointer items-center gap-2.5 text-start hover:opacity-90"
           >
             <StatusDot tone={summary.tone} pulse={summary.tone === 'primary'} />

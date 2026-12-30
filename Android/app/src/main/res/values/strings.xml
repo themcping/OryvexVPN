@@ -69,7 +69,7 @@
     <string name="manual_configs">Manual configs</string>
     <string name="manual_hint">Imported from links.</string>
     <string name="public_badge">Public</string>
-    <string name="public_hint">Unknown servers: only for ordinary browsing.</string>
+    <string name="public_hint">Community-shared free servers, tested on your network.</string>
     <string name="stat_configs">Configs</string>
     <string name="stat_usable">%1$d usable</string>
     <string name="stat_of">of %1$d · %2$d responding</string>
@@ -563,23 +563,23 @@
     <string name="alert_core_failed_body">OryvexVPN could not start the VPN core cleanly. Review the technical details or try again.</string>
 
     <!-- Remote Share -->
-    <string name="remote_share_title">Remote Share</string>
-    <string name="remote_share_desc">Share this phone\'s active OryvexVPN VPN over Wi-Fi, Hotspot, Tailscale, or a custom relay with SOCKS5/HTTP links and a scannable QR code.</string>
-    <string name="remote_share_enable">Enable Remote &amp; Hotspot Share</string>
-    <string name="remote_share_enable_hint">Opens a mixed SOCKS5/HTTP proxy listener while VPN is connected</string>
+    <string name="remote_share_title">LAN / Hotspot</string>
+    <string name="remote_share_desc">Share this phone\'s active OryvexVPN connection with other phones, laptops, or consoles on the same Wi-Fi or Hotspot via QR code and local proxy.</string>
+    <string name="remote_share_enable">Enable LAN / Hotspot Proxy</string>
+    <string name="remote_share_enable_hint">Opens a local SOCKS5/HTTP proxy while VPN is connected</string>
     <string name="remote_share_port">Port</string>
     <string name="remote_share_relay_host">Relay / Tailscale Host</string>
     <string name="remote_share_auth">Require Username &amp; Password</string>
     <string name="remote_share_regen_pass">Generate New Password</string>
-    <string name="remote_share_ready">Remote Share Ready</string>
+    <string name="remote_share_ready">LAN / Hotspot Ready</string>
     <string name="remote_share_send">Share Connection Details</string>
-    <string name="remote_share_on_summary">Active on port %1$d (SOCKS5 / HTTP)</string>
-    <string name="remote_share_off_summary">Off · tap to share VPN with other devices</string>
+    <string name="remote_share_on_summary">Active on port %1$d (Wi-Fi / Hotspot)</string>
+    <string name="remote_share_off_summary">Off · tap to share VPN on Wi-Fi or Hotspot</string>
     <string name="oryvex_themes">OryvexVPN Themes (20)</string>
     <string name="advanced_conn">Advanced Connection Settings</string>
     <string name="cf_scanner">Cloudflare IP Scanner</string>
     <string name="created_by_muvixo">Created by Muvixo • TheMcPing/OryvexVPN</string>
-    <string name="nav_share">Share</string>
+    <string name="nav_share">Hotspot</string>
     <string name="cf_scanner_title">Auto Endpoint Scanner</string>
     <string name="cf_mode_warp">WARP Endpoint</string>
     <string name="cf_mode_cdn">Cloudflare Clean IP</string>
@@ -661,4 +661,19 @@
     <string name="map_multihop_tunnel">Multi-hop</string>
     <string name="map_warp_tunnel">WARP tunnel</string>
     <string name="map_origin_you">You</string>
+    <string name="lan_share_local_ip">Local Network Address</string>
+    <string name="lan_share_refresh">Refresh</string>
+    <string name="lan_share_no_ip">Connect to Wi-Fi or turn on Mobile Hotspot, then tap Refresh to detect your local IP.</string>
+    <string name="lan_share_guide_title">How to connect other devices</string>
+    <string name="lan_share_guide_body">1. Connect the other device to the same Wi-Fi or this phone\'s Hotspot.\n2. Scan the QR code in any VPN/proxy app, or open Wi-Fi settings → Manual Proxy and enter the IP and Port above.</string>
+    <string name="real_connectivity_title">Real Connectivity</string>
+    <string name="real_connectivity_short">Real Check</string>
+    <string name="real_connectivity_hint">Verify real internet access through the tunnel before marking connected (up to 5 retries).</string>
+    <string name="progress_real_connectivity">Verifying real connectivity (attempt %1$s/5)…</string>
+    <string name="alert_real_conn_title">Real connectivity failed</string>
+    <string name="alert_real_conn_body">The tunnel started, but real internet access could not be verified after 5 attempts. Try another server, country, or protocol.</string>
+    <string name="status_protected">Protected</string>
+    <string name="status_connecting_badge">Connecting</string>
+    <string name="status_ready">Ready</string>
+    <string name="alert_dismiss">Dismiss</string>
 </resources>

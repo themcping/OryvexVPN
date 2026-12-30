@@ -8,8 +8,8 @@
 //	bridge-lantern --port 18090 --data <dir> [--country DE] [--through 127.0.0.1:1080]
 //	bridge-lantern --list --data <dir>
 //
-// Prints "BRIDGE-LANTERN PLACES <json>" once Lantern's servers are known (the countries on offer),
-// then "BRIDGE-LANTERN READY <port>" once the tunnel is up. --list stops after the places. Without
+// Prints "ORYVEX-LANTERN PLACES <json>" once Lantern's servers are known (the countries on offer),
+// then "ORYVEX-LANTERN READY <port>" once the tunnel is up. --list stops after the places. Without
 // --country, or when no server of Lantern's is in that country, Lantern picks the server itself.
 // --through dials Lantern's servers through that SOCKS5 proxy (one of Bridge's relays). Such a run
 // keeps its files in <dir>-relay, copied from <dir> at each start and never copied back, so nothing
@@ -171,7 +171,7 @@ func main() {
 	defer cancel()
 	own := lanternServers(cctx, be)
 	if found, err := json.Marshal(places(own)); err == nil && len(own) > 0 {
-		fmt.Printf("BRIDGE-LANTERN PLACES %s\n", found)
+		fmt.Printf("ORYVEX-LANTERN PLACES %s\n", found)
 	}
 	if *list {
 		if len(own) == 0 {
@@ -185,22 +185,47 @@ func main() {
 	if want == "AUTO" || want == "FASTEST" || want == "ANY" {
 		want = ""
 	}
+	countryNames := map[string]string{
+		"US": "UNITED STATES", "GB": "UNITED KINGDOM", "UK": "UNITED KINGDOM",
+		"DE": "GERMANY", "NL": "NETHERLANDS", "FR": "FRANCE", "IT": "ITALY",
+		"ES": "SPAIN", "SE": "SWEDEN", "CH": "SWITZERLAND", "AT": "AUSTRIA",
+		"PL": "POLAND", "FI": "FINLAND", "NO": "NORWAY", "DK": "DENMARK",
+		"BE": "BELGIUM", "IE": "IRELAND", "PT": "PORTUGAL", "RO": "ROMANIA",
+		"CZ": "CZECH", "HU": "HUNGARY", "BG": "BULGARIA", "GR": "GREECE",
+		"CA": "CANADA", "JP": "JAPAN", "SG": "SINGAPORE", "AU": "AUSTRALIA",
+		"IN": "INDIA", "BR": "BRAZIL", "KR": "SOUTH KOREA", "HK": "HONG KONG",
+		"TW": "TAIWAN", "TR": "TURKEY", "AE": "UNITED ARAB EMIRATES",
+	}
+	wantName := countryNames[want]
 	var candidates []string
 	if want != "" {
 		seenTag := map[string]bool{}
 		for _, s := range own {
 			cc := strings.ToUpper(strings.TrimSpace(s.Location.CountryCode))
 			cn := strings.ToUpper(strings.TrimSpace(s.Location.Country))
-			if (cc == want || cn == want) && s.Tag != "" && !seenTag[s.Tag] {
+			tagUpper := strings.ToUpper(strings.TrimSpace(s.Tag))
+			match := cc == want || cn == want || (wantName != "" && strings.Contains(cn, wantName)) ||
+				strings.HasPrefix(tagUpper, want+"-") || strings.Contains(tagUpper, "-"+want+"-")
+			if match && s.Tag != "" && !seenTag[s.Tag] {
 				seenTag[s.Tag] = true
 				candidates = append(candidates, s.Tag)
 			}
 		}
 		if len(candidates) == 0 {
-			fmt.Fprintf(os.Stderr, "lantern has no server in %s now; letting it pick\n", want)
+			availSet := map[string]bool{}
+			var avail []string
+			for _, s := range own {
+				cc := strings.ToUpper(strings.TrimSpace(s.Location.CountryCode))
+				if cc != "" && !availSet[cc] {
+					availSet[cc] = true
+					avail = append(avail, cc)
+				}
+			}
+			fmt.Fprintf(os.Stderr, "lantern has no server in %s right now (available: %s)\n", want, strings.Join(avail, ", "))
+			os.Exit(1)
 		}
 	}
-	if len(candidates) == 0 {
+	if want == "" {
 		err = be.ConnectVPN(cctx, "")
 	} else {
 		// Try every available server in the manually selected country instead of giving up on the first one.
@@ -233,14 +258,14 @@ func main() {
 		fmt.Fprintln(os.Stderr, "lantern could not connect:", err)
 		os.Exit(1)
 	}
-	fmt.Printf("BRIDGE-LANTERN READY %d\n", *port)
+	fmt.Printf("ORYVEX-LANTERN READY %d\n", *port)
 	// Lantern may give a free device a monthly allowance; Bridge shows it when there is one.
 	go func() {
 		qctx, done := context.WithTimeout(ctx, 30*time.Second)
 		defer done()
 		if info, err := be.DataCapInfo(qctx); err == nil {
 			if b, err := json.Marshal(info); err == nil {
-				fmt.Printf("BRIDGE-LANTERN CAP %s\n", b)
+				fmt.Printf("ORYVEX-LANTERN CAP %s\n", b)
 			}
 		} else {
 			slog.Warn("data cap unknown", "error", err)

@@ -66,6 +66,7 @@ import com.muvixo.oryvexvpn.ui.BackgroundPrompt
 import com.muvixo.oryvexvpn.ui.Oryvex
 import com.muvixo.oryvexvpn.ui.OryvexPrefs
 import com.muvixo.oryvexvpn.ui.OryvexTheme
+import com.muvixo.oryvexvpn.ui.Vazirmatn
 import com.muvixo.oryvexvpn.ui.BusyBar
 import com.muvixo.oryvexvpn.ui.ConnectedLight
 import com.muvixo.oryvexvpn.ui.EnterLinkDialog
@@ -80,6 +81,11 @@ import com.muvixo.oryvexvpn.ui.SettingsPage
 import com.muvixo.oryvexvpn.ui.SweetAlertDialog
 import com.muvixo.oryvexvpn.ui.TelegramInvite
 import com.muvixo.oryvexvpn.ui.UpdateSheet
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.animateDpAsState
+import androidx.compose.animation.expandVertically
+import androidx.compose.animation.shrinkVertically
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.core.FastOutLinearInEasing
 import androidx.compose.animation.core.FastOutSlowInEasing
@@ -269,8 +275,17 @@ private fun OryvexApp(model: AppModel, page: Screen, onPage: (Screen) -> Unit, o
             Column(Modifier.fillMaxSize().statusBarsPadding().padding(inner)) {
                 Spacer(Modifier.height(4.dp))
                 // Tests and updates show in their own lists; only the long search for public configs has a bar.
-                model.busy?.takeIf { it == R.string.public_downloading || it == R.string.public_testing }?.let {
-                    BusyBar(stringResource(it), Modifier.padding(horizontal = 16.dp, vertical = 6.dp))
+                val topBusyRes = model.busy?.takeIf { it == R.string.public_downloading || it == R.string.public_testing }
+                var lastBusyRes by remember { mutableStateOf<Int?>(null) }
+                if (topBusyRes != null) lastBusyRes = topBusyRes
+                AnimatedVisibility(
+                    visible = topBusyRes != null,
+                    enter = expandVertically(tween(200, easing = FastOutSlowInEasing)) + fadeIn(tween(180)),
+                    exit = shrinkVertically(tween(160, easing = FastOutLinearInEasing)) + fadeOut(tween(140)),
+                ) {
+                    lastBusyRes?.let { res ->
+                        BusyBar(stringResource(res), Modifier.padding(horizontal = 16.dp, vertical = 6.dp))
+                    }
                 }
                 // Each page lays itself out: the dashboard fits the screen, the others scroll what they need to.
                 AnimatedContent(
@@ -341,10 +356,10 @@ private fun OryvexApp(model: AppModel, page: Screen, onPage: (Screen) -> Unit, o
 @Composable
 private fun OryvexBottomBar(page: Screen, onPage: (Screen) -> Unit) {
     val items: List<Triple<Screen, Int, Pair<ImageVector, ImageVector>>> = listOf(
-        Triple(Screen.Home, R.string.nav_home, Icons.ShieldCheck to Icons.ShieldCheckFill),
+        Triple(Screen.Home, R.string.nav_home, Icons.ShieldCheckNav to Icons.ShieldCheckFill),
         Triple(Screen.Free, R.string.nav_free, Icons.PlugsConnected to Icons.PlugsConnectedFill),
         Triple(Screen.Servers, R.string.nav_servers, Icons.Planet to Icons.PlanetFill),
-        Triple(Screen.Share, R.string.nav_share, Icons.ShareNetwork to Icons.ShareNetworkFill),
+        Triple(Screen.Share, R.string.nav_share, Icons.WifiHigh to Icons.WifiHighFill),
         Triple(Screen.Logs, R.string.nav_logs, Icons.TerminalWindow to Icons.TerminalWindowFill),
         Triple(Screen.Settings, R.string.nav_settings, Icons.SlidersHorizontal to Icons.SlidersHorizontalFill),
     )
@@ -365,11 +380,31 @@ private fun OryvexBottomBar(page: Screen, onPage: (Screen) -> Unit) {
         ) {
             for ((target, label, icons) in items) {
                 val on = current == target
+                val pillBg by animateColorAsState(
+                    targetValue = if (on) Oryvex.primary.copy(alpha = 0.14f) else Color.Transparent,
+                    animationSpec = tween(200, easing = FastOutSlowInEasing),
+                    label = "tabBg_${target.name}",
+                )
+                val barW by animateDpAsState(
+                    targetValue = if (on) 24.dp else 0.dp,
+                    animationSpec = tween(220, easing = FastOutSlowInEasing),
+                    label = "tabBar_${target.name}",
+                )
+                val iconTint by animateColorAsState(
+                    targetValue = if (on) Oryvex.brand else Color(0xFF94A3B8),
+                    animationSpec = tween(190, easing = FastOutSlowInEasing),
+                    label = "tabIcon_${target.name}",
+                )
+                val labelColor by animateColorAsState(
+                    targetValue = if (on) Color(0xFFF8FAFC) else Color(0xFF94A3B8),
+                    animationSpec = tween(190, easing = FastOutSlowInEasing),
+                    label = "tabText_${target.name}",
+                )
                 Column(
                     modifier = Modifier
                         .weight(1f)
                         .clip(RoundedCornerShape(12.dp))
-                        .background(if (on) Oryvex.primary.copy(alpha = 0.14f) else Color.Transparent)
+                        .background(pillBg)
                         .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null) { onPage(target) }
                         .padding(vertical = 6.dp),
                     horizontalAlignment = Alignment.CenterHorizontally,
@@ -377,22 +412,25 @@ private fun OryvexBottomBar(page: Screen, onPage: (Screen) -> Unit) {
                 ) {
                     Box(
                         modifier = Modifier
-                            .width(22.dp)
+                            .width(barW)
                             .height(3.dp)
                             .clip(RoundedCornerShape(2.dp))
-                            .background(if (on) Oryvex.primary else Color.Transparent),
+                            .background(Oryvex.primary),
                     )
                     Icon(
                         if (on) icons.second else icons.first,
                         stringResource(label),
                         Modifier.size(21.dp),
-                        tint = if (on) Oryvex.brand else Color(0xFF94A3B8),
+                        tint = iconTint,
                     )
                     Text(
                         text = stringResource(label),
-                        color = if (on) Color(0xFFF8FAFC) else Color(0xFF94A3B8),
-                        fontSize = 10.sp,
-                        fontWeight = if (on) FontWeight.SemiBold else FontWeight.Normal,
+                        style = MaterialTheme.typography.labelSmall.copy(
+                            fontFamily = Vazirmatn,
+                            fontSize = 10.sp,
+                            fontWeight = if (on) FontWeight.SemiBold else FontWeight.Medium,
+                        ),
+                        color = labelColor,
                         maxLines = 1,
                     )
                 }

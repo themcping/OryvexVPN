@@ -1,6 +1,22 @@
 package com.muvixo.oryvexvpn.ui
 
 import androidx.compose.ui.graphics.drawscope.rotate
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.LinearEasing
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.scaleIn
+import androidx.compose.animation.scaleOut
+import androidx.compose.animation.togetherWith
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.geometry.RoundRect
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.PathMeasure
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.infiniteRepeatable
@@ -37,6 +53,7 @@ import androidx.compose.material3.Switch
 import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
@@ -258,7 +275,7 @@ fun IconAction(icon: ImageVector, contentDescription: String, onClick: () -> Uni
 }
 
 @Composable
-fun BridgeSwitch(checked: Boolean, onChange: ((Boolean) -> Unit)?, modifier: Modifier = Modifier) {
+fun OryvexSwitch(checked: Boolean, onChange: ((Boolean) -> Unit)?, modifier: Modifier = Modifier) {
     Switch(
         checked = checked,
         onCheckedChange = onChange,
@@ -361,10 +378,10 @@ fun SettingRow(icon: ImageVector?, title: String, subtitle: String?, modifier: M
 enum class KeyState { Off, Busy, On }
 
 /**
- * The connect button in the Windows app's Classic style, sized for a phone: a bezel ring with a
- * small gap, and the button, a disc lit from above. Connecting: a thin arc runs around the
- * bezel. On: the disc turns the logo blue with a soft light slowly turning inside it, and a
- * still blue light behind it all.
+ * OryvexVPN Flagship Squircle Shield Connect Button:
+ * Sculpted soft-squircle core inside a translucent outer frame with a smooth rounded-rect
+ * perimeter beam while connecting, emerald gradient when connected, and ZERO click effects
+ * (no press scale jump, no click ripple).
  */
 @Composable
 fun ConnectKey(
@@ -374,175 +391,270 @@ fun ConnectKey(
     enabled: Boolean,
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
-    side: Dp = 224.dp,
+    side: Dp = 200.dp,
     icon: ImageVector = Icons.Power,
     note: (@Composable () -> String)? = null,
 ) {
-    val k = side.value / 224f
+    val k = (side.value / 196f).coerceIn(0.68f, 1.12f)
     val on = state == KeyState.On
     val busy = state == KeyState.Busy
     val interaction = remember { MutableInteractionSource() }
-    val pressed by interaction.collectIsPressedAsState()
+
     val emerald = Color(0xFF10B981)
+    val emeraldDeep = Color(0xFF059669)
+    val emeraldDark = Color(0xFF047857)
     val emeraldHi = Color(0xFF34D399)
-    val statusColor = when {
-        on -> emeraldHi
-        busy -> Oryvex.brand
-        else -> Oryvex.mutedForeground
-    }
+    val emeraldLight = Color(0xFFA7F3D0)
+
+    val frameRadius = (52 * k).dp
+    val coreRadius = (42 * k).dp
+    val frameShape = RoundedCornerShape(frameRadius)
+    val coreShape = RoundedCornerShape(coreRadius)
+
+    val frameBg by animateColorAsState(
+        targetValue = when {
+            on -> emerald.copy(alpha = 0.08f)
+            busy -> Oryvex.primary.copy(alpha = 0.07f)
+            else -> Color.White.copy(alpha = 0.025f)
+        },
+        animationSpec = tween(320, easing = FastOutSlowInEasing),
+        label = "frameBg",
+    )
+    val frameBorder by animateColorAsState(
+        targetValue = when {
+            on -> emeraldHi.copy(alpha = 0.36f)
+            busy -> Oryvex.primary.copy(alpha = 0.36f)
+            else -> Color(0xFF94A3B8).copy(alpha = 0.16f)
+        },
+        animationSpec = tween(320, easing = FastOutSlowInEasing),
+        label = "frameBorder",
+    )
+    val coreBorder by animateColorAsState(
+        targetValue = when {
+            on -> emeraldLight.copy(alpha = 0.65f)
+            busy -> Oryvex.brand.copy(alpha = 0.65f)
+            else -> Color.White.copy(alpha = 0.13f)
+        },
+        animationSpec = tween(320, easing = FastOutSlowInEasing),
+        label = "coreBorder",
+    )
+    val coreTop by animateColorAsState(
+        targetValue = when {
+            on -> emerald
+            busy -> Color(0xFF172542)
+            else -> Color(0xFF1B2845)
+        },
+        animationSpec = tween(340, easing = FastOutSlowInEasing),
+        label = "coreTop",
+    )
+    val coreMid by animateColorAsState(
+        targetValue = when {
+            on -> emeraldDeep
+            busy -> Color(0xFF0D172C)
+            else -> Color(0xFF111B31)
+        },
+        animationSpec = tween(340, easing = FastOutSlowInEasing),
+        label = "coreMid",
+    )
+    val coreBot by animateColorAsState(
+        targetValue = when {
+            on -> emeraldDark
+            busy -> Color(0xFF091020)
+            else -> Color(0xFF0B1222)
+        },
+        animationSpec = tween(340, easing = FastOutSlowInEasing),
+        label = "coreBot",
+    )
+    val statusColor by animateColorAsState(
+        targetValue = when {
+            on -> emeraldLight
+            busy -> Oryvex.brand
+            else -> Color(0xFFCBD5E1)
+        },
+        animationSpec = tween(280, easing = FastOutSlowInEasing),
+        label = "statusColor",
+    )
+    val dotColor by animateColorAsState(
+        targetValue = when {
+            on -> emeraldHi
+            busy -> Oryvex.brand
+            else -> Color(0xFF64748B)
+        },
+        animationSpec = tween(280, easing = FastOutSlowInEasing),
+        label = "dotColor",
+    )
+    val badgeBg by animateColorAsState(
+        targetValue = when {
+            on -> emerald.copy(alpha = 0.14f)
+            busy -> Oryvex.primary.copy(alpha = 0.14f)
+            else -> Color(0xFF94A3B8).copy(alpha = 0.08f)
+        },
+        animationSpec = tween(280, easing = FastOutSlowInEasing),
+        label = "badgeBg",
+    )
+    val badgeBorder by animateColorAsState(
+        targetValue = when {
+            on -> emeraldHi.copy(alpha = 0.42f)
+            busy -> Oryvex.brand.copy(alpha = 0.38f)
+            else -> Color(0xFF94A3B8).copy(alpha = 0.18f)
+        },
+        animationSpec = tween(280, easing = FastOutSlowInEasing),
+        label = "badgeBorder",
+    )
+    val beamAlpha by animateFloatAsState(
+        targetValue = if (busy) 1f else 0f,
+        animationSpec = tween(240, easing = FastOutSlowInEasing),
+        label = "beamAlpha",
+    )
+    val beamColor = Oryvex.brand
+
     Column(
-        modifier = modifier,
+        modifier = modifier.padding(vertical = 4.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.spacedBy((12 * k).dp),
+        verticalArrangement = Arrangement.spacedBy((14 * k).dp),
     ) {
         Box(
             Modifier
                 .size(side)
-                .clip(CircleShape)
-                .background(
-                    when {
-                        on -> Color(0xFF0B1720)
-                        busy -> Color(0xFF0F172A)
-                        else -> Oryvex.background
-                    },
-                )
-                .border(
-                    width = 2.dp,
-                    color = when {
-                        on -> emerald.copy(alpha = 0.6f)
-                        busy -> Oryvex.primary.copy(alpha = 0.7f)
-                        else -> Oryvex.border
-                    },
-                    shape = CircleShape,
-                )
-                .padding((12 * k).dp),
+                .clip(frameShape)
+                .background(frameBg)
+                .border(width = 1.dp, color = frameBorder, shape = frameShape),
             contentAlignment = Alignment.Center,
         ) {
-            if (busy) {
-                val arc by rememberInfiniteTransition(label = "key").animateFloat(
-                    0f,
-                    360f,
-                    infiniteRepeatable(tween(1150, easing = androidx.compose.animation.core.LinearEasing)),
-                    label = "arc",
+            if (beamAlpha > 0.01f) {
+                val progress by rememberInfiniteTransition(label = "perimeterBeam").animateFloat(
+                    initialValue = 0f,
+                    targetValue = 1f,
+                    animationSpec = infiniteRepeatable(tween(1450, easing = LinearEasing)),
+                    label = "beamProgress",
                 )
+                val fullPath = remember { Path() }
+                val segPath = remember { Path() }
+                val measure = remember { PathMeasure() }
                 androidx.compose.foundation.Canvas(Modifier.fillMaxSize()) {
-                    val w = 3.dp.toPx()
-                    drawArc(
-                        Oryvex.primary,
-                        startAngle = arc,
-                        sweepAngle = 95f,
-                        useCenter = false,
-                        topLeft = Offset(w / 2, w / 2),
-                        size = Size(size.width - w, size.height - w),
-                        style = androidx.compose.ui.graphics.drawscope.Stroke(
-                            width = w,
-                            cap = androidx.compose.ui.graphics.StrokeCap.Round,
+                    val strokeW = (2.6f * k).dp.toPx()
+                    val inset = strokeW / 2f
+                    val rPx = (frameRadius.toPx() - inset).coerceAtLeast(12f)
+                    fullPath.reset()
+                    fullPath.addRoundRect(
+                        RoundRect(
+                            left = inset,
+                            top = inset,
+                            right = size.width - inset,
+                            bottom = size.height - inset,
+                            cornerRadius = CornerRadius(rPx, rPx),
                         ),
                     )
+                    measure.setPath(fullPath, false)
+                    val total = measure.length
+                    if (total > 0f) {
+                        val segLen = total * 0.21f
+                        val start = progress * total
+                        val end = start + segLen
+                        segPath.reset()
+                        if (end <= total) {
+                            measure.getSegment(start, end, segPath, true)
+                        } else {
+                            measure.getSegment(start, total, segPath, true)
+                            measure.getSegment(0f, end - total, segPath, true)
+                        }
+                        drawPath(
+                            path = segPath,
+                            color = beamColor.copy(alpha = beamAlpha),
+                            style = Stroke(width = strokeW, cap = StrokeCap.Round),
+                        )
+                    }
                 }
             }
+
+            // Inner sculpted squircle core — ZERO click ripple, ZERO scale bounce
             Column(
                 Modifier
                     .fillMaxSize()
-                    .scale(if (pressed) 0.96f else 1f)
-                    .clip(CircleShape)
-                    .background(
-                        when {
-                            on -> emerald
-                            busy -> Oryvex.card
-                            else -> Oryvex.card
-                        },
+                    .padding((14 * k).dp)
+                    .clip(coreShape)
+                    .background(Brush.verticalGradient(listOf(coreTop, coreMid, coreBot)))
+                    .border(width = 1.5.dp, color = coreBorder, shape = coreShape)
+                    .clickable(
+                        interactionSource = interaction,
+                        indication = null,
+                        enabled = enabled,
+                        onClick = onClick,
                     )
-                    .border(
-                        width = 1.dp,
-                        color = when {
-                            on -> emerald
-                            busy -> Oryvex.primary.copy(alpha = 0.65f)
-                            else -> Oryvex.border
-                        },
-                        shape = CircleShape,
-                    )
-                    .clickable(interactionSource = interaction, indication = null, enabled = enabled, onClick = onClick)
                     .alpha(if (enabled) 1f else 0.5f)
-                    .padding((12 * k).dp),
+                    .padding((10 * k).dp),
                 horizontalAlignment = Alignment.CenterHorizontally,
                 verticalArrangement = Arrangement.Center,
             ) {
-                Box(
-                    Modifier
-                        .size((64 * k).dp)
-                        .clip(CircleShape)
-                        .background(
-                            when {
-                                on -> Color.White.copy(alpha = 0.2f)
-                                busy -> Oryvex.primary.copy(alpha = 0.2f)
-                                else -> Oryvex.primary
-                            },
-                        ),
-                    contentAlignment = Alignment.Center,
-                ) {
+                AnimatedContent(
+                    targetState = state,
+                    transitionSpec = {
+                        (fadeIn(tween(200, easing = FastOutSlowInEasing)) +
+                            scaleIn(initialScale = 0.88f, animationSpec = tween(220, easing = FastOutSlowInEasing))) togetherWith
+                            (fadeOut(tween(140)) + scaleOut(targetScale = 0.88f, animationSpec = tween(140)))
+                    },
+                    label = "connectCoreIcon",
+                ) { st ->
+                    val vec = when (st) {
+                        KeyState.On -> Icons.ShieldCheck
+                        KeyState.Busy -> Icons.Shield
+                        KeyState.Off -> icon
+                    }
+                    val tint = when (st) {
+                        KeyState.On -> Color.White
+                        KeyState.Busy -> Oryvex.brand
+                        KeyState.Off -> Oryvex.brand
+                    }
                     Icon(
-                        icon,
-                        contentDescription,
-                        Modifier.size((34 * k).dp),
-                        tint = if (busy) Oryvex.brand else Color.White,
+                        imageVector = vec,
+                        contentDescription = contentDescription,
+                        modifier = Modifier.size((44 * k).dp),
+                        tint = tint,
                     )
                 }
-                Spacer(Modifier.height((10 * k).dp))
+                Spacer(Modifier.height((9 * k).dp))
                 Text(
-                    label,
+                    text = label,
                     style = MaterialTheme.typography.labelMedium.copy(
+                        fontFamily = Vazirmatn,
                         fontWeight = FontWeight.Bold,
-                        fontSize = (14.5f * k).sp,
+                        fontSize = (13.5f * k).sp,
                         lineHeight = (18 * k).sp,
                     ),
-                    color = when {
-                        on -> Color.White
-                        busy -> Oryvex.brand
-                        else -> Oryvex.foreground
-                    },
+                    color = if (on) Color.White else Color(0xFFE2E8F0),
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
                 )
                 if (note != null) {
                     Spacer(Modifier.height((3 * k).dp))
-                    KeyNote(note, k, if (on) Color.White.copy(alpha = 0.9f) else Oryvex.mutedForeground)
+                    KeyNote(note, k, if (on) Color.White.copy(alpha = 0.92f) else Oryvex.mutedForeground)
                 }
             }
         }
+
+        // Crisp 4-language localized status pill
         Row(
             Modifier
                 .clip(CircleShape)
-                .background(
-                    when {
-                        on -> emerald.copy(alpha = 0.15f)
-                        busy -> Oryvex.primary.copy(alpha = 0.15f)
-                        else -> Oryvex.card
-                    },
-                )
-                .border(
-                    width = 1.dp,
-                    color = when {
-                        on -> emerald.copy(alpha = 0.4f)
-                        busy -> Oryvex.primary.copy(alpha = 0.4f)
-                        else -> Oryvex.border
-                    },
-                    shape = CircleShape,
-                )
-                .padding(horizontal = (12 * k).dp, vertical = (4 * k).dp),
+                .background(badgeBg)
+                .border(width = 1.dp, color = badgeBorder, shape = CircleShape)
+                .padding(horizontal = (14 * k).dp, vertical = (5 * k).dp),
             verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy((6 * k).dp),
+            horizontalArrangement = Arrangement.spacedBy((7 * k).dp),
         ) {
-            Box(Modifier.size((6 * k).dp).clip(CircleShape).background(statusColor))
+            Box(Modifier.size((7 * k).dp).clip(CircleShape).background(dotColor))
             Text(
-                text = when {
-                    on -> if (com.muvixo.oryvexvpn.PersianDigits.isPersian()) "متصل و ایمن" else "PROTECTED"
-                    busy -> if (com.muvixo.oryvexvpn.PersianDigits.isPersian()) "در حال اتصال" else "CONNECTING"
-                    else -> if (com.muvixo.oryvexvpn.PersianDigits.isPersian()) "آماده اتصال" else "READY"
-                },
+                text = stringResource(
+                    when {
+                        on -> R.string.status_protected
+                        busy -> R.string.status_connecting_badge
+                        else -> R.string.status_ready
+                    },
+                ),
                 style = MaterialTheme.typography.labelSmall.copy(
-                    fontWeight = FontWeight.SemiBold,
-                    fontSize = (10.5f * k).sp,
+                    fontFamily = Vazirmatn,
+                    fontWeight = FontWeight.Bold,
+                    fontSize = (11.5f * k).sp,
                 ),
                 color = statusColor,
                 maxLines = 1,
@@ -553,7 +665,19 @@ fun ConnectKey(
 
 @Composable
 private fun KeyNote(note: @Composable () -> String, k: Float, color: Color) {
-    Text(note(), style = MaterialTheme.typography.bodySmall.copy(fontFamily = GeistMono, fontSize = (13 * k).sp, lineHeight = (16 * k).sp), color = color, maxLines = 1)
+    CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
+        Text(
+            note(),
+            style = MaterialTheme.typography.bodySmall.copy(
+                fontFamily = Vazirmatn,
+                fontWeight = FontWeight.SemiBold,
+                fontSize = (13.5f * k).sp,
+                lineHeight = (17 * k).sp,
+            ),
+            color = color,
+            maxLines = 1,
+        )
+    }
 }
 
 /** A thin line of progress under the top of a page while something runs. */

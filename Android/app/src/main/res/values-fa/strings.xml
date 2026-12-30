@@ -68,7 +68,7 @@
     <string name="manual_configs">کانفیگ‌های دستی</string>
     <string name="manual_hint">وارد‌شده از لینک‌ها.</string>
     <string name="public_badge">عمومی</string>
-    <string name="public_hint">سرورهای ناشناس: فقط برای گشت‌وگذار معمولی.</string>
+    <string name="public_hint">سرورهای عمومی و رایگانِ تست‌شده روی اینترنت شما.</string>
     <string name="stat_configs">کانفیگ‌ها</string>
     <string name="stat_usable">%1$d قابل استفاده</string>
     <string name="stat_of">از %1$d · %2$d پاسخ‌گو</string>
@@ -558,18 +558,18 @@
     <string name="alert_core_failed_body">هسته VPN نتوانست به‌درستی اجرا شود. جزئیات فنی را بررسی کنید یا دوباره تلاش کنید.</string>
 
     <!-- Remote Share -->
-    <string name="remote_share_title">اشتراک‌گذاری از راه دور (Remote Share)</string>
-    <string name="remote_share_desc">اتصال فعال OryvexVPN روی گوشی را از طریق وای‌فای، هات‌اسپات، Tailscale یا رله اختصاصی با لینک SOCKS5/HTTP و QR Code به اشتراک بگذارید.</string>
-    <string name="remote_share_enable">فعال‌سازی اشتراک‌گذاری Remote و هات‌اسپات</string>
-    <string name="remote_share_enable_hint">هنگام اتصال VPN یک پروکسی ترکیبی SOCKS5/HTTP باز می‌کند</string>
+    <string name="remote_share_title">اشتراک LAN / هات‌اسپات</string>
+    <string name="remote_share_desc">اتصال فعال OryvexVPN این گوشی را روی همان وای‌فای یا هات‌اسپات با گوشی، لپ‌تاپ یا کنسول از طریق QR Code و پروکسی محلی به اشتراک بگذارید.</string>
+    <string name="remote_share_enable">فعال‌سازی اشتراک LAN / هات‌اسپات</string>
+    <string name="remote_share_enable_hint">هنگام اتصال VPN، یک پروکسی محلی SOCKS5/HTTP باز می‌کند</string>
     <string name="remote_share_port">پورت</string>
     <string name="remote_share_relay_host">هاست رله / Tailscale</string>
     <string name="remote_share_auth">الزام نام کاربری و رمز عبور</string>
     <string name="remote_share_regen_pass">ساخت رمز عبور جدید</string>
-    <string name="remote_share_ready">اشتراک‌گذاری آماده است</string>
+    <string name="remote_share_ready">اشتراک LAN / هات‌اسپات آماده است</string>
     <string name="remote_share_send">ارسال مشخصات اتصال</string>
-    <string name="remote_share_on_summary">فعال روی پورت %1$d (SOCKS5 / HTTP)</string>
-    <string name="remote_share_off_summary">خاموش · برای اشتراک VPN با دستگاه‌های دیگر لمس کنید</string>
+    <string name="remote_share_on_summary">فعال روی پورت %1$d (وای‌فای / هات‌اسپات)</string>
+    <string name="remote_share_off_summary">خاموش · برای اشتراک VPN روی وای‌فای یا هات‌اسپات لمس کنید</string>
     <string name="oryvex_themes">تم‌های اختصاصی OryvexVPN (۲۰ تم)</string>
     <string name="advanced_conn">تنظیمات پیشرفته اتصال</string>
     <string name="cf_scanner">اسکنر آی‌پی کلودفلر</string>
@@ -579,7 +579,7 @@
     <string name="language_fa">فارسی</string>
     <string name="language_ru">Русский</string>
     <string name="language_zh">中文</string>
-    <string name="nav_share">اشتراک</string>
+    <string name="nav_share">هات‌اسپات</string>
     <string name="cf_scanner_title">اسکنر خودکار اندپوینت WARP</string>
     <string name="cf_mode_warp">اندپوینت WARP</string>
     <string name="cf_mode_cdn">آی‌پی تمیز Cloudflare</string>
@@ -661,4 +661,19 @@
     <string name="map_multihop_tunnel">چندمرحله‌ای</string>
     <string name="map_warp_tunnel">تونل WARP</string>
     <string name="map_origin_you">شما</string>
+    <string name="lan_share_local_ip">آدرس شبکه محلی (Wi-Fi / Hotspot)</string>
+    <string name="lan_share_refresh">بروزرسانی</string>
+    <string name="lan_share_no_ip">به وای‌فای وصل شوید یا هات‌اسپات گوشی را روشن کنید و سپس روی بروزرسانی بزنید.</string>
+    <string name="lan_share_guide_title">نحوه اتصال دستگاه‌های دیگر</string>
+    <string name="lan_share_guide_body">۱. دستگاه دیگر را به همین وای‌فای یا هات‌اسپات گوشی وصل کنید.\n۲. QR Code را در برنامه VPN/پروکسی اسکن کنید یا در تنظیمات وای‌فای بخش Manual Proxy، آی‌پی و پورت بالا را وارد کنید.</string>
+    <string name="real_connectivity_title">تست اتصال واقعی</string>
+    <string name="real_connectivity_short">تست واقعی</string>
+    <string name="real_connectivity_hint">پیش از تأیید اتصال، دسترسی واقعی به اینترنت از داخل تونل بررسی می‌شود (تا ۵ بار تلاش خودکار).</string>
+    <string name="progress_real_connectivity">در حال بررسی اتصال واقعی (تلاش %1$s از ۵)…</string>
+    <string name="alert_real_conn_title">اتصال واقعی برقرار نشد</string>
+    <string name="alert_real_conn_body">تونل راه‌اندازی شد اما پس از ۵ بار تلاش، دسترسی واقعی به اینترنت تأیید نشد. سرور، کشور یا پروتکل دیگری را امتحان کنید.</string>
+    <string name="status_protected">متصل و ایمن</string>
+    <string name="status_connecting_badge">در حال اتصال</string>
+    <string name="status_ready">آماده اتصال</string>
+    <string name="alert_dismiss">بستن</string>
 </resources>

@@ -9,7 +9,7 @@
 import { BrowserWindow, dialog, session } from 'electron'
 import type { ProtonCheckAnswer } from './proton'
 
-const MARK = 'BRIDGE-PROTON-HV '
+const MARK = 'ORYVEX-PROTON-HV '
 const PARTITION = 'proton-check'
 
 /** Runs in Proton's page once it has loaded: every message to the window goes to the console with Bridge's mark. */

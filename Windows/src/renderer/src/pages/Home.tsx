@@ -100,6 +100,8 @@ function progressText(text: string): string {
   if (method) return t('Connecting with {method}', { method: t(method[1]) })
   const via = text.match(/^Starting Psiphon in ([A-Z]{2}) for the handshake \(up to three minutes\)$/)
   if (via) return t('Starting Psiphon in {country} for the handshake (up to three minutes)', { country: countryName(via[1]) })
+  const realConn = text.match(/^Verifying real connectivity \(attempt (\d+)\/5\)$/)
+  if (realConn) return t('Verifying real connectivity (attempt {n}/5)…', { n: toLocalizedDigits(realConn[1]) })
   return t(text)
 }
 
@@ -262,6 +264,20 @@ export function Home({ state, status, stats, run, go }: PageProps) {
                   }
                 />
               </ControlSection>
+
+              <div className="flex items-center justify-between gap-3 rounded-xl border border-border/80 bg-background/50 px-3.5 py-2.5">
+                <div className="flex min-w-0 items-center gap-2.5">
+                  <ShieldCheck className={cn('size-4 shrink-0', state.settings.realConnectivity !== false ? 'text-success' : 'text-muted-foreground')} />
+                  <div className="min-w-0">
+                    <div className="truncate text-xs font-semibold text-foreground">{t('Real Connectivity')}</div>
+                    <div className="truncate text-[11px] text-muted-foreground">{t('Verify real internet access through the tunnel before marking connected (up to 5 retries).')}</div>
+                  </div>
+                </div>
+                <Switch
+                  checked={state.settings.realConnectivity !== false}
+                  onCheckedChange={(v) => run(() => api.updateSettings({ realConnectivity: v }))}
+                />
+              </div>
             </div>
 
             {/* As tall as each other, with their lines meeting. */}
@@ -829,7 +845,7 @@ const HISTORY = 60
  */
 function Since({ from, seconds, text }: { from: number; seconds?: boolean; text?: string }): ReactNode {
   const now = useNow(true)
-  if (seconds) return Math.max(0, Math.round((now - from) / 1000))
+  if (seconds) return toLocalizedDigits(Math.max(0, Math.round((now - from) / 1000)))
   return text ? t(text, { time: duration(now - from) }) : duration(now - from)
 }
 

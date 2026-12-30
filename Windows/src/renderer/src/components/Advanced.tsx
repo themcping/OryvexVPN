@@ -3,7 +3,7 @@
 import { useState, type ReactNode } from 'react'
 import { ChevronRight, Globe, Monitor, Shuffle, SlidersHorizontal, Unplug } from 'lucide-react'
 import type { AppState, CoreStatus, ServerProfile } from '../../../shared/types'
-import { canNest, fitOther, INNER_KINDS, isOwnKind, OUTER_KINDS, WAY_PRESETS, type Hop, type Relay, type WayKind } from '../../../shared/ways'
+import { canNest, fitOther, FREE_KINDS, INNER_KINDS, isOwnKind, OUTER_KINDS, WAY_PRESETS, type FreeKind, type Hop, type Relay, type WayKind } from '../../../shared/ways'
 import { api, type PageProps } from '../App'
 import { cn } from '@/lib/utils'
 import { t } from '@/i18n'
@@ -127,16 +127,36 @@ function useAdvanced({ state, status, run, live }: Props & { live?: boolean }) {
   const ownInside = own.filter(canBeInside)
   // Firefox VPN needs a Mozilla account, added on its own card.
   const usable = (h: Hop) => h.kind !== 'firefox' || servers.some((s) => s.firefox)
-  // Every way can be picked for either part: when it can't go with the other part, that part changes to one
-  // that fits (WARP first), and the same one twice changes places.
-  const setTunnel = (h: Hop) => choose({ carrier: typeof carrier === 'object' ? (fitOther(h, 'inner', carrier, tunnel) ?? carrier) : carrier, tunnel: h })
+  // Picking a Tunnel keeps it intact and adjusts only the Relay if incompatible (e.g. Proton VPN -> WARP).
+  // Picking a Relay NEVER silently replaces the user's chosen Tunnel with a different VPN.
+  const setTunnel = (h: Hop) => {
+    const nextTunnel = h.kind === tunnel.kind && h.serverId === tunnel.serverId ? tunnel : h
+    const nextCarrier = typeof carrier === 'object' ? (fitOther(nextTunnel, 'inner', carrier, tunnel) ?? carrier) : carrier
+    choose({ carrier: nextCarrier, tunnel: nextTunnel })
+  }
   const setCarrier = (v: string) => {
     if (v === 'auto' || v === 'none') return choose({ carrier: v, tunnel })
     const h = hopOf(v)
-    choose({ carrier: h, tunnel: fitOther(h, 'outer', tunnel, typeof carrier === 'object' ? carrier : tunnel) ?? tunnel })
+    if (!canNest(h, tunnel)) return
+    choose({ carrier: h, tunnel })
   }
 
-  const apply = (p: Parts) => (typeof p.carrier === 'object' ? api.useAdvanced([p.carrier, p.tunnel]) : api.useAdvanced([p.tunnel], p.carrier))
+  const apply = (p: Parts) => {
+    // On the Dashboard, changing only the relay or location of a single free way (e.g. Proton VPN via WARP)
+    // updates that way directly so the selected connection never morphs into a separate chain entry.
+    if (
+      live &&
+      server &&
+      server.protocol !== 'chain' &&
+      FREE_KINDS.includes(p.tunnel.kind as FreeKind) &&
+      server.way?.hops.length === 1 &&
+      server.way.hops[0].kind === p.tunnel.kind &&
+      (typeof p.carrier === 'string' || !p.carrier.location)
+    ) {
+      return api.useFreeWay(p.tunnel.kind as FreeKind, p.tunnel.location, valueOf(p.carrier) as Relay)
+    }
+    return typeof p.carrier === 'object' ? api.useAdvanced([p.carrier, p.tunnel]) : api.useAdvanced([p.tunnel], p.carrier)
+  }
   const choose = (p: Parts) => {
     setDraft(p)
     if (live) void run(() => apply(p).finally(() => setDraft((d) => (d === p ? undefined : d))))
@@ -185,7 +205,7 @@ function Drawing({ a, run }: { a: ReturnType<typeof useAdvanced>; run: PageProps
           kinds={OUTER_KINDS}
           own={own}
           disabled={alone}
-          allowed={usable}
+          allowed={(h) => usable(h) && canNest(h, tunnel)}
           onChange={setCarrier}
         />
       ),

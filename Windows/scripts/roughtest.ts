@@ -18,7 +18,7 @@ mkdirSync(dataDir, { recursive: true })
 const r = (...p: string[]) => join(root, 'resources', ...p)
 const paths = {
   singBox: r('core', 'sing-box.exe'), xray: r('xray', 'xray.exe'), rulesDir: r('rules'), aether: r('aether', 'aether.exe'), psiphon: r('aether', 'pt', 'psiphon-tunnel-core.exe'),
-  fox: r('fox', 'bridge-fox.exe'), hello: r('hello', 'bridge-hello.exe'), free: r('free', 'bridge-free.exe'), tor: r('tor', 'tor.exe'), ownways: r('ownways'), dataDir, manageSystemProxy: false
+  fox: r('fox', 'oryvex-fox.exe'), hello: r('hello', 'oryvex-hello.exe'), free: r('free', 'oryvex-free.exe'), tor: r('tor', 'tor.exe'), ownways: r('ownways'), dataDir, manageSystemProxy: false
 }
 const core = new Core(paths)
 if (process.argv.includes('--verbose')) core.on('log', (l: { text: string }) => console.log('   ', new Date().toISOString().slice(14, 21), l.text))

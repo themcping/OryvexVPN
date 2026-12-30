@@ -1,6 +1,6 @@
 # Installs (or with -Uninstall, removes) what Bridge's Per-App needs, from the files next to this
 # script and without the internet: the Windows Packet Filter driver, kept out of Windows' list of
-# installed apps since it belongs to Bridge, and a firewall rule that lets bridge-perapp.exe take
+# installed apps since it belongs to Bridge, and a firewall rule that lets oryvex-perapp.exe take
 # the connections it redirects. A ProxiFyre that older Bridge versions installed is removed.
 # Run elevated, by Bridge's installer, its uninstaller or its Apps page (see src/main/perapp.ts).
 # Exit code: 0 when everything is in place, 3010 when Windows needs a restart first, anything
@@ -8,7 +8,7 @@
 param([switch]$Uninstall)
 $ErrorActionPreference = 'Stop'
 $here = Split-Path -Parent $MyInvocation.MyCommand.Path
-$log = Join-Path $env:TEMP 'bridge-install-driver.log'
+$log = Join-Path $env:TEMP 'oryvex-install-driver.log'
 function Note($text) { Add-Content -LiteralPath $log -Value ("{0:s} {1}" -f (Get-Date), $text) }
 
 # Bridge's installer is a 32-bit program, so it starts the 32-bit PowerShell, which sees a different
@@ -25,10 +25,10 @@ if ([Environment]::Is64BitOperatingSystem -and -not [Environment]::Is64BitProces
 # Same file and hash as scripts/fetch-core.mjs.
 $msiFile = 'WindowsPacketFilter-3.6.2.1-x64.msi.bin'
 $msiSha256 = '9c388c0b7f189f7fa98720bae2caecf7d64f30910838b80b438ecf8956b8502c'
-$helper = Join-Path $here 'bridge-perapp.exe'
-$rule = 'Bridge Per-App'
+$helper = Join-Path $here 'oryvex-perapp.exe'
+$rule = 'OryvexVPN Per-App'
 # Where Bridge notes that it installed the driver, so its uninstaller removes only what it added.
-$key = 'HKLM:\SOFTWARE\Bridge\PerApp'
+$key = 'HKLM:\SOFTWARE\OryvexVPN\PerApp'
 
 function Run($exe, $arguments) {
   $p = Start-Process -FilePath $exe -ArgumentList $arguments -Wait -PassThru -WindowStyle Hidden
@@ -81,7 +81,7 @@ function RemoveProxiFyre() {
     ForEach-Object { Get-ItemProperty $_.PSPath } | Where-Object { $_.DisplayName -like 'ProxiFyre*' } | Select-Object -First 1
   if ($entry) {
     $code = Run 'msiexec.exe' "/x $($entry.PSChildName) /qn /norestart"
-    Note "Removed ProxiFyre (code $code); Bridge does its work itself now"
+    Note "Removed ProxiFyre (code $code); OryvexVPN does its work itself now"
   }
 }
 
@@ -93,7 +93,7 @@ try {
     if ($mine -and $mine.DriverProductCode) {
       $code = Run 'msiexec.exe' "/x $($mine.DriverProductCode) /qn /norestart"
       Note "Windows Packet Filter removed with code $code"
-    } else { Note 'Bridge did not install Windows Packet Filter, so it stays' }
+    } else { Note 'OryvexVPN did not install Windows Packet Filter, so it stays' }
     Remove-Item -LiteralPath $key -Recurse -Force -ErrorAction SilentlyContinue
     exit 0
   }
@@ -115,7 +115,7 @@ try {
   } else {
     if ($usable) { Note "ndisrd.sys $driver is on disk but its Windows service is missing; installing the driver again" }
     # Copied out of Bridge's folder (which the user can write to) and checked before running elevated.
-    $work = Join-Path $env:SystemRoot "Temp\bridge-perapp-$PID"
+    $work = Join-Path $env:SystemRoot "Temp\oryvex-perapp-$PID"
     New-Item -ItemType Directory -Path $work -Force | Out-Null
     $msi = Join-Path $work 'wpf.msi'
     Copy-Item -LiteralPath (Join-Path $here $msiFile) -Destination $msi
@@ -137,6 +137,14 @@ try {
     New-Item -Path $key -Force | Out-Null
     Set-ItemProperty -LiteralPath $key -Name DriverProductCode -Value $product
     if (-not $restart -and -not (DriverService)) { Note 'Windows Packet Filter installed, but its Windows service is still missing'; exit 1603 }
+  }
+
+  # Ensure NDISRD service is running immediately so Per-App works without waiting for a reboot.
+  try {
+    & sc.exe start NDISRD | Out-Null
+    Note 'Started NDISRD driver service'
+  } catch {
+    Note "NDISRD start notice: $_"
   }
 
   FirewallRule

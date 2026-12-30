@@ -8,6 +8,7 @@ enum class DiagnosticAlertCode {
     DohBlocked,
     CensoredDns,
     RemoteSharePortConflict,
+    RealConnectivityFailed,
     CoreStartFailed,
 }
 
@@ -44,6 +45,19 @@ object DiagnosticClassifier {
     fun fromError(raw: String, isWarpSelected: Boolean): DiagnosticAlert {
         val lower = raw.lowercase()
         return when {
+            "real_connectivity_failed" in lower -> DiagnosticAlert(
+                code = DiagnosticAlertCode.RealConnectivityFailed,
+                tone = DiagnosticAlertTone.Error,
+                titleRes = R.string.alert_real_conn_title,
+                messageRes = R.string.alert_real_conn_body,
+                detail = raw.removePrefix("REAL_CONNECTIVITY_FAILED:").trim().ifEmpty { null },
+                actions = listOf(
+                    DiagnosticAlertAction(DiagnosticAlertActionId.RetryConnect, R.string.alert_action_retry, primary = true),
+                    DiagnosticAlertAction(DiagnosticAlertActionId.OpenServers, R.string.alert_action_switch_server),
+                    DiagnosticAlertAction(DiagnosticAlertActionId.OpenLogs, R.string.alert_action_view_logs),
+                ),
+            )
+
             isWarpSelected ||
                 "masque" in lower ||
                 "no clean endpoint" in lower ||

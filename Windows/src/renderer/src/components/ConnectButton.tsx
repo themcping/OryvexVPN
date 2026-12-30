@@ -1,4 +1,4 @@
-import { Power, Shield, ShieldCheck, Loader2 } from 'lucide-react'
+import { Power, Shield, ShieldCheck } from 'lucide-react'
 import { cn } from '@/lib/utils'
 import { t } from '@/i18n'
 import type { ButtonStyle } from '../../../shared/types'
@@ -6,95 +6,117 @@ import type { ButtonStyle } from '../../../shared/types'
 export type ConnectState = 'off' | 'busy' | 'on'
 
 /**
- * OryvexVPN Circular Orbital Power Core — dynamically adapts to ALL 20 OryvexVPN themes.
- * Clean matte Slate-Dark concentric rings, solid theme primary / emerald accents, zero neon glow.
+ * OryvexVPN Flagship Squircle Shield Connect Button — dynamically adapts to ALL 20 OryvexVPN themes.
+ * Sculpted soft-squircle core inside a translucent outer frame with a smooth perimeter beam while connecting.
+ * ZERO click effects (no press scale jump, no click ripple).
  */
-export function ConnectButton({ look = 'dashboard', ...props }: { look?: ButtonStyle; state: ConnectState; label: string; disabled: boolean; onClick: () => void }) {
-  return look === 'classic' ? <ShieldTileButton {...props} /> : <CommandPowerButton {...props} />
+export function ConnectButton({
+  look = 'dashboard',
+  ...props
+}: {
+  look?: ButtonStyle
+  state: ConnectState
+  label: string
+  disabled: boolean
+  onClick: () => void
+}) {
+  return look === 'classic' ? <CompactSquircleButton {...props} /> : <SquircleShieldButton {...props} />
 }
 
-function CommandPowerButton({ state, label, disabled, onClick }: { state: ConnectState; label: string; disabled: boolean; onClick: () => void }) {
+function SquircleShieldButton({
+  state,
+  label,
+  disabled,
+  onClick
+}: {
+  state: ConnectState
+  label: string
+  disabled: boolean
+  onClick: () => void
+}) {
   const on = state === 'on'
   const busy = state === 'busy'
+
   return (
-    <div className="flex shrink-0 flex-col items-center gap-3">
+    <div className="flex shrink-0 flex-col items-center gap-3.5">
+      {/* Outer sculpted squircle frame */}
       <div
         className={cn(
-          'relative flex size-44 items-center justify-center rounded-full border-2 p-3 transition-all duration-200',
+          'relative grid size-[180px] place-items-center rounded-[52px] border transition-colors duration-300',
           on
-            ? 'border-[#10B981]/60 bg-[#0B1720]'
+            ? 'border-[#34D399]/35 bg-[#10B981]/[0.08]'
             : busy
-              ? 'border-primary/70 bg-[#0F172A]'
-              : 'border-border bg-background hover:border-primary/50'
+              ? 'border-primary/35 bg-primary/[0.06]'
+              : 'border-slate-400/15 bg-white/[0.025]'
         )}
       >
-        {busy && (
-          <svg className="pointer-events-none absolute inset-0 size-full animate-spin" viewBox="0 0 176 176">
-            <circle
-              cx="88"
-              cy="88"
-              r="85"
-              fill="none"
-              stroke="currentColor"
-              strokeWidth="3"
-              strokeLinecap="round"
-              strokeDasharray="110 430"
-              className="text-primary"
-            />
-          </svg>
-        )}
+        {/* Smooth perimeter beam tracing the rounded-rect border while connecting */}
+        <svg
+          className={cn(
+            'pointer-events-none absolute -inset-[2px] size-[calc(100%+4px)] transition-opacity duration-250',
+            busy ? 'opacity-100' : 'opacity-0'
+          )}
+          viewBox="0 0 184 184"
+          aria-hidden="true"
+        >
+          <rect
+            x="2"
+            y="2"
+            width="180"
+            height="180"
+            rx="51"
+            ry="51"
+            className="oryvex-beam-rect"
+          />
+        </svg>
+
+        {/* Inner sculpted squircle core — ZERO click ripple, ZERO active:scale jump */}
         <button
+          type="button"
           onClick={onClick}
           disabled={disabled}
           aria-label={on ? t('Disconnect') : busy ? label : t('Connect')}
           aria-pressed={on}
           className={cn(
-            'group relative flex size-full cursor-pointer flex-col items-center justify-center gap-2 rounded-full border outline-none transition-all duration-200',
-            'focus-visible:ring-2 focus-visible:ring-ring active:scale-[0.96] disabled:cursor-not-allowed disabled:opacity-50',
+            'relative flex size-[152px] cursor-pointer select-none flex-col items-center justify-center gap-2.5 rounded-[42px] border-[1.5px] outline-none',
+            'transition-[background,border-color,box-shadow,color] duration-300',
+            'focus-visible:ring-2 focus-visible:ring-brand/80 disabled:cursor-not-allowed disabled:opacity-50',
             on
-              ? 'border-[#10B981] bg-[#10B981] text-white'
+              ? 'border-[#A7F3D0]/65 bg-gradient-to-br from-[#10B981] via-[#059669] to-[#047857] text-white shadow-[0_20px_48px_rgba(16,185,129,0.34),inset_0_2px_2px_rgba(255,255,255,0.28),inset_0_-10px_20px_rgba(6,78,59,0.42)]'
               : busy
-                ? 'border-primary/60 bg-card text-brand'
-                : 'border-border bg-card text-foreground hover:border-primary hover:bg-muted'
+                ? 'border-brand/65 bg-gradient-to-b from-[#172542] via-[#0D172C] to-[#091020] text-[#E2E8F0] shadow-[0_18px_42px_rgba(0,0,0,0.52),inset_0_1.5px_2px_rgba(255,255,255,0.14)]'
+                : 'border-white/12 bg-gradient-to-b from-[#1B2845] via-[#111B31] to-[#0B1222] text-[#E2E8F0] shadow-[0_18px_40px_rgba(0,0,0,0.52),inset_0_1.5px_1px_rgba(255,255,255,0.14),inset_0_-8px_18px_rgba(0,0,0,0.45)] hover:border-brand/55'
           )}
         >
-          <div
-            className={cn(
-              'flex size-14 items-center justify-center rounded-full transition-colors duration-200',
-              on
-                ? 'bg-white/20 text-white'
-                : busy
-                  ? 'bg-primary/20 text-brand'
-                  : 'bg-primary text-white group-hover:opacity-90'
-            )}
-          >
-            {busy ? (
-              <Loader2 className="size-7 animate-spin" strokeWidth={2.25} />
-            ) : on ? (
-              <ShieldCheck className="size-8" strokeWidth={2.1} />
-            ) : (
-              <Power className="size-7" strokeWidth={2.25} />
-            )}
-          </div>
-          <span className="text-xs font-bold tracking-tight">{label}</span>
+          {on ? (
+            <ShieldCheck className="size-11 text-white transition-colors duration-300" strokeWidth={2.1} />
+          ) : busy ? (
+            <Shield className="size-11 text-brand transition-colors duration-300" strokeWidth={2.1} />
+          ) : (
+            <Power className="size-11 text-brand transition-colors duration-300" strokeWidth={2.15} />
+          )}
+          <span className={cn('text-[13.5px] font-bold tracking-tight', on ? 'text-white' : 'text-[#E2E8F0]')}>
+            {label}
+          </span>
         </button>
       </div>
 
+      {/* Crisp localized status pill */}
       <span
         aria-hidden
         className={cn(
-          'flex items-center gap-1.5 rounded-full border px-3 py-1 text-[10.5px] font-semibold tracking-wider uppercase',
+          'inline-flex items-center gap-2 rounded-full border px-3.5 py-1.5 text-[12px] font-bold transition-colors duration-300',
           on
-            ? 'border-[#10B981]/40 bg-[#10B981]/15 text-[#34D399]'
+            ? 'border-[#34D399]/40 bg-[#10B981]/14 text-[#A7F3D0]'
             : busy
-              ? 'border-primary/40 bg-primary/15 text-brand'
-              : 'border-border bg-card text-muted-foreground'
+              ? 'border-brand/40 bg-primary/14 text-brand'
+              : 'border-slate-400/15 bg-slate-400/[0.08] text-slate-300'
         )}
       >
         <span
           className={cn(
-            'size-1.5 rounded-full',
-            on ? 'bg-[#34D399]' : busy ? 'animate-pulse bg-brand' : 'bg-muted-foreground'
+            'size-2 rounded-full transition-colors duration-300',
+            on ? 'bg-[#34D399]' : busy ? 'bg-brand' : 'bg-slate-500'
           )}
         />
         {on ? t('Protected') : busy ? t('Connecting') : t('Ready')}
@@ -103,33 +125,45 @@ function CommandPowerButton({ state, label, disabled, onClick }: { state: Connec
   )
 }
 
-function ShieldTileButton({ state, label, disabled, onClick }: { state: ConnectState; label: string; disabled: boolean; onClick: () => void }) {
+function CompactSquircleButton({
+  state,
+  label,
+  disabled,
+  onClick
+}: {
+  state: ConnectState
+  label: string
+  disabled: boolean
+  onClick: () => void
+}) {
   const on = state === 'on'
   const busy = state === 'busy'
   return (
     <button
+      type="button"
       onClick={onClick}
       disabled={disabled}
       aria-label={on ? t('Disconnect') : busy ? label : t('Connect')}
       aria-pressed={on}
       className={cn(
-        'group relative flex size-44 cursor-pointer flex-col items-center justify-center gap-3 rounded-full border-2 outline-none transition-all duration-200',
-        'focus-visible:ring-2 focus-visible:ring-ring active:scale-[0.96] disabled:cursor-not-allowed disabled:opacity-50',
+        'relative flex size-[156px] cursor-pointer select-none flex-col items-center justify-center gap-2.5 rounded-[42px] border-[1.5px] outline-none',
+        'transition-[background,border-color,box-shadow,color] duration-300',
+        'focus-visible:ring-2 focus-visible:ring-brand/80 disabled:cursor-not-allowed disabled:opacity-50',
         on
-          ? 'border-primary bg-primary text-white'
+          ? 'border-[#A7F3D0]/65 bg-gradient-to-br from-[#10B981] via-[#059669] to-[#047857] text-white shadow-[0_18px_42px_rgba(16,185,129,0.32)]'
           : busy
-            ? 'border-primary bg-muted text-brand'
-            : 'border-border bg-card text-foreground hover:border-primary hover:bg-muted'
+            ? 'border-brand/70 bg-gradient-to-b from-[#172542] via-[#0D172C] to-[#091020] text-brand'
+            : 'border-white/12 bg-gradient-to-b from-[#1B2845] via-[#111B31] to-[#0B1222] text-foreground hover:border-brand/55'
       )}
     >
-      {busy ? (
-        <Loader2 className="size-10 animate-spin" strokeWidth={2.2} />
-      ) : on ? (
-        <ShieldCheck className="size-10" strokeWidth={2} />
+      {on ? (
+        <ShieldCheck className="size-10 text-white" strokeWidth={2.1} />
+      ) : busy ? (
+        <Shield className="size-10 text-brand" strokeWidth={2.1} />
       ) : (
-        <Shield className="size-10 text-primary" strokeWidth={2} />
+        <Power className="size-10 text-brand" strokeWidth={2.15} />
       )}
-      <span className="text-xs font-semibold">{label}</span>
+      <span className="text-[13px] font-bold">{label}</span>
     </button>
   )
 }

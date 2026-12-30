@@ -77,7 +77,7 @@ class FreeWays(private val context: Context, private val note: (String) -> Unit)
     private val torDir = File(dir, "tor")
     private val running = CopyOnWriteArraySet<Process>()
 
-    class Options(
+    data class Options(
         /** The local SOCKS port of the tunnel it runs inside; null uses the phone's own line. */
         val through: Int? = null,
         /** What that tunnel is, for a data folder of its own. */
@@ -86,6 +86,7 @@ class FreeWays(private val context: Context, private val note: (String) -> Unit)
         val apart: String? = null,
         val progress: (Int, String) -> Unit = { _, _ -> },
         val cancelled: () -> Boolean,
+        val allowWarpFallback: Boolean = true,
     )
 
     /** The network's own API didn't answer, so there was no server to try. */
@@ -133,7 +134,7 @@ class FreeWays(private val context: Context, private val note: (String) -> Unit)
 
     // ---------- Opera, VeePN and VPN Gate ----------
 
-    private fun placesFile(kind: WayKind) = File(dir, "bridge-places-${kind.id}.json")
+    private fun placesFile(kind: WayKind) = File(dir, "oryvex-places-${kind.id}.json")
 
     /** The locations a network offered last; empty until it has been asked once. */
     fun knownPlaces(kind: WayKind): List<FreePlace> = runCatching { readPlaces(JSONArray(placesFile(kind).readText())) }.getOrDefault(emptyList())
@@ -202,22 +203,84 @@ class FreeWays(private val context: Context, private val note: (String) -> Unit)
      * `patient` (see native/free): the network is asked again for a while when it has no server to give.
      * Without it that counts as signing in not working from here, and Tor is tried for it. As on Windows (ways.ts).
      */
-    fun openNetwork(kind: WayKind, location: String, o: Options): Opened = try {
-        startNetwork(kind, location, o, null, patient = o.through != null || !installed(WayKind.Tor))
-    } catch (e: SignInFailed) {
-        if (o.through != null || o.cancelled() || !installed(WayKind.Tor)) throw e
-        // Only signing in fails from here: do that one thing through Tor, then go straight to the servers.
-        // Opera's API tells Iranian addresses it has no server, whatever the hour; its servers take them.
-        note("${kind.label}: signing in from this network gives no server (${e.message}), so Bridge signs in through Tor")
+    /** Spins up a fast local WARP SOCKS5 helper so blocked APIs (Opera/VeePN/1VPN/Lantern/Proton) can sign in or tunnel through it. */
+    private fun openWarpBootstrap(label: String, cancelled: () -> Boolean): Opened? {
+        if (!WarpRunner.isAvailable(context) || cancelled()) return null
+        val warp = WarpRunner(context, File(context.filesDir, "warp-bootstrap.log"))
+        return try {
+            val outer = warp.openApart(cancelled)
+            Opened(outer.port, null) {
+                runCatching { outer.stop() }
+                runCatching { warp.stop() }
+            }
+        } catch (e: Exception) {
+            runCatching { warp.stop() }
+            if (cancelled()) throw IOException("cancelled")
+            note("$label: local WARP bootstrap unavailable (${e.message})")
+            null
+        }
+    }
+
+    fun openNetwork(kind: WayKind, location: String, o: Options): Opened {
+        val canBootstrap = o.through == null && (WarpRunner.isAvailable(context) || installed(WayKind.Tor))
+        try {
+            return startNetwork(kind, location, o, null, patient = !canBootstrap)
+        } catch (e: IOException) {
+            if (o.through != null || o.cancelled() || !canBootstrap) throw e
+            val isSignIn = e is SignInFailed
+            // 1. Try fast local WARP first (Opera's API rejects Iranian IPs; WARP connects in seconds even where Tor is blocked).
+            if (WarpRunner.isAvailable(context)) {
+                note("${kind.label}: direct ${if (isSignIn) "sign-in" else "connection"} failed (${e.message}); bootstrapping via local WARP")
+                val warp = openWarpBootstrap(kind.label, o.cancelled)
+                if (warp != null) {
+                    if (isSignIn) {
+                        // First try signing in via WARP (--api-proxy) while connecting directly to servers for full speed.
+                        try {
+                            val direct = startNetwork(kind, location, o, warp.port, patient = true)
+                            warp.stop()
+                            return direct
+                        } catch (directErr: IOException) {
+                            if (o.cancelled()) {
+                                warp.stop()
+                                throw directErr
+                            }
+                            note("${kind.label}: direct servers unreachable after WARP sign-in (${directErr.message}); tunneling ${kind.label} through WARP")
+                        }
+                    }
+                    // Route full tunnel through WARP when proxy servers themselves are blocked on this ISP.
+                    return try {
+                        val inner = startNetwork(kind, location, o.copy(through = warp.port, inside = "warp-fallback"), null, patient = true)
+                        Opened(inner.port, check = { inner.alive && warp.alive }) {
+                            runCatching { inner.stop() }
+                            runCatching { warp.stop() }
+                        }
+                    } catch (innerErr: IOException) {
+                        warp.stop()
+                        if (o.cancelled() || !isSignIn || !installed(WayKind.Tor)) throw innerErr
+                        note("${kind.label}: WARP bootstrap failed (${innerErr.message}); trying Tor sign-in")
+                        openNetworkViaTor(kind, location, o)
+                    }
+                }
+            }
+            // 2. Fallback to Tor sign-in if WARP wasn't available.
+            if (isSignIn && installed(WayKind.Tor)) {
+                note("${kind.label}: signing in from this network gives no server (${e.message}), so OryvexVPN signs in through Tor")
+                return openNetworkViaTor(kind, location, o)
+            }
+            throw e
+        }
+    }
+
+    private fun openNetworkViaTor(kind: WayKind, location: String, o: Options): Opened {
         if (!o.cancelled()) o.progress(R.string.progress_sign_in_tor, kind.label)
         val tor = try {
             openTor("", Options(apart = "sign-in-${kind.id}", cancelled = o.cancelled))
         } catch (why: IOException) {
             if (o.cancelled()) throw why
-            note("${kind.label}: Tor didn't open either (${why.message}), so Bridge goes on asking from here")
+            note("${kind.label}: Tor didn't open either (${why.message}), so OryvexVPN goes on asking from here")
             null
         }
-        if (tor == null) {
+        return if (tor == null) {
             startNetwork(kind, location, o, null, patient = true)
         } else {
             try {
@@ -264,7 +327,7 @@ class FreeWays(private val context: Context, private val note: (String) -> Unit)
 
     /** "BRIDGE-LANTERN PLACES [...]": Lantern's countries, kept as the other networks' are. */
     private fun lanternPlaces(line: String): Boolean {
-        val json = line.removePrefix("BRIDGE-LANTERN PLACES ").takeIf { it != line } ?: return false
+        val json = line.removePrefix("ORYVEX-LANTERN PLACES ").takeIf { it != line } ?: line.removePrefix("BRIDGE-LANTERN PLACES ").takeIf { it != line } ?: return false
         runCatching { keepPlaces(WayKind.Lantern, JSONObject().put("locations", JSONArray(json))) }
         return true
     }
@@ -339,6 +402,28 @@ class FreeWays(private val context: Context, private val note: (String) -> Unit)
     }
 
     fun openLantern(location: String, o: Options): Opened {
+        if (o.through != null) return startLanternOnce(location, o)
+        return try {
+            startLanternOnce(location, o)
+        } catch (e: IOException) {
+            val msg = e.message.orEmpty()
+            if (o.cancelled() || msg.contains("has no active server in") || !WarpRunner.isAvailable(context)) throw e
+            note("Lantern: direct connection failed ($msg); bootstrapping Lantern through local WARP fallback")
+            val warp = openWarpBootstrap("Lantern", o.cancelled) ?: throw e
+            try {
+                val inner = startLanternOnce(location, o.copy(through = warp.port, inside = "warp-fallback"))
+                Opened(inner.port, check = { inner.alive && warp.alive }) {
+                    runCatching { inner.stop() }
+                    runCatching { warp.stop() }
+                }
+            } catch (innerErr: IOException) {
+                warp.stop()
+                throw innerErr
+            }
+        }
+    }
+
+    private fun startLanternOnce(location: String, o: Options): Opened {
         val loc = Ways.normalizeLocation(WayKind.Lantern, location)
         forgetBrokenLanternServers()
         val port = Programs.freePort()
@@ -351,20 +436,20 @@ class FreeWays(private val context: Context, private val note: (String) -> Unit)
         val args = listOf("--port", "$port", "--timeout", "${LANTERN_READY_MS / 1000}s") + (if (loc.isNotEmpty()) listOf("--country", loc) else emptyList()) +
             (o.through?.let { listOf("--through", "127.0.0.1:$it") } ?: emptyList())
         val p = runLantern(args) { line ->
-            if (line.isNotBlank() && !line.startsWith("BRIDGE-LANTERN ")) synchronized(tail) {
+            if (line.isNotBlank() && !line.startsWith("ORYVEX-LANTERN ") && !line.startsWith("BRIDGE-LANTERN ")) synchronized(tail) {
                 tail.addLast(line.trim())
                 while (tail.size > LANTERN_TAIL) tail.removeFirst()
             }
             if (crash.get().isEmpty() && LANTERN_CRASH.containsMatchIn(line)) crash.set(line.trim())
             when {
                 lanternPlaces(line) -> {}
-                line.startsWith("BRIDGE-LANTERN CAP ") -> runCatching {
-                    val c = JSONObject(line.removePrefix("BRIDGE-LANTERN CAP "))
+                line.startsWith("ORYVEX-LANTERN CAP ") || line.startsWith("BRIDGE-LANTERN CAP ") -> runCatching {
+                    val c = JSONObject(line.removePrefix("ORYVEX-LANTERN CAP ").removePrefix("BRIDGE-LANTERN CAP "))
                     val u = c.optJSONObject("usage")
                     fun mb(key: String) = ((u?.optString(key)?.toDoubleOrNull() ?: 0.0) / 1e6).toLong()
                     if (c.optBoolean("enabled") && u != null) note("Lantern: ${mb("bytesUsed")} of ${mb("bytesAllotted")} MB used; the free allowance renews ${u.optString("allotmentEndTime").ifEmpty { "later" }}")
                 }
-                line.startsWith("BRIDGE-LANTERN READY") -> {
+                line.startsWith("ORYVEX-LANTERN READY") || line.startsWith("BRIDGE-LANTERN READY") -> {
                     ready.set(true)
                     note("Lantern: connected (local proxy $port)")
                 }
@@ -376,7 +461,16 @@ class FreeWays(private val context: Context, private val note: (String) -> Unit)
         } ?: throw IOException("Lantern is already open for another connection; it runs one at a time")
         val until = System.currentTimeMillis() + LANTERN_READY_MS + 10_000
         while (System.currentTimeMillis() < until && !o.cancelled() && Programs.exitCode(p) == null) {
-            if (ready.get() && Net.pingThroughSocks(port, 10_000)) return Opened(port, p) { end(p) }
+            if (ready.get() && Net.pingThroughSocks(port, 10_000)) {
+                if (loc.isNotEmpty()) {
+                    val actual = Net.countryThroughSocks(port, 6_000)?.uppercase()
+                    if (actual != null && actual != loc.uppercase()) {
+                        end(p)
+                        throw IOException("Lantern has no active server in $loc right now (routed via $actual). Pick another country or Fastest.")
+                    }
+                }
+                return Opened(port, p) { end(p) }
+            }
             Thread.sleep(250)
         }
         val code = Programs.exitCode(p)
@@ -416,24 +510,43 @@ class FreeWays(private val context: Context, private val note: (String) -> Unit)
                 if (o.cancelled() || !Proton.unreachable(e.message.orEmpty())) throw e
             }
         }
-        // Proton's site is filtered here: ask it through another of OryvexVPN's ways, then go straight to the server.
-        val route = Proton.apiRoute(context, o.cancelled)
+        // Proton's site is filtered here: prefer fast local WARP bootstrap first, then Proton.apiRoute.
+        val route = (if (o.allowWarpFallback) openWarpBootstrap("Proton VPN", o.cancelled) else null) ?: Proton.apiRoute(context, o.cancelled)
+        if (route == null) return startProton(location, o, null)
         return try {
-            startProton(location, o, route)
-        } finally {
-            route?.stop()
+            val direct = startProton(location, o, route)
+            route.stop()
+            direct
+        } catch (e: IOException) {
+            val msg = e.message.orEmpty()
+            if (o.cancelled() || !o.allowWarpFallback || msg.contains("has no active server in")) {
+                route.stop()
+                throw e
+            }
+            note("Proton VPN: direct WireGuard failed ($msg); tunneling Proton VPN through local WARP")
+            try {
+                val inner = startProton(location, o, null, through = route.port)
+                Opened(inner.port, check = { inner.alive && route.alive }) {
+                    runCatching { inner.stop() }
+                    runCatching { route.stop() }
+                }
+            } catch (innerErr: IOException) {
+                route.stop()
+                throw innerErr
+            }
         }
     }
 
     private fun startProton(location: String, o: Options, route: Opened?, through: Int? = null): Opened {
+        val loc = Ways.normalizeLocation(WayKind.Proton, location)
         val port = Programs.freePort()
-        note("Proton VPN: connecting${if (location.isNotEmpty()) ", leaving from $location" else ""}${through?.let { " through local SOCKS $it" } ?: ""}")
+        note("Proton VPN: connecting${if (loc.isNotEmpty()) ", leaving from $loc" else ""}${through?.let { " through local SOCKS $it" } ?: ""}")
         val ready = AtomicBoolean(false)
         val problem = AtomicReference("")
-        val args = listOf(Proton.exe(context).path, "connect", "--port", "$port", "--data", Proton.dir(context).path) + (if (location.isNotEmpty()) listOf("--country", location) else emptyList()) + Proton.proxyArgs(route) +
+        val args = listOf(Proton.exe(context).path, "connect", "--port", "$port", "--data", Proton.dir(context).path) + (if (loc.isNotEmpty()) listOf("--country", loc) else emptyList()) + Proton.proxyArgs(route) +
             (through?.let { listOf("--relay", "127.0.0.1:$it") } ?: emptyList())
         val p = run(args) { line ->
-            val t = line.removePrefix("BRIDGE-PROTON ")
+            val t = line.removePrefix("ORYVEX-PROTON ").removePrefix("BRIDGE-PROTON ")
             when {
                 t.startsWith("READY") -> {
                     ready.set(true)
@@ -449,7 +562,16 @@ class FreeWays(private val context: Context, private val note: (String) -> Unit)
         }
         val until = System.currentTimeMillis() + PROTON_READY_MS
         while (System.currentTimeMillis() < until && !o.cancelled() && Programs.exitCode(p) == null) {
-            if (ready.get() && Net.pingThroughSocks(port, 10_000)) return Opened(port, p) { end(p) }
+            if (ready.get() && Net.pingThroughSocks(port, 10_000)) {
+                if (loc.isNotEmpty()) {
+                    val actual = Net.countryThroughSocks(port, 6_000)?.uppercase()
+                    if (actual != null && actual != loc.uppercase()) {
+                        end(p)
+                        throw IOException("Proton VPN has no active server in $loc right now (routed via $actual). Pick another country or Fastest.")
+                    }
+                }
+                return Opened(port, p) { end(p) }
+            }
             Thread.sleep(250)
         }
         val ended = Programs.exitCode(p) != null
@@ -472,7 +594,7 @@ class FreeWays(private val context: Context, private val note: (String) -> Unit)
     /** Straight to Tor, over obfs4 and webtunnel bridges that answered, and over its two ways that look like other traffic; `startsAt` is when each begins if none is known to work here. */
     private enum class TorWay(val startsAt: Long) { Direct(0), Bridges(2_000), Snowflake(10_000), Meek(25_000) }
 
-    private val stateFile get() = File(torDir, "bridge-state.json")
+    private val stateFile get() = File(torDir, "oryvex-state.json")
 
     private fun state(): JSONObject = runCatching { JSONObject(stateFile.readText()) }.getOrDefault(JSONObject())
 

@@ -124,7 +124,7 @@ function ProtonAccount({ info, run, servers }: { info?: ProtonInfo; run: PagePro
     if (step.state !== 'code') setCode('')
   }, [step.state, info?.user])
 
-  if (info && !info.installed) return <p className="text-warning text-xs">{t('Proton VPN (bridge-proton.exe) is missing; reinstall Bridge')}</p>
+  if (info && !info.installed) return <p className="text-warning text-xs">{t('Proton VPN (oryvex-proton.exe) is missing; reinstall OryvexVPN')}</p>
 
   if (info?.user) {
     // The account's name reads left to right inside the sentence in either language.

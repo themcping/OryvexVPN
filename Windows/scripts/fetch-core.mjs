@@ -42,7 +42,7 @@ const ownWaysDir = join(root, 'resources', 'ownways')
 const coreDir = join(root, 'resources', 'core')
 const xrayDir = join(root, 'resources', 'xray')
 const aetherDir = join(root, 'resources', 'aether')
-// Shipped as bridge-fox.exe: Arman's arman-vpn-core.exe, renamed, otherwise unmodified.
+// Shipped as oryvex-fox.exe: Arman's arman-vpn-core.exe, renamed, otherwise unmodified.
 const foxDir = join(root, 'resources', 'fox')
 const rulesDir = join(root, 'resources', 'rules')
 
@@ -83,7 +83,7 @@ async function fetchCore() {
   const url = `https://github.com/SagerNet/sing-box/releases/download/v${SING_BOX_VERSION}/${name}.zip`
   console.log(`Downloading ${url}`)
   const zip = await download(url)
-  const work = join(tmpdir(), `bridge-core-${Date.now()}`)
+  const work = join(tmpdir(), `oryvex-core-${Date.now()}`)
   mkdirSync(work, { recursive: true })
   const zipPath = join(work, 'core.zip')
   writeFileSync(zipPath, zip)
@@ -102,7 +102,7 @@ async function fetchXray() {
   const url = `https://github.com/XTLS/Xray-core/releases/download/v${XRAY_VERSION}/Xray-windows-64.zip`
   console.log(`Downloading ${url}`)
   const zip = await download(url)
-  const work = join(tmpdir(), `bridge-xray-${Date.now()}`)
+  const work = join(tmpdir(), `oryvex-xray-${Date.now()}`)
   mkdirSync(work, { recursive: true })
   const zipPath = join(work, 'xray.zip')
   writeFileSync(zipPath, zip)
@@ -122,7 +122,7 @@ async function fetchAether() {
   const expected = (await download(`${url}.sha256`)).toString().trim().split(/\s+/)[0].toLowerCase()
   const actual = createHash('sha256').update(zip).digest('hex')
   if (actual !== expected) throw new Error(`Aether checksum mismatch: got ${actual}, release says ${expected}`)
-  const work = join(tmpdir(), `bridge-aether-${Date.now()}`)
+  const work = join(tmpdir(), `oryvex-aether-${Date.now()}`)
   mkdirSync(work, { recursive: true })
   const zipPath = join(work, 'aether.zip')
   writeFileSync(zipPath, zip)
@@ -165,7 +165,7 @@ async function fetchTor() {
   const bytes = await download(urls[0]).catch(() => download(urls[1]))
   const actual = createHash('sha256').update(bytes).digest('hex')
   if (actual !== TOR_SHA256) throw new Error(`${file}: checksum mismatch, got ${actual}, expected ${TOR_SHA256}`)
-  const work = join(tmpdir(), `bridge-tor-${Date.now()}`)
+  const work = join(tmpdir(), `oryvex-tor-${Date.now()}`)
   mkdirSync(work, { recursive: true })
   const path = join(work, 'tor.tar.gz')
   writeFileSync(path, bytes)
@@ -192,7 +192,7 @@ async function fetchTor() {
   console.log(`Tor (bundle ${TOR_VERSION}) -> ${torDir}`)
 }
 
-// Per-App (see src/main/perapp.ts): Bridge's own bridge-perapp.exe, built here from native/perapp,
+// Per-App (see src/main/perapp.ts): Bridge's own oryvex-perapp.exe, built here from native/perapp,
 // and the Windows Packet Filter driver it uses, installed without the internet since GitHub and
 // Microsoft downloads are often blocked or slow from Iran. Windows Packet Filter's EULA allows
 // including it in free products, with the EULA. The MSI is unmodified, checked against a pinned
@@ -211,7 +211,7 @@ function goTool() {
   try {
     execFileSync(go, ['version'], { stdio: 'ignore' })
   } catch {
-    throw new Error('Building bridge-perapp.exe, bridge-hello.exe and bridge-free.exe needs Go 1.26 or newer (https://go.dev/dl/); put it on PATH or set GO to its go.exe')
+    throw new Error('Building oryvex-perapp.exe, oryvex-hello.exe and oryvex-free.exe needs Go 1.26 or newer (https://go.dev/dl/); put it on PATH or set GO to its go.exe')
   }
   return go
 }
@@ -225,8 +225,8 @@ async function fetchPerApp() {
   if (actual !== DRIVER_MSI.sha256) throw new Error(`${DRIVER_MSI.file}: checksum mismatch, got ${actual}, expected ${DRIVER_MSI.sha256}`)
   writeFileSync(join(perAppDir, DRIVER_MSI.file), bytes)
   cpSync(join(root, 'scripts', 'install-driver.ps1'), join(perAppDir, 'install-driver.ps1'))
-  console.log('Building bridge-perapp.exe')
-  execFileSync(goTool(), ['build', '-trimpath', '-ldflags', '-s -w -buildid=', '-o', join(perAppDir, 'bridge-perapp.exe'), '.'], {
+  console.log('Building oryvex-perapp.exe')
+  execFileSync(goTool(), ['build', '-trimpath', '-ldflags', '-s -w -buildid=', '-o', join(perAppDir, 'oryvex-perapp.exe'), '.'], {
     cwd: join(root, 'native', 'perapp'),
     env: { ...process.env, GOOS: 'windows', GOARCH: 'amd64', CGO_ENABLED: '0' },
     stdio: 'inherit'
@@ -254,7 +254,7 @@ async function fetchPerApp() {
     [
       'Per-App, installed by install-driver.ps1.',
       '',
-      'bridge-perapp.exe: part of Bridge (GPL-3.0-or-later), source in native/perapp. Built on ndisapi-go',
+      'oryvex-perapp.exe: part of OryvexVPN (GPL-3.0-or-later), source in native/perapp. Built on ndisapi-go',
       '  (github.com/wiresock/ndisapi-go, MIT, Copyright (c) 2024 Vadim Smirnov), socks5 (github.com/wzshiming/socks5,',
       '  MIT, Copyright (c) 2020 wzshiming) and golang.org/x/sys (BSD-3-Clause, Copyright 2009 The Go Authors).',
       `${DRIVER_MSI.file}: Windows Packet Filter 3.6.2.1 by NT KERNEL, freeware for non-commercial use, unmodified`,
@@ -266,34 +266,34 @@ async function fetchPerApp() {
   console.log(`Per-App files -> ${perAppDir}`)
 }
 
-// Hidden name (see src/main/hello.ts): Bridge's own bridge-hello.exe, built here from native/hello.
+// Hidden name (see src/main/hello.ts): Bridge's own oryvex-hello.exe, built here from native/hello.
 const helloDir = join(root, 'resources', 'hello')
 
 function buildHello() {
   rmSync(helloDir, { recursive: true, force: true })
   mkdirSync(helloDir, { recursive: true })
-  console.log('Building bridge-hello.exe')
-  execFileSync(goTool(), ['build', '-trimpath', '-ldflags', '-s -w -buildid=', '-o', join(helloDir, 'bridge-hello.exe'), '.'], {
+  console.log('Building oryvex-hello.exe')
+  execFileSync(goTool(), ['build', '-trimpath', '-ldflags', '-s -w -buildid=', '-o', join(helloDir, 'oryvex-hello.exe'), '.'], {
     cwd: join(root, '..', 'Core', 'hello'),
     env: { ...process.env, GOOS: 'windows', GOARCH: 'amd64', CGO_ENABLED: '0' },
     stdio: 'inherit'
   })
   writeFileSync(
     join(helloDir, 'SOURCE.txt'),
-    ['bridge-hello.exe: part of Bridge (GPL-3.0-or-later), source in native/hello. Built on golang.org/x/sys', '  (BSD-3-Clause, Copyright 2009 The Go Authors).', ''].join('\r\n')
+    ['oryvex-hello.exe: part of OryvexVPN (GPL-3.0-or-later), source in native/hello. Built on golang.org/x/sys', '  (BSD-3-Clause, Copyright 2009 The Go Authors).', ''].join('\r\n')
   )
   console.log(`Hidden-name helper -> ${helloDir}`)
 }
 
 // Opera's free VPN, VeePN's free locations, VPN Gate, and what finds a way into Tor (see src/main/ways.ts): Bridge's
-// own bridge-free.exe, built here from native/free.
+// own oryvex-free.exe, built here from native/free.
 const freeDir = join(root, 'resources', 'free')
 
 function buildFree() {
   rmSync(freeDir, { recursive: true, force: true })
   mkdirSync(freeDir, { recursive: true })
-  console.log('Building bridge-free.exe')
-  execFileSync(goTool(), ['build', '-trimpath', '-ldflags', '-s -w -buildid=', '-o', join(freeDir, 'bridge-free.exe'), '.'], {
+  console.log('Building oryvex-free.exe')
+  execFileSync(goTool(), ['build', '-trimpath', '-ldflags', '-s -w -buildid=', '-o', join(freeDir, 'oryvex-free.exe'), '.'], {
     cwd: join(root, '..', 'Core', 'free'),
     env: { ...process.env, GOOS: 'windows', GOARCH: 'amd64', CGO_ENABLED: '0' },
     stdio: 'inherit'
@@ -304,7 +304,7 @@ function buildFree() {
   writeFileSync(
     join(freeDir, 'SOURCE.txt'),
     [
-      'bridge-free.exe: part of Bridge (GPL-3.0-or-later), source in native/free.',
+      'oryvex-free.exe: part of OryvexVPN (GPL-3.0-or-later), source in native/free.',
       "How Opera's and VeePN's services are spoken to follows opera-proxy (github.com/Snawoot/opera-proxy and",
       '  github.com/Alexey71/opera-proxy, MIT) and VPeeN (github.com/SirBNL/VPeeN, MIT).',
       "VPN Gate's servers are found through the list it publishes for clients of one's own (vpngate.net),",
@@ -319,15 +319,15 @@ function buildFree() {
   console.log(`Free networks helper -> ${freeDir}`)
 }
 
-// Proton VPN with the user's own account (see src/main/proton.ts): Bridge's own bridge-proton.exe, built here from
+// Proton VPN with the user's own account (see src/main/proton.ts): Bridge's own oryvex-proton.exe, built here from
 // native/proton (the same source as the Android app's libproton.so).
 const protonDir = join(root, 'resources', 'proton')
 
 function buildProton() {
   rmSync(protonDir, { recursive: true, force: true })
   mkdirSync(protonDir, { recursive: true })
-  console.log('Building bridge-proton.exe')
-  execFileSync(goTool(), ['build', '-trimpath', '-buildvcs=false', '-ldflags', '-s -w -buildid=', '-o', join(protonDir, 'bridge-proton.exe'), '.'], {
+  console.log('Building oryvex-proton.exe')
+  execFileSync(goTool(), ['build', '-trimpath', '-buildvcs=false', '-ldflags', '-s -w -buildid=', '-o', join(protonDir, 'oryvex-proton.exe'), '.'], {
     cwd: join(root, 'native', 'proton'),
     env: { ...process.env, GOOS: 'windows', GOARCH: 'amd64', CGO_ENABLED: '0' },
     stdio: 'inherit'
@@ -338,7 +338,7 @@ function buildProton() {
   writeFileSync(
     join(protonDir, 'SOURCE.txt'),
     [
-      "bridge-proton.exe: part of Bridge (GPL-3.0-or-later), source in native/proton. It signs in with the user's own",
+      "oryvex-proton.exe: part of OryvexVPN (GPL-3.0-or-later), source in native/proton. It signs in with the user's own",
       "  Proton account and connects to Proton VPN's WireGuard servers, as Proton's own apps do (github.com/ProtonVPN, GPL-3.0).",
       'Built on go-srp (github.com/ProtonMail/go-srp, MIT, Copyright Proton AG) with go-crypto and bcrypt of Proton',
       '  (BSD-3-Clause), wireguard-go (golang.zx2c4.com/wireguard, MIT, Copyright WireGuard LLC), gVisor (Apache-2.0,',
@@ -350,25 +350,25 @@ function buildProton() {
   console.log(`Proton VPN helper -> ${protonDir}`)
 }
 
-// Lantern (see src/main/ways.ts): bridge-lantern.exe, radiance with native/lantern/main.go.
+// Lantern (see src/main/ways.ts): oryvex-lantern.exe, radiance with native/lantern/main.go.
 const lanternDir = join(root, 'resources', 'lantern')
 
 function buildLantern() {
   rmSync(lanternDir, { recursive: true, force: true })
   mkdirSync(lanternDir, { recursive: true })
-  const work = join(tmpdir(), `bridge-radiance-${RADIANCE_COMMIT}`)
+  const work = join(tmpdir(), `oryvex-radiance-${RADIANCE_COMMIT}`)
   if (!existsSync(join(work, 'go.mod'))) {
     rmSync(work, { recursive: true, force: true })
     console.log(`Cloning radiance at ${RADIANCE_COMMIT}`)
     execFileSync('git', ['clone', '-q', 'https://github.com/getlantern/radiance.git', work], { stdio: 'inherit' })
   }
   execFileSync('git', ['-C', work, 'checkout', '-q', '--force', RADIANCE_COMMIT], { stdio: 'inherit' })
-  mkdirSync(join(work, 'cmd', 'bridge-lantern'), { recursive: true })
+  mkdirSync(join(work, 'cmd', 'oryvex-lantern'), { recursive: true })
   for (const f of readdirSync(join(root, '..', 'Core', 'lantern')).filter((x) => x.endsWith('.go'))) cpSync(join(root, '..', 'Core', 'lantern', f), join(work, 'cmd', 'bridge-lantern', f))
   // Bridge's one addition inside radiance: dialling Lantern's servers through a relay when asked (--through).
   applyBridgeUpstream(work)
-  console.log('Building bridge-lantern.exe')
-  execFileSync(goTool(), ['build', '-tags', `novpn,${RADIANCE_TAGS}`, '-trimpath', '-buildvcs=false', '-ldflags', '-s -w -buildid=', '-o', join(lanternDir, 'bridge-lantern.exe'), './cmd/bridge-lantern'], {
+  console.log('Building oryvex-lantern.exe')
+  execFileSync(goTool(), ['build', '-tags', `novpn,${RADIANCE_TAGS}`, '-trimpath', '-buildvcs=false', '-ldflags', '-s -w -buildid=', '-o', join(lanternDir, 'oryvex-lantern.exe'), './cmd/oryvex-lantern'], {
     cwd: work,
     env: { ...process.env, GOOS: 'windows', GOARCH: 'amd64', CGO_ENABLED: '0' },
     stdio: 'inherit'
@@ -377,7 +377,7 @@ function buildLantern() {
   writeFileSync(
     join(lanternDir, 'SOURCE.txt'),
     [
-      `bridge-lantern.exe: Lantern's client core radiance (github.com/getlantern/radiance, GPL-3.0), commit ${RADIANCE_COMMIT},`,
+      `oryvex-lantern.exe: Lantern's client core radiance (github.com/getlantern/radiance, GPL-3.0), commit ${RADIANCE_COMMIT},`,
       '  built with the novpn tag and a small main of Bridge\'s own (native/lantern/main.go in Bridge, GPL-3.0-or-later).',
       '  One change: native/lantern/radiance/bridge_upstream.go is added to its vpn package and called from buildOptions and',
       '  the tunnel\'s server loading, so Lantern\'s servers can be dialled through one of Bridge\'s relays when Bridge asks.',
@@ -396,19 +396,19 @@ async function fetchArman() {
   const zip = await download(url)
   const actual = createHash('sha256').update(zip).digest('hex')
   if (actual !== ARMAN_SHA256) throw new Error(`Arman VPN zip: checksum mismatch, got ${actual}, expected ${ARMAN_SHA256}`)
-  const work = join(tmpdir(), `bridge-arman-${Date.now()}`)
+  const work = join(tmpdir(), `oryvex-arman-${Date.now()}`)
   mkdirSync(work, { recursive: true })
   const zipPath = join(work, 'arman.zip')
   writeFileSync(zipPath, zip)
   execFileSync(TAR, ['-xf', zipPath, '-C', work])
   rmSync(foxDir, { recursive: true, force: true })
   mkdirSync(foxDir, { recursive: true })
-  cpSync(join(work, 'Arman VPN', 'core', 'arman-vpn-core.exe'), join(foxDir, 'bridge-fox.exe'))
+  cpSync(join(work, 'Arman VPN', 'core', 'arman-vpn-core.exe'), join(foxDir, 'oryvex-fox.exe'))
   writeFileSync(join(foxDir, 'LICENSE'), await download(`https://raw.githubusercontent.com/armanlife/arman-vpn-client/v${ARMAN_VERSION}/LICENSE`))
   writeFileSync(
     join(foxDir, 'SOURCE.txt'),
     [
-      `bridge-fox.exe is arman-vpn-core.exe from Arman VPN ${ARMAN_VERSION}, renamed and otherwise unmodified,`,
+      `oryvex-fox.exe is arman-vpn-core.exe from Arman VPN ${ARMAN_VERSION}, renamed and otherwise unmodified,`,
       'licensed under GPL-3.0 (see LICENSE).',
       `Source code: https://github.com/armanlife/arman-vpn-client/tree/v${ARMAN_VERSION}`,
       '',
@@ -417,7 +417,7 @@ async function fetchArman() {
     ].join('\r\n')
   )
   rmSync(work, { recursive: true, force: true })
-  console.log(`Arman VPN core ${ARMAN_VERSION} -> ${join(foxDir, 'bridge-fox.exe')}`)
+  console.log(`Arman VPN core ${ARMAN_VERSION} -> ${join(foxDir, 'oryvex-fox.exe')}`)
 }
 
 async function pinned(url, sha256) {
@@ -431,7 +431,7 @@ async function pinned(url, sha256) {
 async function fetchOwnWays() {
   const dnsRepo = 'masterking32/MasterDnsVPN'
   const googleRepo = 'therealaleph/MasterHttpRelayVPN-RUST'
-  const work = join(tmpdir(), `bridge-ownways-${Date.now()}`)
+  const work = join(tmpdir(), `oryvex-ownways-${Date.now()}`)
   rmSync(ownWaysDir, { recursive: true, force: true })
   mkdirSync(ownWaysDir, { recursive: true })
   for (const [name, url, sha, wantedFile, as] of [
@@ -495,9 +495,9 @@ if (!existsSync(join(xrayDir, 'xray.exe'))) throw new Error('xray.exe missing af
 if (!existsSync(join(aetherDir, 'aether.exe'))) throw new Error('aether.exe missing after extraction')
 if (!existsSync(join(aetherDir, 'pt', 'psiphon-tunnel-core.exe'))) throw new Error('psiphon-tunnel-core.exe missing after extraction')
 for (const f of ['tor.exe', 'lyrebird.exe', 'pt_config.json', 'geoip']) if (!existsSync(join(torDir, f))) throw new Error(`${f} missing after extraction`)
-if (!existsSync(join(freeDir, 'bridge-free.exe'))) throw new Error('bridge-free.exe missing after the build')
-if (!existsSync(join(lanternDir, 'bridge-lantern.exe'))) throw new Error('bridge-lantern.exe missing after the build')
-if (!existsSync(join(protonDir, 'bridge-proton.exe'))) throw new Error('bridge-proton.exe missing after the build')
-if (!existsSync(join(foxDir, 'bridge-fox.exe'))) throw new Error('bridge-fox.exe missing after extraction')
-if (!existsSync(join(perAppDir, 'bridge-perapp.exe'))) throw new Error('bridge-perapp.exe missing after the build')
-if (!existsSync(join(helloDir, 'bridge-hello.exe'))) throw new Error('bridge-hello.exe missing after the build')
+if (!existsSync(join(freeDir, 'oryvex-free.exe'))) throw new Error('oryvex-free.exe missing after the build')
+if (!existsSync(join(lanternDir, 'oryvex-lantern.exe'))) throw new Error('oryvex-lantern.exe missing after the build')
+if (!existsSync(join(protonDir, 'oryvex-proton.exe'))) throw new Error('oryvex-proton.exe missing after the build')
+if (!existsSync(join(foxDir, 'oryvex-fox.exe'))) throw new Error('oryvex-fox.exe missing after extraction')
+if (!existsSync(join(perAppDir, 'oryvex-perapp.exe'))) throw new Error('oryvex-perapp.exe missing after the build')
+if (!existsSync(join(helloDir, 'oryvex-hello.exe'))) throw new Error('oryvex-hello.exe missing after the build')

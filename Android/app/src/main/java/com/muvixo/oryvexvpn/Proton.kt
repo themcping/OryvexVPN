@@ -245,7 +245,7 @@ object Proton {
             runCatching {
                 p.inputStream.bufferedReader().useLines { lines ->
                     lines.forEach { line ->
-                        val t = line.removePrefix("BRIDGE-PROTON ")
+                        val t = line.removePrefix("ORYVEX-PROTON ").removePrefix("BRIDGE-PROTON ")
                         if (t == line) {
                             if (line.isNotBlank()) last = line.take(200)
                             return@forEach
@@ -255,7 +255,7 @@ object Proton {
                             t.startsWith("CODE ") -> onStep(Step.NeedCode(again = true), null)
                             t.startsWith("CHECK ") -> onStep(Step.NeedCheck(t.removePrefix("CHECK "), route?.port), null)
                             // The countries come during the sign-in, through the same way in, so no second way is opened for them.
-                            t.startsWith("PLACES ") -> runCatching { File(context.filesDir, "free/bridge-places-proton.json").writeText(org.json.JSONArray(t.removePrefix("PLACES ")).toString()) }
+                            t.startsWith("PLACES ") -> runCatching { File(context.filesDir, "free/oryvex-places-proton.json").writeText(org.json.JSONArray(t.removePrefix("PLACES ")).toString()) }
                             t.startsWith("OK ") -> {
                                 result = null
                                 val who = runCatching { JSONObject(t.removePrefix("OK ")).optString("user") }.getOrNull()?.ifEmpty { null } ?: user.trim()
@@ -318,7 +318,7 @@ object Proton {
         session.delete()
         File(d, "key.json").delete()
         userFile(context).delete()
-        File(context.filesDir, "free/bridge-places-proton.json").delete()
+        File(context.filesDir, "free/oryvex-places-proton.json").delete()
         if (!moved) {
             out.deleteRecursively()
             return
@@ -349,12 +349,12 @@ object Proton {
         } finally {
             route?.stop()
         }
-        val line = out.lines().firstOrNull { it.startsWith("BRIDGE-PROTON PLACES ") } ?: run {
-            val why = out.lines().firstOrNull { it.startsWith("BRIDGE-PROTON ERROR ") }?.removePrefix("BRIDGE-PROTON ERROR ")
+        val line = out.lines().firstOrNull { it.startsWith("ORYVEX-PROTON PLACES ") || it.startsWith("BRIDGE-PROTON PLACES ") } ?: run {
+            val why = out.lines().firstOrNull { it.startsWith("ORYVEX-PROTON ERROR ") || it.startsWith("BRIDGE-PROTON ERROR ") }?.removePrefix("ORYVEX-PROTON ERROR ")?.removePrefix("BRIDGE-PROTON ERROR ")
             throw IOException(why ?: "Proton gave no countries")
         }
-        val a = org.json.JSONArray(line.removePrefix("BRIDGE-PROTON PLACES "))
-        runCatching { File(context.filesDir, "free/bridge-places-proton.json").writeText(a.toString()) }
+        val a = org.json.JSONArray(line.removePrefix("ORYVEX-PROTON PLACES ").removePrefix("BRIDGE-PROTON PLACES "))
+        runCatching { File(context.filesDir, "free/oryvex-places-proton.json").writeText(a.toString()) }
         return (0 until a.length()).map { a.getJSONObject(it) }.map { FreePlace(it.getString("code"), it.optString("country").ifEmpty { null }?.uppercase(), it.optString("name")) }
     }
 }

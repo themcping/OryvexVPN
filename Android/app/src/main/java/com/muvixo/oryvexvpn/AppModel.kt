@@ -129,6 +129,8 @@ class AppModel(context: Context) {
         private set
     var fakeIp by mutableStateOf(store.fakeIp)
         private set
+    var realConnectivity by mutableStateOf(store.realConnectivity)
+        private set
     var detailedLog by mutableStateOf(store.detailedLog)
     var remoteShare by mutableStateOf(store.remoteShare)
     var activeAlert by mutableStateOf<DiagnosticAlert?>(null)
@@ -901,15 +903,22 @@ class AppModel(context: Context) {
      * Cloudflare's own answer (no city) when that is blocked or slow.
      */
     private fun exitLocation(proxy: LocalAccess): Exit? {
+        val cfTrace = if (throughWarp) trace { Net.through(proxy, TRACE_URL, 6_000) } else null
         runCatching {
             val o = org.json.JSONObject(Net.through(proxy, "https://ipwho.is/", 8_000).body)
             val code = o.optString("country_code")
             if (o.optBoolean("success") && code.length == 2) {
+                val ip = o.optString("ip")
+                // Cloudflare WARP 104.28.x.x Anycast IPs often geolocate to the Frankfurt PoP in ipwho.is
+                // even when Cloudflare's own trace reports the true WARP country (e.g. IR via FRA).
+                if (cfTrace != null && cfTrace.ip == ip && !cfTrace.country.equals(code, ignoreCase = true)) {
+                    return Exit(ip, cfTrace.country.uppercase(), null, null)
+                }
                 val at = if (o.has("latitude") && o.has("longitude")) o.getDouble("latitude") to o.getDouble("longitude") else null
-                return Exit(o.optString("ip"), code.uppercase(), o.optString("city").ifEmpty { null }, at)
+                return Exit(ip, code.uppercase(), o.optString("city").ifEmpty { null }, at)
             }
         }
-        return trace { Net.through(proxy, TRACE_URL, 10_000) }
+        return cfTrace ?: trace { Net.through(proxy, TRACE_URL, 10_000) }
     }
 
     private fun trace(get: () -> Page): Exit? {
@@ -1606,6 +1615,11 @@ class AppModel(context: Context) {
         store.fakeIp = on
         fakeIp = on
         noteReconnect()
+    }
+
+    fun changeRealConnectivity(on: Boolean) {
+        store.realConnectivity = on
+        realConnectivity = on
     }
 
     /**

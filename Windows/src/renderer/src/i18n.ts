@@ -51,6 +51,11 @@ export function loadPersianFont(): void {
     ['SemiBold', '600'],
     ['Bold', '700']
   ]
+  if (typeof document !== 'undefined' && document.fonts?.load) {
+    void document.fonts.load('400 14px Geist')
+    void document.fonts.load('600 14px Geist')
+    void document.fonts.load('400 14px "Geist Mono"')
+  }
   for (const [name, weight] of weights) {
     const url = new URL(`./assets/fonts/Vazirmatn-${name}.woff2`, import.meta.url).href
     const face = new FontFace('Vazirmatn', `url(${url}) format('woff2')`, { weight, display: 'swap' })

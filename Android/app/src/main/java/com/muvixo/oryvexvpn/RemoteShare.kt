@@ -2,10 +2,8 @@ package com.muvixo.oryvexvpn
 
 import android.graphics.Bitmap
 import android.graphics.Color
-import android.util.Base64
 import com.google.zxing.BarcodeFormat
 import com.google.zxing.MultiFormatWriter
-import org.json.JSONObject
 import java.net.Inet4Address
 import java.net.NetworkInterface
 import java.net.URLEncoder
@@ -14,7 +12,7 @@ import java.security.SecureRandom
 data class RemoteShareConfig(
     val enabled: Boolean = false,
     val port: Int = 2081,
-    val requireAuth: Boolean = true,
+    val requireAuth: Boolean = false,
     val username: String = "oryvex",
     val password: String = "",
     val relayHost: String = "",
@@ -36,7 +34,7 @@ object RemoteShare {
         buildString(length) { repeat(length) { append(ALPHABET[rng.nextInt(ALPHABET.length)]) } }
 
     /**
-     * Returns active non-loopback IPv4 addresses on Wi-Fi, Hotspot, USB tether, or Tailscale interfaces.
+     * Returns active non-loopback IPv4 addresses on Wi-Fi, Hotspot, or USB tether interfaces.
      */
     fun localAddresses(): List<String> {
         val out = LinkedHashSet<String>()
@@ -59,9 +57,14 @@ object RemoteShare {
         return out.toList()
     }
 
-    fun buildLinks(config: RemoteShareConfig, fallbackIps: List<String> = localAddresses()): RemoteShareLinks? {
-        val cleanRelay = config.relayHost.trim().removePrefix("https://").removePrefix("http://").substringBefore("/")
-        val host = cleanRelay.ifEmpty { fallbackIps.firstOrNull() } ?: return null
+    fun buildLinks(
+        config: RemoteShareConfig,
+        fallbackIps: List<String> = localAddresses(),
+        selectedIp: String? = null,
+    ): RemoteShareLinks? {
+        val host = selectedIp?.takeIf { it.isNotBlank() && it in fallbackIps }
+            ?: fallbackIps.firstOrNull()
+            ?: return null
         val port = config.port.coerceIn(1024, 65535)
         val user = config.username.trim().ifEmpty { "oryvex" }
         val pass = config.password.trim()
@@ -70,21 +73,14 @@ object RemoteShare {
         } else {
             ""
         }
-        val payload = JSONObject()
-            .put("v", 1)
-            .put("host", host)
-            .put("port", port)
-            .put("tls", false)
-            .put("user", if (config.requireAuth) user else "")
-            .put("pass", if (config.requireAuth) pass else "")
-            .toString()
-        val encoded = Base64.encodeToString(payload.toByteArray(Charsets.UTF_8), Base64.URL_SAFE or Base64.NO_WRAP or Base64.NO_PADDING)
+        val socks = "socks5://$auth$host:$port"
+        val http = "http://$auth$host:$port"
         return RemoteShareLinks(
             host = host,
             port = port,
-            socksLink = "socks5://$auth$host:$port",
-            httpLink = "http://$auth$host:$port",
-            shareLink = "oryvex-share://$encoded",
+            socksLink = socks,
+            httpLink = http,
+            shareLink = socks,
         )
     }
 

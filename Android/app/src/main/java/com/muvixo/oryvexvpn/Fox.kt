@@ -200,6 +200,21 @@ class FoxCore private constructor(private val context: Context) {
         }
     }
 
+    /** Kills any orphaned libfox.so child processes owned by our app UID that are holding the data-dir lock. */
+    private fun killOrphanFoxProcesses() {
+        runCatching {
+            val myPid = android.os.Process.myPid()
+            File("/proc").listFiles { f -> f.isDirectory && f.name.all { it.isDigit() } }?.forEach { procDir ->
+                val pid = procDir.name.toIntOrNull() ?: return@forEach
+                if (pid == myPid) return@forEach
+                val cmdline = runCatching { File(procDir, "cmdline").readText() }.getOrDefault("")
+                if (cmdline.contains("libfox.so") || cmdline.contains("arman-vpn-core")) {
+                    runCatching { android.os.Process.killProcess(pid) }
+                }
+            }
+        }
+    }
+
     private fun tryAttachExisting(tokenFile: File): Boolean {
         if (!tokenFile.exists()) return false
         val existingToken = runCatching { tokenFile.readText().trim() }.getOrDefault("")
@@ -336,12 +351,13 @@ class FoxCore private constructor(private val context: Context) {
                     Thread.sleep(450)
                     continue
                 }
-                note("Firefox core reported already_running (exit code 3) but local API is unreachable; clearing stale lock files")
+                note("Firefox core reported already_running (exit code 3) but local API is unreachable; stopping orphaned core & clearing stale locks")
+                killOrphanFoxProcesses()
                 runCatching {
                     dir.listFiles { f -> f.name.contains("lock", ignoreCase = true) || f.name.endsWith(".pid") }?.forEach { it.delete() }
                 }
                 if (!again) {
-                    Thread.sleep(600)
+                    Thread.sleep(700)
                     return start(again = true)
                 }
                 throw FoxException(R.string.fox_could_not_start, "Firefox VPN core lock is busy (exit code 3); please retry in a moment")
@@ -350,6 +366,17 @@ class FoxCore private constructor(private val context: Context) {
                 token = tokenFile.readText().trim()
                 panelPort = runCatching { Fox.portOf(JSONObject(File(dir, "config.json").readText()).optJSONObject("dashboard")?.optString("listen"), 10820) }.getOrDefault(10820)
                 if (runCatching { call("GET", "/api/status") }.isSuccess) {
+                    // Wait briefly to confirm our spawned process did not exit with code 3 while talking to an already-running core.
+                    Thread.sleep(160)
+                    val exitNow = runCatching { p.exitValue() }.getOrNull()
+                    if (exitNow == 3) {
+                        process = null
+                        stdin = null
+                        attachedExternal = true
+                        note("attached to existing running core (local API port $panelPort)")
+                        runCatching { setThrough(null) }.onFailure { note("could not clear its old relay: ${it.message}") }
+                        return
+                    }
                     // A first start writes config.json: the phone's DNS goes in, and the core starts again to read it.
                     if (fresh && !again && addPhoneDns()) {
                         runCatching { stdin?.close() }
@@ -585,7 +612,7 @@ class FoxCore private constructor(private val context: Context) {
 
     companion object {
         const val LOG_FILE = "fox.log"
-        private const val PINGS_FILE = "bridge-pings.json"
+        private const val PINGS_FILE = "oryvex-pings.json"
         private const val TAG = "OryvexVPN"
         private const val START_MS = 20_000L
         private const val CONNECT_MS = 60_000L

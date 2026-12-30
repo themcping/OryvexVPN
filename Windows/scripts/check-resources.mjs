@@ -1,7 +1,7 @@
 // Run before every installer build (npm run dist): refuses to build when a file Bridge needs at
 // run time is missing from resources/. scripts/fetch-core.mjs puts them there, and if a run of it
-// stops halfway (bridge-perapp.exe needs Go, for one), the build would otherwise ship without them.
-// That happened with 0.7.7 to 0.7.9: no bridge-perapp.exe, so Per-App said "The driver is not
+// stops halfway (oryvex-perapp.exe needs Go, for one), the build would otherwise ship without them.
+// That happened with 0.7.7 to 0.7.9: no oryvex-perapp.exe, so Per-App said "The driver is not
 // installed" even after installing it.
 import { existsSync, readdirSync, statSync } from 'node:fs'
 import { join } from 'node:path'
@@ -16,16 +16,16 @@ const needed = [
   'tor/lyrebird.exe',
   'tor/pt_config.json',
   'tor/geoip',
-  'fox/bridge-fox.exe',
+  'fox/oryvex-fox.exe',
   'fox/LICENSE',
-  'perapp/bridge-perapp.exe',
+  'perapp/oryvex-perapp.exe',
   'perapp/install-driver.ps1',
   'perapp/WindowsPacketFilter-3.6.2.1-x64.msi.bin',
   'perapp/WindowsPacketFilter-EULA.rtf',
-  'hello/bridge-hello.exe',
-  'free/bridge-free.exe',
-  'lantern/bridge-lantern.exe',
-  'proton/bridge-proton.exe',
+  'hello/oryvex-hello.exe',
+  'free/oryvex-free.exe',
+  'lantern/oryvex-lantern.exe',
+  'proton/oryvex-proton.exe',
   'ownways/masterdnsvpn.exe',
   'ownways/masterdnsvpn.toml',
   'ownways/mhrv-rs.exe',

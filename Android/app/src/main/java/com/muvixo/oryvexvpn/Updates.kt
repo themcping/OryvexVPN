@@ -92,8 +92,8 @@ class Updater(private val context: Context) {
     /** The APK, checked. A broken download is picked up where it stopped. */
     fun download(info: UpdateInfo, proxy: LocalAccess?, keepGoing: () -> Boolean, progress: (Long, Long) -> Unit): File {
         dir.mkdirs()
-        val apk = File(dir, "Bridge-${info.version}.apk")
-        val part = File(dir, "Bridge-${info.version}.part")
+        val apk = File(dir, "OryvexVPN-${info.version}.apk")
+        val part = File(dir, "OryvexVPN-${info.version}.part")
         dir.listFiles()?.filter { it != apk && it != part }?.forEach { it.delete() }
         if (!apk.exists()) {
             fetch(info, part, proxy, keepGoing, progress)

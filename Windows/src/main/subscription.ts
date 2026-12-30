@@ -90,7 +90,7 @@ function download(url: string, get: Fetcher): Promise<Response> {
   return get(url, {
     // Panels (Marzban, 3x-ui, Hiddify...) pick the output format from the User-Agent;
     // this one gets plain base64 share links.
-    headers: { 'User-Agent': 'v2rayN/7.0 Bridge/0.1' },
+    headers: { 'User-Agent': 'v2rayN/7.0 OryvexVPN/1.0' },
     signal: AbortSignal.timeout(15000)
   })
 }

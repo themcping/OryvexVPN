@@ -527,7 +527,7 @@ fun FoxSignInSheet(model: AppModel, onBusy: (Boolean) -> Unit = {}, onClose: () 
             OutlinedTextField(
                 answer, { answer = it }, Modifier.fillMaxWidth(), singleLine = true,
                 // Large, centered and evenly spaced, so each character of the answer is clear.
-                textStyle = MaterialTheme.typography.titleLarge.copy(fontFamily = GeistMono, letterSpacing = 4.sp, textAlign = TextAlign.Center, textDirection = TextDirection.Ltr),
+                textStyle = MaterialTheme.typography.titleLarge.copy(fontFamily = OryvexMonoFont(), letterSpacing = 4.sp, textAlign = TextAlign.Center, textDirection = TextDirection.Ltr),
                 // CAPTCHA and unblock codes are letters and digits; the others are numbers.
                 keyboardOptions = when (current.step) {
                     "need_captcha" -> KeyboardOptions(capitalization = KeyboardCapitalization.Characters, autoCorrectEnabled = false, keyboardType = KeyboardType.Ascii, imeAction = ImeAction.Done)

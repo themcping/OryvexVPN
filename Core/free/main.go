@@ -1,4 +1,4 @@
-// bridge-free.exe: free VPN networks behind one local SOCKS5 port, and a tester for Tor bridges.
+// oryvex-free.exe: free VPN networks behind one local SOCKS5 port, and a tester for Tor bridges.
 //
 //	bridge-free opera|veepn|onevpn|vpngate|riseup --bind 127.0.0.1:1080 --dir <state folder> [--region EU] [--api-proxy 127.0.0.1:9050] [--upstream 127.0.0.1:1080]
 //	bridge-free opera|veepn|onevpn|vpngate|riseup --locations --dir <state folder>

@@ -526,7 +526,7 @@ async function liveSpare() {
   const core = new Core({
     singBox: join(root, 'resources', 'core', 'sing-box.exe'),
     aether: join(root, 'resources', 'aether', 'aether.exe'),
-    hello: join(root, 'resources', 'hello', 'bridge-hello.exe'),
+    hello: join(root, 'resources', 'hello', 'oryvex-hello.exe'),
     psiphon: join(root, 'resources', 'aether', 'pt', 'psiphon-tunnel-core.exe'),
     rulesDir: join(root, 'resources', 'rules'),
     dataDir,
@@ -550,7 +550,7 @@ async function liveSpare() {
     const relayPort = ps(`(Get-CimInstance Win32_Process -Filter 'ProcessId=${pid}').CommandLine`).match(/--upstream socks5:\/\/127\.0\.0\.1:(\d+)/)?.[1]
     return relayPort ? Number(ps(`(Get-NetTCPConnection -State Listen -LocalPort ${relayPort}).OwningProcess`)) : undefined
   }
-  const [aethers, relays] = [processes('aether.exe'), processes('bridge-hello.exe')]
+  const [aethers, relays] = [processes('aether.exe'), processes('oryvex-hello.exe')]
   try {
     console.log('A spare tunnel, and the way that works')
     await core.start(warp, settings, [])
@@ -558,7 +558,7 @@ async function liveSpare() {
     const ready = await until(() => !!inside.spareWarp, 60)
     check(ready !== undefined && inside.spareWarp?.method === 'h2-hidden', `a spare with a hidden name is ready after ${ready?.toFixed(0)} s, via ${inside.spareWarp?.peer}`)
     check((await until(() => said(/keeps working here/), 75)) !== undefined, 'after a minute the way is remembered')
-    check(!!inside.spareWarp && processes('aether.exe') === aethers + 2 && processes('bridge-hello.exe') === relays + 1, 'both tunnels are still up')
+    check(!!inside.spareWarp && processes('aether.exe') === aethers + 2 && processes('oryvex-hello.exe') === relays + 1, 'both tunnels are still up')
 
     const startedAt = core.status.startedAt
     kill(inside.wonWarp!.child.pid)
@@ -575,7 +575,7 @@ async function liveSpare() {
     const cut = await until(() => inside.wonWarp !== first, 30)
     check(!!relay && cut !== undefined && core.status.startedAt === startedAt && (await works()), `the tunnel cut on the way: apps are on the spare after ${cut?.toFixed(1)} s (${core.logs.slice(mark).find((l) => /so apps move to the spare/.test(l.text))?.text})`)
     await core.stop()
-    check((await until(() => processes('aether.exe') === aethers && processes('bridge-hello.exe') === relays, 10)) !== undefined, 'nothing is left running')
+    check((await until(() => processes('aether.exe') === aethers && processes('oryvex-hello.exe') === relays, 10)) !== undefined, 'nothing is left running')
 
     console.log('A name search of its own while connected')
     const search = core as unknown as {
@@ -635,7 +635,7 @@ async function liveSpare() {
     check(cutName.state === 'cut', 'a test tunnel that was cut once counts as cut, even if it comes back by itself')
     search.launchWarpApart = apart
     await core.stop()
-    check((await until(() => processes('aether.exe') === aethers && processes('bridge-hello.exe') === relays, 10)) !== undefined, 'nothing is left running')
+    check((await until(() => processes('aether.exe') === aethers && processes('oryvex-hello.exe') === relays, 10)) !== undefined, 'nothing is left running')
 
     console.log('Connecting again on the same network')
     const stateFile = join(dataDir, 'warp', WARP_STATE_FILE)
@@ -643,7 +643,7 @@ async function liveSpare() {
     const [net] = Object.keys(read().networks ?? {})
     const hidden = { method: 'h2-hidden' as const, name: 'www.chess.com', peer: '162.159.199.40:443', style: 1 as const, at: Date.now() }
     const reconnect = async (way: object) => {
-      writeFileSync(stateFile, JSON.stringify({ ...read(), networks: { [(await currentNetwork(join(root, 'resources', 'hello', 'bridge-hello.exe')))!]: way } }))
+      writeFileSync(stateFile, JSON.stringify({ ...read(), networks: { [(await currentNetwork(join(root, 'resources', 'hello', 'oryvex-hello.exe')))!]: way } }))
       const m = core.logs.length
       const t = Date.now()
       await core.start(warp, settings, [])
@@ -671,7 +671,7 @@ async function liveSpare() {
     check(d.checks.find((c) => c.id === 'hidden')?.state === 'ok' && !d.error, `network test: ${d.checks.map((c) => `${c.id} ${c.state}`).join(', ')}; ${d.names.map((n) => `${n.name} ${n.state}`).join(', ')}`)
     const peers = core.logs.slice(m).flatMap((l) => l.text.match(/using cloudflare edge (\S+):\d+/)?.[1] ?? [])
     check(new Set(peers).size >= peers.length - 2, `its tunnels used ${new Set(peers).size} gateways for ${peers.length} tries`)
-    check((await until(() => processes('aether.exe') === aethers && processes('bridge-hello.exe') === relays, 10)) !== undefined, 'nothing is left running')
+    check((await until(() => processes('aether.exe') === aethers && processes('oryvex-hello.exe') === relays, 10)) !== undefined, 'nothing is left running')
   } finally {
     await core.stop()
     if (failed) console.log(core.logs.map((l) => `    ${new Date(l.time).toISOString().slice(11, 23)} ${l.text}`).filter((l) => /Free WARP|WARP core|VPN server/.test(l)).join('\n'))
@@ -688,7 +688,7 @@ async function liveFirefox() {
   const core = new Core({
     singBox: join(root, 'resources', 'core', 'sing-box.exe'),
     aether: join(root, 'resources', 'aether', 'aether.exe'),
-    hello: join(root, 'resources', 'hello', 'bridge-hello.exe'),
+    hello: join(root, 'resources', 'hello', 'oryvex-hello.exe'),
     psiphon: join(root, 'resources', 'aether', 'pt', 'psiphon-tunnel-core.exe'),
     rulesDir: join(root, 'resources', 'rules'),
     dataDir,
@@ -865,7 +865,7 @@ async function liveWireguard() {
   const core = new Core({
     singBox: join(root, 'resources', 'core', 'sing-box.exe'),
     aether: join(root, 'resources', 'aether', 'aether.exe'),
-    hello: join(root, 'resources', 'hello', 'bridge-hello.exe'),
+    hello: join(root, 'resources', 'hello', 'oryvex-hello.exe'),
     rulesDir: join(root, 'resources', 'rules'),
     dataDir,
     manageSystemProxy: false

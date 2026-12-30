@@ -582,34 +582,34 @@ case "$(uname -m)" in
   *) echo "This kind of server isn't supported: $(uname -m)"; exit 1 ;;
 esac
 cd /tmp
-curl -fsSL -o bridge-dns.tar.gz "https://github.com/masterking32/MasterDnsVPN/releases/download/${DNS_SERVER.version}/MasterDnsVPN_Server_Linux_$a.tar.gz"
-echo "$h  bridge-dns.tar.gz" | sha256sum -c --quiet
-rm -rf bridge-dns && mkdir bridge-dns && tar -xzf bridge-dns.tar.gz -C bridge-dns
-bin=$(find bridge-dns -type f -name 'MasterDnsVPN_Server_*' | head -n1)
-conf=$(find bridge-dns -type f -name 'server_config.toml' | head -n1)
-mkdir -p /opt/bridge-dns
-systemctl stop bridge-dns 2>/dev/null || true
-install -m 755 "$bin" /opt/bridge-dns/server
+curl -fsSL -o oryvex-dns.tar.gz "https://github.com/masterking32/MasterDnsVPN/releases/download/${DNS_SERVER.version}/MasterDnsVPN_Server_Linux_$a.tar.gz"
+echo "$h  oryvex-dns.tar.gz" | sha256sum -c --quiet
+rm -rf oryvex-dns && mkdir oryvex-dns && tar -xzf oryvex-dns.tar.gz -C oryvex-dns
+bin=$(find oryvex-dns -type f -name 'MasterDnsVPN_Server_*' | head -n1)
+conf=$(find oryvex-dns -type f -name 'server_config.toml' | head -n1)
+mkdir -p /opt/oryvex-dns
+systemctl stop oryvex-dns 2>/dev/null || true
+install -m 755 "$bin" /opt/oryvex-dns/server
 # A key made before is kept, so links already handed out go on working.
-[ -s /opt/bridge-dns/encrypt_key.txt ] || head -c 16 /dev/urandom | od -An -tx1 | tr -d ' \\n' > /opt/bridge-dns/encrypt_key.txt
-chmod 600 /opt/bridge-dns/encrypt_key.txt
-sed -e 's/^DOMAIN *=.*/DOMAIN = ["${d}"]/' -e 's/^UDP_HOST *=.*/UDP_HOST = "0.0.0.0"/' -e 's/^UDP_PORT *=.*/UDP_PORT = 53/' -e 's/^PROTOCOL_TYPE *=.*/PROTOCOL_TYPE = "SOCKS5"/' -e 's/^DATA_ENCRYPTION_METHOD *=.*/DATA_ENCRYPTION_METHOD = 5/' "$conf" > /opt/bridge-dns/server_config.toml
+[ -s /opt/oryvex-dns/encrypt_key.txt ] || head -c 16 /dev/urandom | od -An -tx1 | tr -d ' \\n' > /opt/oryvex-dns/encrypt_key.txt
+chmod 600 /opt/oryvex-dns/encrypt_key.txt
+sed -e 's/^DOMAIN *=.*/DOMAIN = ["${d}"]/' -e 's/^UDP_HOST *=.*/UDP_HOST = "0.0.0.0"/' -e 's/^UDP_PORT *=.*/UDP_PORT = 53/' -e 's/^PROTOCOL_TYPE *=.*/PROTOCOL_TYPE = "SOCKS5"/' -e 's/^DATA_ENCRYPTION_METHOD *=.*/DATA_ENCRYPTION_METHOD = 5/' "$conf" > /opt/oryvex-dns/server_config.toml
 # Ubuntu's own DNS helper holds the port.
 if systemctl is-active --quiet systemd-resolved; then
   mkdir -p /etc/systemd/resolved.conf.d
-  printf '[Resolve]\\nDNSStubListener=no\\nDNS=1.1.1.1 8.8.8.8\\n' > /etc/systemd/resolved.conf.d/bridge-dns.conf
+  printf '[Resolve]\\nDNSStubListener=no\\nDNS=1.1.1.1 8.8.8.8\\n' > /etc/systemd/resolved.conf.d/oryvex-dns.conf
   systemctl restart systemd-resolved
   ln -sf /run/systemd/resolve/resolv.conf /etc/resolv.conf
 fi
 if ss -Hlun 'sport = :53' | grep -q .; then echo "Another program uses the DNS port (53) on this server:"; ss -lunp 'sport = :53'; exit 1; fi
-cat > /etc/systemd/system/bridge-dns.service <<'EOF'
+cat > /etc/systemd/system/oryvex-dns.service <<'EOF'
 [Unit]
 Description=Bridge DNS tunnel
 After=network-online.target
 Wants=network-online.target
 [Service]
-WorkingDirectory=/opt/bridge-dns
-ExecStart=/opt/bridge-dns/server -config server_config.toml
+WorkingDirectory=/opt/oryvex-dns
+ExecStart=/opt/oryvex-dns/server -config server_config.toml
 Restart=always
 RestartSec=3
 LimitNOFILE=1048576
@@ -619,10 +619,10 @@ EOF
 if command -v ufw >/dev/null && ufw status | grep -qw active; then ufw allow 53/udp >/dev/null; fi
 if command -v firewall-cmd >/dev/null && firewall-cmd --state >/dev/null 2>&1; then firewall-cmd --permanent --add-port=53/udp >/dev/null; firewall-cmd --reload >/dev/null; fi
 systemctl daemon-reload
-systemctl enable --now bridge-dns >/dev/null 2>&1
+systemctl enable --now oryvex-dns >/dev/null 2>&1
 sleep 2
-systemctl is-active --quiet bridge-dns || { journalctl -u bridge-dns -n 20 --no-pager; exit 1; }
-key=$(tr -d '\\r\\n' < /opt/bridge-dns/encrypt_key.txt)
+systemctl is-active --quiet oryvex-dns || { journalctl -u oryvex-dns -n 20 --no-pager; exit 1; }
+key=$(tr -d '\\r\\n' < /opt/oryvex-dns/encrypt_key.txt)
 echo
 echo "Ready. Paste this link in OryvexVPN:"
 echo "oryvex://dns/$(printf '{"d":"${d}","k":"%s"}' "$key" | base64 -w0 | tr '+/' '-_' | tr -d '=')"

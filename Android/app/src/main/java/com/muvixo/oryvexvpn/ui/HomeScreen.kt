@@ -91,6 +91,7 @@ fun HomeScreen(model: AppModel, onConnect: () -> Unit, onOpenServers: () -> Unit
         val mapHeight = (maxHeight - 48.dp - 168.dp - 116.dp - (if (model.waySelected) 126.dp else 72.dp) - 30.dp).coerceIn(0.dp, 140.dp).let { if (it < 64.dp) 0.dp else it }
         Column(Modifier.fillMaxSize()) {
             AppHeader("OryvexVPN", { LogoTile() }) {
+                RealConnectivityChip(model)
                 HeaderAction(Icons.Plus, stringResource(R.string.add_servers), onAdd)
             }
             BoxWithConstraints(Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.Center) {
@@ -109,11 +110,12 @@ fun HomeScreen(model: AppModel, onConnect: () -> Unit, onOpenServers: () -> Unit
                     contentDescription = label,
                     enabled = status != VpnState.Status.Stopping,
                     onClick = if (adding) onAdd else onConnect,
-                    side = min(maxHeight, 224.dp).coerceAtLeast(96.dp),
+                    side = min(maxHeight - 48.dp, 210.dp).coerceAtLeast(96.dp),
                     icon = if (adding) Icons.Plus else Icons.Power,
                     note = if (status == VpnState.Status.Running) ({ elapsed(model.connectedAt) }) else null,
                 )
             }
+            Spacer(Modifier.height(12.dp))
             ConnectionCard(model, canConnect, mapHeight)
             Spacer(Modifier.height(10.dp))
             ServerBox(model, onOpenServers) { pick = it }
@@ -152,7 +154,7 @@ private fun elapsed(since: Long?): String {
     } else {
         String.format(Locale.US, "%d:%02d", seconds / 60, seconds % 60)
     }
-    return "⁦${PersianDigits.format(text)}⁩"
+    return PersianDigits.format(text)
 }
 
 /** A country's name in the app's language. */
@@ -269,7 +271,7 @@ private fun androidx.compose.foundation.layout.RowScope.ExitDetails(model: AppMo
     }
     Spacer(Modifier.width(8.dp))
     Column(horizontalAlignment = Alignment.End) {
-        health.ip?.let { Text(it, style = MaterialTheme.typography.bodySmall.copy(fontFamily = GeistMono), maxLines = 1) }
+        health.ip?.let { Text(it, style = MaterialTheme.typography.bodySmall.copy(fontFamily = OryvexMonoFont()), maxLines = 1) }
         if (health.delay > 0) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 // Checked every second: live while the answers keep coming.
@@ -279,7 +281,7 @@ private fun androidx.compose.foundation.layout.RowScope.ExitDetails(model: AppMo
                     Text(stringResource(R.string.health_live), style = MaterialTheme.typography.labelSmall, color = Oryvex.mutedForeground, maxLines = 1)
                     Spacer(Modifier.width(6.dp))
                 }
-                Text(PersianDigits.format(stringResource(R.string.delay_ms, health.delay)), style = MaterialTheme.typography.labelMedium, color = delayColor(health.delay), maxLines = 1)
+                Text(PersianDigits.format(stringResource(R.string.delay_ms, health.delay)), style = MaterialTheme.typography.labelMedium.copy(fontFamily = Vazirmatn, fontWeight = FontWeight.SemiBold), color = delayColor(health.delay), maxLines = 1)
             }
         }
     }
@@ -295,7 +297,7 @@ private fun Meters(model: AppModel, running: Boolean) {
         Box(Modifier.width(1.dp).height(40.dp).background(Oryvex.border))
         Meter(Icons.ArrowUp, stringResource(R.string.speed_up), if (running) PersianDigits.format(rate(t.up)) else "-", running, Modifier.weight(1f))
         Box(Modifier.width(1.dp).height(40.dp).background(Oryvex.border))
-        Meter(Icons.Activity, stringResource(R.string.used), if (running) "⁦${PersianDigits.format(Formatter.formatShortFileSize(context, t.totalDown + t.totalUp))}⁩" else "-", running, Modifier.weight(1f))
+        Meter(Icons.Activity, stringResource(R.string.used), if (running) PersianDigits.format(Formatter.formatShortFileSize(context, t.totalDown + t.totalUp)) else "-", running, Modifier.weight(1f))
     }
 }
 
@@ -310,7 +312,7 @@ private fun Meter(icon: ImageVector, label: String, value: String, live: Boolean
         Spacer(Modifier.height(2.dp))
         Text(
             value,
-            style = MaterialTheme.typography.titleSmall.copy(fontWeight = if (live) FontWeight.SemiBold else FontWeight.Medium),
+            style = MaterialTheme.typography.titleSmall.copy(fontFamily = Vazirmatn, fontWeight = if (live) FontWeight.SemiBold else FontWeight.Medium),
             color = if (live) Oryvex.foreground else Oryvex.mutedForeground,
             maxLines = 1,
         )
@@ -375,6 +377,34 @@ private fun ServerBox(model: AppModel, onOpen: () -> Unit, onPick: (WayPick) -> 
     }
 }
 
+/** Compact toggle chip in the Home header for Real Connectivity verification (5x retry + Red Modal). */
+@Composable
+private fun RealConnectivityChip(model: AppModel) {
+    val on = model.realConnectivity
+    val tint = if (on) Oryvex.success else Oryvex.mutedForeground
+    val bg = if (on) Oryvex.success.copy(alpha = 0.14f) else Oryvex.card
+    val stroke = if (on) Oryvex.success.copy(alpha = 0.45f) else Oryvex.border
+    Row(
+        modifier = Modifier
+            .height(34.dp)
+            .clip(CircleShape)
+            .background(bg)
+            .border(1.dp, stroke, CircleShape)
+            .toggleable(on, role = androidx.compose.ui.semantics.Role.Switch, onValueChange = { model.changeRealConnectivity(it) })
+            .padding(horizontal = 10.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(5.dp),
+    ) {
+        Icon(Icons.ShieldCheck, null, Modifier.size(14.dp), tint = tint)
+        Text(
+            stringResource(R.string.real_connectivity_short),
+            style = MaterialTheme.typography.labelSmall.copy(fontFamily = Vazirmatn, fontWeight = FontWeight.SemiBold),
+            color = tint,
+            maxLines = 1,
+        )
+    }
+}
+
 /** Pro: the path shows its relay too, and each part can be chosen. */
 @Composable
 private fun ProSwitch(model: AppModel) {
@@ -430,7 +460,7 @@ fun Ping(server: Server, model: AppModel) {
         delay == null -> Unit
         delay <= 0 -> Text(stringResource(R.string.delay_failed), style = MaterialTheme.typography.labelMedium, color = Oryvex.destructive, maxLines = 1)
         else -> Row(verticalAlignment = Alignment.Bottom, horizontalArrangement = Arrangement.spacedBy(2.dp)) {
-            Text(PersianDigits.format(delay), style = MaterialTheme.typography.titleSmall, color = delayColor(delay), maxLines = 1)
+            Text(PersianDigits.format(delay), style = MaterialTheme.typography.titleSmall.copy(fontFamily = Vazirmatn, fontWeight = FontWeight.SemiBold), color = delayColor(delay), maxLines = 1)
             Text("ms", style = MaterialTheme.typography.labelSmall, color = Oryvex.mutedForeground, maxLines = 1)
         }
     }

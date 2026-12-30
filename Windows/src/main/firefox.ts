@@ -1,6 +1,6 @@
 // Firefox VPN: Mozilla's free proxies (the VPN built into Firefox), reached through Arman VPN's core
 // (github.com/armanlife/arman-vpn-client, GPL-3.0). Bridge ships arman-vpn-core.exe renamed to
-// bridge-fox.exe, otherwise unmodified, runs it as a separate program, drives it through its local
+// oryvex-fox.exe, otherwise unmodified, runs it as a separate program, drives it through its local
 // control API (core/doc/DASHBOARD.md), and points sing-box at the SOCKS5 port it opens. The user signs in with their own Mozilla account; Arman keeps
 // the account in Bridge's own folder for it. Not made, owned, sponsored or endorsed by Mozilla.
 import { spawn, type ChildProcess } from 'node:child_process'
@@ -111,7 +111,7 @@ export class FirefoxVpn {
   }
 
   private async start(retried = false): Promise<void> {
-    if (!this.installed) throw new Error('The Firefox VPN core (bridge-fox.exe) is missing; reinstall OryvexVPN')
+    if (!this.installed) throw new Error('The Firefox VPN core (oryvex-fox.exe) is missing; reinstall OryvexVPN')
     mkdirSync(this.dataDir, { recursive: true })
     const tokenFile = join(this.dataDir, 'local-api.token')
     if (await this.tryAttachExisting(tokenFile)) return
@@ -252,7 +252,7 @@ export class FirefoxVpn {
   /** Each location's last measured ping, kept across restarts of the core and of Bridge (see withSavedPings). */
   private savedPings?: Record<string, number>
   private get pingsFile(): string {
-    return join(this.dataDir, 'bridge-pings.json')
+    return join(this.dataDir, 'oryvex-pings.json')
   }
 
   /** The core forgets its pings when it restarts: a location it hasn't measured since shows the last one Bridge saw. */

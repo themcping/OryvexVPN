@@ -38,7 +38,7 @@ function withTimeout<T>(p: Promise<T>, ms: number): Promise<T> {
 
 /** A fetch through a local SOCKS port, for what the network blocks. */
 export function fetcherVia(port: number): (url: string, init?: RequestInit) => Promise<Response> {
-  const ses = session.fromPartition(`bridge-lists-${port}`, { cache: false })
+  const ses = session.fromPartition(`oryvex-lists-${port}`, { cache: false })
   const ready = ses.setProxy({ proxyRules: `socks5://127.0.0.1:${port}` })
   return (url, init) => ready.then(() => withTimeout(ses.fetch(url, init), 30000))
 }
@@ -53,7 +53,7 @@ export async function fetchTextVia(port: number, url: string): Promise<string> {
 /** Looks up the exit location through the VPN-only SOCKS port. Undefined if every source fails. */
 export async function lookupExit(probePort: number): Promise<ExitLocation | undefined> {
   // A private session so the proxy setting never touches the app window's own requests.
-  const ses = session.fromPartition('bridge-probe', { cache: false })
+  const ses = session.fromPartition('oryvex-probe', { cache: false })
   await ses.setProxy({ proxyRules: `socks5://127.0.0.1:${probePort}` })
   await ses.closeAllConnections()
   for (const { url, text, parse } of SOURCES) {

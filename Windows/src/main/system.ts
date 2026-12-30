@@ -72,13 +72,13 @@ export function freePort(): Promise<number> {
 const INTERNET_SETTINGS = 'HKCU:\\Software\\Microsoft\\Windows\\CurrentVersion\\Internet Settings'
 // Tells WinINet-based apps (browsers, etc.) to re-read the proxy settings right away.
 const REFRESH = `
-Add-Type -Namespace Bridge -Name WinInet -MemberDefinition '[DllImport("wininet.dll")] public static extern bool InternetSetOption(System.IntPtr h, int o, System.IntPtr b, int l);'
-[void][Bridge.WinInet]::InternetSetOption([System.IntPtr]::Zero, 39, [System.IntPtr]::Zero, 0)
-[void][Bridge.WinInet]::InternetSetOption([System.IntPtr]::Zero, 37, [System.IntPtr]::Zero, 0)
+Add-Type -Namespace Oryvex -Name WinInet -MemberDefinition '[DllImport("wininet.dll")] public static extern bool InternetSetOption(System.IntPtr h, int o, System.IntPtr b, int l);'
+[void][Oryvex.WinInet]::InternetSetOption([System.IntPtr]::Zero, 39, [System.IntPtr]::Zero, 0)
+[void][Oryvex.WinInet]::InternetSetOption([System.IntPtr]::Zero, 37, [System.IntPtr]::Zero, 0)
 `
 
 const RUN_ONCE = 'HKCU:\\Software\\Microsoft\\Windows\\CurrentVersion\\RunOnce'
-const PROXY_CLEANUP_VALUE = 'BridgeClearProxy'
+const PROXY_CLEANUP_VALUE = 'OryvexClearProxy'
 
 /**
  * Command Windows runs at the next sign-in if Bridge never got to turn its proxy off (shutdown
@@ -125,7 +125,7 @@ export function hasInternetIpv6(realAdapter?: string, interfaces: ReturnType<typ
 /** That address itself (see hasInternetIpv6), if there is one. */
 export function internetIpv6(realAdapter?: string, interfaces: ReturnType<typeof networkInterfaces> = networkInterfaces()): string | undefined {
   return Object.entries(interfaces)
-    .filter(([name]) => (realAdapter ? name === realAdapter : name !== 'Bridge'))
+    .filter(([name]) => (realAdapter ? name === realAdapter : name !== 'OryvexVPN' && name !== 'Bridge'))
     .flatMap(([, addresses]) => addresses ?? [])
     .find((a) => a.family === 'IPv6' && !a.internal && /^[23]/.test(a.address) && !/^(2001:0:|2002:)/i.test(a.address))?.address
 }
@@ -157,12 +157,12 @@ export async function networkInfo(): Promise<NetworkInfo> {
     const { stdout } = await powershell(`
 $phys = @(Get-NetAdapter -Physical -ErrorAction SilentlyContinue | Where-Object Status -eq 'Up')
 $metric = { $_.RouteMetric + (Get-NetIPInterface -InterfaceIndex $_.ifIndex -AddressFamily IPv4 -ErrorAction SilentlyContinue).InterfaceMetric }
-$routes = @(Get-NetRoute -DestinationPrefix '0.0.0.0/0' -ErrorAction SilentlyContinue | Where-Object { $_.InterfaceAlias -ne 'Bridge' })
+$routes = @(Get-NetRoute -DestinationPrefix '0.0.0.0/0' -ErrorAction SilentlyContinue | Where-Object { $_.InterfaceAlias -ne 'OryvexVPN' -and $_.InterfaceAlias -ne 'Bridge' })
 $best = $routes | Where-Object { $phys.ifIndex -contains $_.ifIndex } | Sort-Object $metric | Select-Object -First 1
 if (-not $best) { $best = $routes | Sort-Object $metric | Select-Object -First 1 }
 $dns = @()
 if ($best) { $dns = @((Get-DnsClientServerAddress -InterfaceIndex $best.ifIndex -AddressFamily IPv4).ServerAddresses) }
-$virtual = @(Get-NetAdapter -ErrorAction SilentlyContinue | Where-Object { $_.Name -ne 'Bridge' -and ($phys.ifIndex -notcontains $_.ifIndex) -and $_.InterfaceDescription -notmatch 'Hyper-V|Loopback|Bluetooth|VirtualBox|VMware' })
+$virtual = @(Get-NetAdapter -ErrorAction SilentlyContinue | Where-Object { $_.Name -ne 'OryvexVPN' -and $_.Name -ne 'Bridge' -and ($phys.ifIndex -notcontains $_.ifIndex) -and $_.InterfaceDescription -notmatch 'Hyper-V|Loopback|Bluetooth|VirtualBox|VMware' })
 # Only adapters that are up carry traffic; others may keep a stale default route
 # (EZConnect's WireSock adapter does, even with EZConnect closed).
 $others = @($virtual | Where-Object { $_.Status -eq 'Up' } | ForEach-Object { "$($_.Name) ($($_.InterfaceDescription))" })

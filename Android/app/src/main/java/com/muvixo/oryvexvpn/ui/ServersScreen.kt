@@ -749,18 +749,120 @@ private fun PublicConfigsBox(
                 FillButton(stringResource(R.string.menu_public_short), Icons.Sparkles, onFetch, Modifier.fillMaxWidth())
             }
             else -> {
-                val visible = if (showAll) good else good.take(PUBLIC_PREVIEW_COUNT)
-                Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                    for (s in visible) {
-                        ServerRow(model, s, null, { onPick(s.id) }, { onMoreServer(s) })
+                var countryFilter by remember(publicSub?.id) { mutableStateOf<String?>(null) }
+                val grouped = remember(good) {
+                    val byCode = LinkedHashMap<String, MutableList<Server>>()
+                    for (item in good) {
+                        val code = item.country?.uppercase()?.takeIf { it.length == 2 } ?: ""
+                        byCode.getOrPut(code) { ArrayList() }.add(item)
+                    }
+                    // Detected countries first (sorted by fastest node), unknown ("") last
+                    byCode.entries.sortedWith(
+                        compareBy<Map.Entry<String, MutableList<Server>>> { it.key.isEmpty() }
+                            .thenBy { e -> e.value.firstOrNull { (it.delay ?: -1) > 0 }?.delay ?: Int.MAX_VALUE }
+                    )
+                }
+                val detectedCountries = remember(grouped) { grouped.filter { it.key.isNotEmpty() } }
+                if (countryFilter != null && detectedCountries.none { it.key == countryFilter }) {
+                    countryFilter = null
+                }
+                if (detectedCountries.isNotEmpty()) {
+                    Row(
+                        Modifier
+                            .fillMaxWidth()
+                            .horizontalScroll(rememberScrollState())
+                            .padding(bottom = 8.dp),
+                        horizontalArrangement = Arrangement.spacedBy(6.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        ChipTab(stringResource(R.string.filter_all), good.size, countryFilter == null, { countryFilter = null })
+                        for ((code, list) in detectedCountries) {
+                            val active = countryFilter == code
+                            Row(
+                                Modifier
+                                    .clip(CircleShape)
+                                    .background(if (active) Oryvex.primary.copy(alpha = 0.18f) else Oryvex.background)
+                                    .border(1.dp, if (active) Oryvex.primary else Oryvex.border, CircleShape)
+                                    .clickable { countryFilter = if (active) null else code }
+                                    .padding(horizontal = 10.dp, vertical = 5.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(5.dp),
+                            ) {
+                                FlagIcon(code, width = 16.dp)
+                                Text(
+                                    text = countryName(code),
+                                    style = MaterialTheme.typography.labelSmall.copy(fontFamily = Vazirmatn, fontWeight = if (active) FontWeight.SemiBold else FontWeight.Medium),
+                                    color = if (active) Oryvex.foreground else Oryvex.mutedForeground,
+                                    maxLines = 1,
+                                )
+                                Text(
+                                    text = PersianDigits.format(list.size),
+                                    style = MaterialTheme.typography.labelSmall.copy(fontFamily = Vazirmatn, fontWeight = FontWeight.SemiBold),
+                                    color = if (active) Oryvex.brand else Oryvex.mutedForeground,
+                                    maxLines = 1,
+                                )
+                            }
+                        }
                     }
                 }
-                if (good.size > PUBLIC_PREVIEW_COUNT) {
+
+                val filtered = if (countryFilter != null) good.filter { it.country?.uppercase() == countryFilter } else good
+                val visible = if (showAll || countryFilter != null) filtered else filtered.take(PUBLIC_PREVIEW_COUNT)
+                val visibleGroups = remember(visible, detectedCountries.size) {
+                    if (detectedCountries.isEmpty()) {
+                        listOf("" to visible)
+                    } else {
+                        val m = LinkedHashMap<String, MutableList<Server>>()
+                        for (item in visible) {
+                            val code = item.country?.uppercase()?.takeIf { it.length == 2 } ?: ""
+                            m.getOrPut(code) { ArrayList() }.add(item)
+                        }
+                        m.entries.map { it.key to it.value.toList() }
+                    }
+                }
+                Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                    for ((code, groupServers) in visibleGroups) {
+                        if (detectedCountries.isNotEmpty() && countryFilter == null) {
+                            Row(
+                                Modifier
+                                    .fillMaxWidth()
+                                    .padding(top = 6.dp, bottom = 2.dp, start = 4.dp, end = 4.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(6.dp),
+                            ) {
+                                if (code.isNotEmpty()) {
+                                    FlagIcon(code, width = 18.dp)
+                                    Text(
+                                        text = countryName(code),
+                                        style = MaterialTheme.typography.labelMedium.copy(fontFamily = Vazirmatn, fontWeight = FontWeight.SemiBold),
+                                        color = Oryvex.foreground,
+                                    )
+                                } else {
+                                    Icon(Icons.Globe, null, Modifier.size(15.dp), tint = Oryvex.mutedForeground)
+                                    Text(
+                                        text = stringResource(R.string.way_any),
+                                        style = MaterialTheme.typography.labelMedium.copy(fontFamily = Vazirmatn, fontWeight = FontWeight.Medium),
+                                        color = Oryvex.mutedForeground,
+                                    )
+                                }
+                                Text(
+                                    text = PersianDigits.format(groupServers.size),
+                                    style = MaterialTheme.typography.labelSmall.copy(fontFamily = Vazirmatn),
+                                    color = Oryvex.brand,
+                                )
+                            }
+                        }
+                        for (s in groupServers) {
+                            ServerRow(model, s, null, { onPick(s.id) }, { onMoreServer(s) })
+                        }
+                    }
+                }
+                if (countryFilter == null && filtered.size > PUBLIC_PREVIEW_COUNT) {
                     Spacer(Modifier.height(6.dp))
                     TextButton(onClick = onToggleShowAll, modifier = Modifier.fillMaxWidth()) {
                         Text(
-                            if (showAll) stringResource(R.string.close) else stringResource(R.string.show_all, good.size),
-                            style = MaterialTheme.typography.labelLarge,
+                            if (showAll) stringResource(R.string.close) else stringResource(R.string.show_all, filtered.size),
+                            style = MaterialTheme.typography.labelLarge.copy(fontFamily = Vazirmatn),
                             color = Oryvex.brand,
                         )
                     }
@@ -842,7 +944,7 @@ private fun EmptyServers(model: AppModel, onAdd: () -> Unit, onPublic: () -> Uni
 private fun SheetTitle(title: String, line: String? = null) {
     Column(Modifier.fillMaxWidth().padding(bottom = 8.dp)) {
         Text(title, style = MaterialTheme.typography.titleLarge, maxLines = 1, overflow = TextOverflow.Ellipsis)
-        if (line != null) Text(line, style = MaterialTheme.typography.bodySmall.copy(fontFamily = GeistMono), maxLines = 1, overflow = TextOverflow.Ellipsis)
+        if (line != null) Text(line, style = MaterialTheme.typography.bodySmall.copy(fontFamily = OryvexMonoFont()), maxLines = 1, overflow = TextOverflow.Ellipsis)
     }
 }
 
@@ -868,7 +970,7 @@ private fun RemoveRow(title: String, onRemove: () -> Unit) {
 private fun Fact(label: String, value: String, modifier: Modifier = Modifier, mono: Boolean = false) {
     Column(modifier) {
         Text(label, style = MaterialTheme.typography.bodySmall)
-        Text(value, style = if (mono) MaterialTheme.typography.bodyMedium.copy(fontFamily = GeistMono) else MaterialTheme.typography.titleSmall)
+        Text(value, style = if (mono) MaterialTheme.typography.bodyMedium.copy(fontFamily = OryvexMonoFont()) else MaterialTheme.typography.titleSmall)
     }
 }
 
@@ -991,7 +1093,7 @@ fun EnterLinkDialog(onAdd: (String) -> Unit, onDismiss: () -> Unit) {
                 value = text,
                 onValueChange = { text = it },
                 placeholder = { Text(stringResource(R.string.enter_hint), color = Oryvex.mutedForeground) },
-                textStyle = MaterialTheme.typography.bodyMedium.copy(fontFamily = GeistMono),
+                textStyle = MaterialTheme.typography.bodyMedium.copy(fontFamily = OryvexMonoFont()),
                 minLines = 3,
                 maxLines = 6,
                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Uri),
