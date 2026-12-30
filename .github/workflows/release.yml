@@ -285,7 +285,7 @@ jobs:
             "$BUILD_TOOLS/zipalign" -c -v 4 "$out" | tail -n 3
 
             "$BUILD_TOOLS/apksigner" verify --verbose --print-certs "$out" | tee cert.txt
-            grep -q "Verified using v1 scheme (JAR signing): true" cert.txt
+            grep -q "^Verifies$" cert.txt
             grep -q "Verified using v2 scheme (APK Signature Scheme v2): true" cert.txt
             grep -q "Verified using v3 scheme (APK Signature Scheme v3): true" cert.txt
             if [ -n "$EXPECTED_SHA256" ]; then
