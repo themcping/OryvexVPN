@@ -162,31 +162,48 @@ jobs:
         uses: actions/cache@v4
         with:
           path: .mirror-bin
-          key: mirror-helpers-${{ env.RADIANCE_COMMIT }}-${{ hashFiles('Core/lantern/**', 'Core/free/*.go') }}-v4
+          key: mirror-helpers-${{ env.RADIANCE_COMMIT }}-${{ hashFiles('Core/lantern/**', 'Core/free/*.go') }}-v5
 
-      - name: Build Linux helper binaries if not cached
-        if: steps.helper-cache.outputs.cache-hit != 'true'
+      - name: Build missing Linux helper binaries
         run: |
+          set -e
           mkdir -p .mirror-bin
-          (cd Core/free && CGO_ENABLED=0 GOOS=linux GOARCH=amd64 go build -trimpath -buildvcs=false -ldflags "-s -w -buildid=" -o ../../.mirror-bin/oryvex-free .)
-          rm -rf /tmp/radiance
-          git clone -q https://github.com/getlantern/radiance.git /tmp/radiance
-          git -C /tmp/radiance checkout -q --force "${RADIANCE_COMMIT}"
-          node Core/lantern/radiance/apply.mjs /tmp/radiance
-          mkdir -p /tmp/radiance/cmd/oryvex-lantern
-          cp Core/lantern/*.go /tmp/radiance/cmd/oryvex-lantern/
-          (cd /tmp/radiance && CGO_ENABLED=1 GOOS=linux GOARCH=amd64 go build -tags "${RADIANCE_TAGS}" -trimpath -buildvcs=false -ldflags "-s -w -buildid=" -o "$GITHUB_WORKSPACE/.mirror-bin/oryvex-lantern" ./cmd/oryvex-lantern) || echo "::warning::oryvex-lantern build skipped"
-          chmod +x .mirror-bin/oryvex-free
-          [ -f .mirror-bin/oryvex-lantern ] && chmod +x .mirror-bin/oryvex-lantern || true
+          if [ ! -x .mirror-bin/oryvex-free ]; then
+            echo "Building oryvex-free..."
+            (cd Core/free && CGO_ENABLED=0 GOOS=linux GOARCH=amd64 go build -trimpath -buildvcs=false -ldflags "-s -w -buildid=" -o ../../.mirror-bin/oryvex-free .)
+            chmod +x .mirror-bin/oryvex-free
+          fi
+          if [ ! -x .mirror-bin/oryvex-lantern ]; then
+            echo "Building oryvex-lantern (radiance ${RADIANCE_COMMIT})..."
+            rm -rf /tmp/radiance
+            git clone -q https://github.com/getlantern/radiance.git /tmp/radiance
+            git -C /tmp/radiance checkout -q --force "${RADIANCE_COMMIT}"
+            node Core/lantern/radiance/apply.mjs /tmp/radiance
+            mkdir -p /tmp/radiance/cmd/oryvex-lantern
+            cp Core/lantern/*.go /tmp/radiance/cmd/oryvex-lantern/
+            (cd /tmp/radiance && CGO_ENABLED=1 GOOS=linux GOARCH=amd64 go build -tags "${RADIANCE_TAGS}" -trimpath -buildvcs=false -ldflags "-s -w -buildid=" -o "$GITHUB_WORKSPACE/.mirror-bin/oryvex-lantern" ./cmd/oryvex-lantern)
+            chmod +x .mirror-bin/oryvex-lantern
+          fi
+          ls -lh .mirror-bin/
 
       - name: Probe live Lantern & Free VPN locations
         run: |
           mkdir -p /tmp/lantern-sync /tmp/free-sync
           if [ -x ./.mirror-bin/oryvex-lantern ]; then
-            timeout 100s ./.mirror-bin/oryvex-lantern --list --data /tmp/lantern-sync --timeout 90s > /tmp/lantern-sync/stdout.log 2>&1 || true
+            echo "Probing live Lantern servers & countries..."
+            timeout 110s ./.mirror-bin/oryvex-lantern --list --data /tmp/lantern-sync --timeout 95s > /tmp/lantern-sync/stdout.log 2>&1 || true
+            grep -E "^ORYVEX-LANTERN (PLACES|SERVERS) " /tmp/lantern-sync/stdout.log | head -c 500 || {
+              echo "::warning::No ORYVEX-LANTERN PLACES/SERVERS output; tailing log:"
+              tail -n 30 /tmp/lantern-sync/stdout.log || true
+            }
+            echo ""
+          else
+            echo "::warning::oryvex-lantern binary missing!"
           fi
           for kind in opera veepn onevpn vpngate; do
+            echo "Probing $kind..."
             timeout 45s ./.mirror-bin/oryvex-free "$kind" --locations --dir /tmp/free-sync > "/tmp/free-sync/${kind}.log" 2>&1 || true
+            tail -n 3 "/tmp/free-sync/${kind}.log" || true
           done
 
       - name: Run Mirror sync script

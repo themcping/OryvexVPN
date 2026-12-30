@@ -45,6 +45,38 @@ type place struct {
 	Name    string `json:"name"`
 }
 
+type mirrorServer struct {
+	Tag         string `json:"tag"`
+	Type        string `json:"type"`
+	CountryCode string `json:"countryCode"`
+	Country     string `json:"country"`
+	City        string `json:"city,omitempty"`
+}
+
+func mirrorServers(list []*servers.Server) []mirrorServer {
+	out := make([]mirrorServer, 0, len(list))
+	for _, s := range list {
+		code := strings.ToUpper(strings.TrimSpace(s.Location.CountryCode))
+		if code == "" {
+			continue
+		}
+		out = append(out, mirrorServer{
+			Tag:         s.Tag,
+			Type:        "lantern",
+			CountryCode: code,
+			Country:     s.Location.Country,
+			City:        s.Location.City,
+		})
+	}
+	sort.Slice(out, func(i, j int) bool {
+		if out[i].CountryCode != out[j].CountryCode {
+			return out[i].CountryCode < out[j].CountryCode
+		}
+		return out[i].Tag < out[j].Tag
+	})
+	return out
+}
+
 // lanternServers waits for Lantern's own servers, from its last saved list or a fresh one.
 func lanternServers(ctx context.Context, be *backend.LocalBackend) []*servers.Server {
 	for {
@@ -136,11 +168,14 @@ func main() {
 
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt)
 	defer stop()
-	// Bridge keeps stdin open; when Bridge goes, so does this.
-	go func() {
-		_, _ = io.Copy(io.Discard, os.Stdin)
-		stop()
-	}()
+	// In tunnel mode, OryvexVPN keeps stdin open; when it exits, so does this.
+	// In --list mode (e.g. CI/Mirror sync), stdin is often /dev/null (immediate EOF), so do not cancel ctx.
+	if !*list {
+		go func() {
+			_, _ = io.Copy(io.Discard, os.Stdin)
+			stop()
+		}()
+	}
 
 	// On a computer radiance keeps a device id of its own in the data folder. On Android it expects the
 	// app to give one, and without it Lantern refuses every request ("request missing Device ID"), so
@@ -172,6 +207,9 @@ func main() {
 	own := lanternServers(cctx, be)
 	if found, err := json.Marshal(places(own)); err == nil && len(own) > 0 {
 		fmt.Printf("ORYVEX-LANTERN PLACES %s\n", found)
+	}
+	if srvJson, err := json.Marshal(mirrorServers(own)); err == nil && len(own) > 0 {
+		fmt.Printf("ORYVEX-LANTERN SERVERS %s\n", srvJson)
 	}
 	if *list {
 		if len(own) == 0 {

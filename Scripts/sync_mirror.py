@@ -129,6 +129,7 @@ def sync_lantern() -> dict[str, int]:
     """Read live Lantern servers.json & BRIDGE-LANTERN PLACES from radiance probe."""
     ts = now_iso()
     places_list: list[dict] = []
+    raw_servers: list[dict] = []
     stdout_log = LANTERN_SYNC_DIR / "stdout.log"
     if stdout_log.exists():
         for line in stdout_log.read_text(encoding="utf-8", errors="replace").splitlines():
@@ -139,10 +140,15 @@ def sync_lantern() -> dict[str, int]:
                         places_list = parsed
                 except Exception as exc:
                     print(f"[warn] lantern places parse error: {exc}", file=sys.stderr)
-
-    raw_servers: list[dict] = []
+            elif line.startswith("ORYVEX-LANTERN SERVERS ") or line.startswith("BRIDGE-LANTERN SERVERS "):
+                try:
+                    parsed = json.loads(line.split(" SERVERS ", 1)[1].strip())
+                    if isinstance(parsed, list) and parsed:
+                        raw_servers.extend([x for x in parsed if isinstance(x, dict)])
+                except Exception as exc:
+                    print(f"[warn] lantern servers stdout parse error: {exc}", file=sys.stderr)
     servers_file = LANTERN_SYNC_DIR / "servers.json"
-    if servers_file.exists():
+    if not raw_servers and servers_file.exists():
         try:
             sdata = json.loads(servers_file.read_text(encoding="utf-8"))
             if isinstance(sdata, dict):
@@ -182,7 +188,7 @@ def sync_lantern() -> dict[str, int]:
             entry = country_counts.setdefault(code, {"code": code, "country": code, "name": city or country_name or code, "countryName": country_name or code, "servers": 0})
             entry["servers"] += 1
         if tag or addr or code:
-            item = {"tag": tag, "type": proto, "countryCode": code, "country": country_name, "city": city}
+            item = {"tag": tag, "type": proto or "lantern", "countryCode": code, "country": country_name, "city": city}
             if addr:
                 item["server"] = addr
             if port:
