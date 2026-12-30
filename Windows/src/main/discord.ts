@@ -229,7 +229,7 @@ export class DiscordPresence {
       if (!sock) return { ok: false, errorCode: 'discord_not_running', error: 'Discord desktop app is not running' }
       return await new Promise((resolve) => {
         let settled = false
-        let buf = Buffer.alloc(0)
+        let buf: Buffer = Buffer.alloc(0)
         const done = (res: { ok: boolean; username?: string; error?: string; errorCode?: string }) => {
           if (settled) return
           settled = true

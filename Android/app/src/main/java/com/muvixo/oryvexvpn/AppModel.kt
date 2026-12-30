@@ -132,6 +132,12 @@ class AppModel(context: Context) {
     var realConnectivity by mutableStateOf(store.realConnectivity)
         private set
     var detailedLog by mutableStateOf(store.detailedLog)
+    var enableIpv6 by mutableStateOf(store.enableIpv6)
+        private set
+    var autoConnect by mutableStateOf(store.autoConnect)
+        private set
+    var showSpeedNotif by mutableStateOf(store.showSpeedNotif)
+        private set
     var remoteShare by mutableStateOf(store.remoteShare)
     var activeAlert by mutableStateOf<DiagnosticAlert?>(null)
     private var lastAlertError: String? = null
@@ -1287,7 +1293,8 @@ class AppModel(context: Context) {
         val (kinds, one) = synchronized(wayTestLock) {
             if (tester != null || status != VpnState.Status.Stopped) return
             val k = ways.filter { (it != WayKind.Firefox || foxAccounts?.any { a -> a.ready } == true) && (it != WayKind.Proton || protonUser != null) }
-            val t = WayTester(app, waysLog) { cur -> ui { if (tester === cur || tester != null) wayTest = cur } }
+            lateinit var t: WayTester
+            t = WayTester(app, waysLog) { cur -> ui { if (tester === t) wayTest = cur } }
             tester = t
             k to t
         }
@@ -1675,7 +1682,7 @@ class AppModel(context: Context) {
     fun changeEnableIpv6(on: Boolean) {
         enableIpv6 = on
         store.enableIpv6 = on
-        if (running) restart()
+        noteReconnect()
     }
 
     fun changeAutoConnect(on: Boolean) {
@@ -1704,7 +1711,7 @@ class AppModel(context: Context) {
         autoConnect = store.autoConnect
         showSpeedNotif = store.showSpeedNotif
         remoteShare = store.remoteShare
-        if (running) restart()
+        noteReconnect()
     }
 
     fun changeDetailedLog(on: Boolean) {

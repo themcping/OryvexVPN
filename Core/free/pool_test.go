@@ -58,7 +58,7 @@ func (n *shortNetwork) Servers(_ context.Context, region string) ([]Server, erro
 	if s := n.has[region]; len(s) > 0 {
 		return s, nil
 	}
-	return nil, &apiError{"No Available Proxies for Region (801)"}
+	return nil, &apiError{code: "801", text: "No Available Proxies for Region (801)"}
 }
 func (n *shortNetwork) Renew(s Server) Server {
 	s.Password = n.password

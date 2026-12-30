@@ -287,17 +287,19 @@ class OryvexVpnService : VpnService(), PlatformInterface, CommandServerHandler {
             VpnState.set(VpnState.Status.Running)
             runCatching {
                 val stRun = Store(this)
-                val srvRun = stRun.selected?.let { id -> stRun.profiles.firstOrNull { it.id == id } }
+                val selId = stRun.selected
+                val srvRun = stRun.servers.firstOrNull { it.id == selId }
+                val wayKind = Ways.kindOf(selId)
                 val protoName = when {
-                    srvRun == null -> "WARP"
-                    srvRun.kind.name.contains("WARP", ignoreCase = true) -> "WARP"
-                    else -> srvRun.kind.name
+                    wayKind != null -> wayKind.name
+                    srvRun != null -> srvRun.link.substringBefore("://", "VPN").uppercase()
+                    else -> "WARP"
                 }
                 DiscordRpcManager.updatePresence(
                     this,
                     DiscordRpcManager.PresenceSnapshot(
                         state = "connected",
-                        serverName = srvRun?.name ?: "Free WARP",
+                        serverName = srvRun?.name ?: wayKind?.name ?: "Free WARP",
                         countryCode = warp?.exit,
                         protocol = protoName,
                         mode = if (stRun.perApp) "Per-App" else "Full VPN",
