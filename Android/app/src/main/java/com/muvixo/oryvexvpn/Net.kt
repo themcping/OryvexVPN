@@ -79,12 +79,28 @@ object Net {
         return took
     }
 
-    /** The country Cloudflare sees a request through this port come from. */
-    fun countryThroughSocks(port: Int, timeoutMs: Int = 8_000): String? = overSocks(port, "www.cloudflare.com", timeoutMs) { s, left ->
-        s.outputStream.write("GET /cdn-cgi/trace HTTP/1.1\r\nHost: www.cloudflare.com\r\nUser-Agent: OryvexVPN\r\nConnection: close\r\n\r\n".toByteArray())
-        s.outputStream.flush()
-        left()
-        Regex("(?m)^loc=([A-Z]{2})$").find(readLimited(s.inputStream).replace("\r", ""))?.groupValues?.get(1)
+    /**
+     * The country traffic through this SOCKS port leaves from.
+     * Falls back across Cloudflare trace, api.country.is, ipwho.is, and ipinfo.io so Tor
+     * (which Cloudflare tags as "T1") and slow Psiphon exits still resolve a real ISO-2 country.
+     */
+    fun countryThroughSocks(port: Int, timeoutMs: Int = 10_000): String? {
+        fun validIso(raw: String?): String? {
+            val code = raw?.trim()?.uppercase() ?: return null
+            return code.takeIf { it.length == 2 && it.all { c -> c in 'A'..'Z' } && it != "XX" && it != "T1" }
+        }
+        fun ask(host: String, path: String, parse: (String) -> String?): String? = overSocks(port, host, timeoutMs) { s, left ->
+            s.outputStream.write("GET $path HTTP/1.1\r\nHost: $host\r\nUser-Agent: OryvexVPN\r\nAccept: */*\r\nConnection: close\r\n\r\n".toByteArray())
+            s.outputStream.flush()
+            left()
+            val raw = readLimited(s.inputStream).replace("\r", "")
+            val body = raw.substringAfter("\n\n", raw)
+            validIso(parse(body))
+        }
+        return ask("www.cloudflare.com", "/cdn-cgi/trace") { b -> Regex("(?m)^loc=([A-Za-z0-9]{2})$").find(b)?.groupValues?.get(1) }
+            ?: ask("api.country.is", "/") { b -> Regex("\"country\"\s*:\s*\"([A-Za-z]{2})\"").find(b)?.groupValues?.get(1) }
+            ?: ask("ipwho.is", "/") { b -> Regex("\"country_code\"\s*:\s*\"([A-Za-z]{2})\"").find(b)?.groupValues?.get(1) }
+            ?: ask("ipinfo.io", "/country") { b -> Regex("(?m)^([A-Za-z]{2})$").find(b.trim())?.groupValues?.get(1) }
     }
 
     /** Download speed through this port in Mbps: at most `bytes`, for at most `forMs`. Null when nothing came. */

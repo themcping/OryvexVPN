@@ -361,6 +361,10 @@ export interface Settings {
   mode: ConnectionMode
   /** Pro / Advanced path editing mode on the Dashboard. */
   proMode?: boolean
+  /** Optional custom Mirror base URL (overrides GitHub raw Mirror). */
+  mirrorUrl?: string
+  /** Automatically sync Mirror lists on startup (default true). */
+  mirrorAutoSync?: boolean
   /** Send Iranian sites (.ir, geosite-ir, geoip-ir) direct instead of through the VPN. */
   bypassIran: boolean
   /** Send Russian sites (.ru, .su, .рф, geosite-category-ru, geoip-ru) direct. Off by default. */

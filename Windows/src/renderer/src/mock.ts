@@ -827,6 +827,8 @@ export function createMockOryvex(): OryvexApi {
     winIsMaximized: async () => false,
     cfScanStart: async () => [],
     cfScanStop: async () => true,
+    mirrorManifest: async () => null,
+    mirrorSync: async () => ({ ok: true, syncedFiles: 7, totalFiles: 7, syncedAt: Date.now(), sourceUsed: 'https://raw.githubusercontent.com/TheMcPing/OryvexVPN/main/Mirror' }),
     cfApplyIp: async () => ({} as any),
     onCfScanProgress: () => () => undefined,
     mirrorManifest: async () => null,

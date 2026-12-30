@@ -860,7 +860,7 @@ export class Core extends EventEmitter {
       let stalls: number[] = []
       const abroad = opts.fresh || method !== 'h3' ? undefined : this.handoff
       const handoff = opts.firefox?.use === 'start' ? { proxyPort: opts.firefox.port } : abroad
-      const adv = this.advancedSettings
+      const adv = this.settings
       const advNoize = adv?.warpNoizeProfile && adv.warpNoizeProfile !== 'auto' ? adv.warpNoizeProfile : undefined
       const effectiveNoize = opts.noize ?? advNoize
       const effectiveEch = Boolean(adv?.warpEch)
@@ -2077,7 +2077,7 @@ export class Core extends EventEmitter {
     await this.ensureWarpAccount(stopped)
     const net = await currentNetwork(this.paths.hello)
     const state = this.readWarpState()
-    const prefMode = this.advancedSettings?.warpMode ?? 'auto'
+    const prefMode = this.settings?.warpMode ?? 'auto'
     const baseMethods: WarpMethod[] = ['h2-hidden', 'h2', 'h2-fragment', 'h3']
     const methods: WarpMethod[] =
       prefMode === 'gool' ? ['gool', 'h2']
@@ -2089,7 +2089,7 @@ export class Core extends EventEmitter {
       : prefMode === 'h2_hidden' ? ['h2-hidden', 'h2']
       : prefMode === 'wireguard' ? ['wireguard']
       : baseMethods
-    const all = this.readyMethods([...new Set([...methods, 'wireguard'])])
+    const all = this.readyMethods([...new Set<WarpMethod>([...methods, 'wireguard'])])
     // Two hops are for an exit outside Iran, not for the fastest way.
     const known = [this.apartWay, fastWay(state, net), knownWay(state, net, all)].filter((w, i, ways) => !!w && all.includes(w.method) && !this.isChoked(w) && ways.findIndex((x) => x?.peer === w.peer && x?.method === w.method) === i) as WarpWay[]
     let won: WarpWinner | undefined
@@ -2141,7 +2141,7 @@ export class Core extends EventEmitter {
       }
       if (!won && !stopped()) {
         // Engage Aether's native built-in thorough endpoint scanner (--scan thorough --no-quick-reconnect --noize gfw) before giving up on via-WARP chaining.
-        const deepNoize = this.advancedSettings?.warpNoizeProfile && this.advancedSettings.warpNoizeProfile !== 'auto' ? this.advancedSettings.warpNoizeProfile : 'gfw'
+        const deepNoize = this.settings?.warpNoizeProfile && this.settings.warpNoizeProfile !== 'auto' ? this.settings.warpNoizeProfile : 'gfw'
         this.log(`Free WARP (via-WARP chain): fast gateways did not answer; engaging Aether built-in thorough scanner (--scan thorough --no-quick-reconnect --noize ${deepNoize})`)
         const deepMethods: WarpMethod[] = [...new Set([...methods, 'h2', 'h2-fragment', 'h3', 'wireguard'])] as WarpMethod[]
         const deepOpts: WarpLaunch = { ...opts, peer: undefined, fresh: true, scanMode: 'thorough', noize: deepNoize, timeoutMs: WARP_ATTEMPT_MS + 30_000 }

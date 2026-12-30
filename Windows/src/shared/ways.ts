@@ -1,3 +1,5 @@
+import { normalizeLocationCode } from './countries'
+import { PSIPHON_REGIONS } from './types'
 // The free ways in that Bridge can open, alone or one inside another (a combined tunnel).
 // Shared by the main process, which opens them, and the window, which draws them.
 
@@ -293,6 +295,26 @@ export function wayScore(t: WayTry): number {
   const open = t.sites?.length ? t.sites.reduce((n, s) => n + (s.state === 'ok' ? 1 : s.state === 'refused' ? 0.3 : 0), 0) / t.sites.length : 1
   const kept = t.probes ? 1 - (t.lost ?? 0) / t.probes : 1
   return (speed / (1 + (t.pingMs + (t.jitterMs ?? 0)) / 400)) * open * kept ** 3 * (t.udp ? 1.2 : 1)
+}
+
+const OPERA_AM_COUNTRIES = new Set(['US', 'CA', 'MX', 'BR', 'AR', 'CL', 'CO', 'PE', 'UY', 'EC', 'VE', 'PA', 'CR', 'DO', 'PR'])
+const OPERA_AS_COUNTRIES = new Set(['SG', 'JP', 'KR', 'HK', 'TW', 'IN', 'AU', 'NZ', 'TH', 'VN', 'MY', 'ID', 'PH', 'AE', 'IL', 'TR', 'KZ', 'PK', 'BD'])
+
+/**
+ * Maps a measured 2-letter ISO exit country (e.g. "NL", "GB", "DE") into the canonical
+ * selectable location code for `kind`, matching `offered` server places when available.
+ */
+export function resolveExitLocation(kind: WayKind, exitCountry?: string, offered?: ReadonlyArray<{ code: string; country?: string }>): string | undefined {
+  const iso = String(exitCountry ?? '').trim().toUpperCase()
+  if (!/^[A-Z]{2}$/.test(iso) || iso === 'XX' || iso === 'T1') return undefined
+  if (kind === 'warp' || kind === 'server') return undefined
+  if (kind === 'opera') return OPERA_AM_COUNTRIES.has(iso) ? 'AM' : OPERA_AS_COUNTRIES.has(iso) ? 'AS' : 'EU'
+  if (kind === 'psiphon') return PSIPHON_REGIONS.includes(iso) ? iso : undefined
+  if (offered && offered.length > 0) {
+    const matched = offered.find((p) => p.country?.toUpperCase() === iso) ?? offered.find((p) => p.code.toUpperCase() === iso)
+    if (matched) return normalizeLocationCode(kind, matched.code)
+  }
+  return normalizeLocationCode(kind, iso)
 }
 
 /** The index of the best way that held, or undefined when none did. */

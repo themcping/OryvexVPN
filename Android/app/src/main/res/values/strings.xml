@@ -637,4 +637,18 @@
     <string name="adv_opt_auto">Auto</string>
     <string name="adv_opt_off">Off</string>
     <string name="adv_opt_dual">Dual Stack</string>
+    <string name="test_dynamic_exit">Dynamic exit</string>
+    <string name="retry">Retry</string>
+    <string name="mirror_settings_title">Mirror Sync &amp; Updates</string>
+    <string name="mirror_settings_hint">Configure mirror URL and update server &amp; country lists</string>
+    <string name="mirror_settings_desc">OryvexVPN syncs Psiphon countries, WARP endpoints, SNI lists, Tor bridges, and public configs from Mirror.</string>
+    <string name="mirror_auto_sync">Auto-sync Mirror on startup</string>
+    <string name="mirror_auto_sync_hint">Automatically refresh Mirror lists in the background</string>
+    <string name="mirror_custom_url">Custom Mirror Base URL (optional)</string>
+    <string name="mirror_reset_default">Reset Default</string>
+    <string name="mirror_sync_now">Sync &amp; Update Mirror Now</string>
+    <string name="mirror_syncing">Syncing Mirror…</string>
+    <string name="mirror_last_sync">Last synced: %1$s</string>
+    <string name="mirror_sync_failed">Mirror sync failed: %1$s</string>
+    <string name="mirror_save">Save</string>
 </resources>

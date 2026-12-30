@@ -258,18 +258,46 @@ object Ways {
             }
             WayKind.Lantern, WayKind.Psiphon, WayKind.Proton, WayKind.Tor, WayKind.VpnGate, WayKind.Firefox -> {
                 if (trimmed.length == 2 && trimmed.all { it.isLetter() }) return trimmed.uppercase()
-                val guessed = Regions.guessCountry(trimmed)
+                val guessed = Regions.guess(trimmed)
                 if (!guessed.isNullOrEmpty()) guessed.uppercase() else trimmed.uppercase()
             }
             WayKind.VeePN, WayKind.OneVPN -> {
                 if (trimmed.length == 2 && trimmed.all { it.isLetter() }) return trimmed.uppercase()
-                val guessed = Regions.guessCountry(trimmed)
+                val guessed = Regions.guess(trimmed)
                 if (!guessed.isNullOrEmpty() && !trimmed.contains("-") && !trimmed.contains("_") && trimmed.any { it.code > 127 || it == ' ' }) {
                     guessed.uppercase()
                 } else {
                     trimmed
                 }
             }
+        }
+    }
+
+    private val OPERA_AM_COUNTRIES = setOf("US", "CA", "MX", "BR", "AR", "CL", "CO", "PE", "UY", "EC", "VE", "PA", "CR", "DO", "PR")
+    private val OPERA_AS_COUNTRIES = setOf("SG", "JP", "KR", "HK", "TW", "IN", "AU", "NZ", "TH", "VN", "MY", "ID", "PH", "AE", "IL", "TR", "KZ", "PK", "BD")
+
+    /**
+     * Maps a measured 2-letter ISO exit country (e.g. "NL", "GB", "DE") into the canonical
+     * selectable location code for `kind`, matching `offered` server places when available.
+     */
+    fun resolveExitLocation(kind: WayKind, exitCountry: String?, offered: List<WayPlace> = emptyList()): String {
+        val iso = exitCountry?.trim()?.uppercase().orEmpty()
+        if (iso.length != 2 || !iso.all { it in 'A'..'Z' } || iso == "XX" || iso == "T1") return ""
+        return when (kind) {
+            // WARP alone has no fixed country picker (warpLocation routes WARP through Psiphon).
+            WayKind.Warp -> ""
+            WayKind.Opera -> when (iso) {
+                in OPERA_AM_COUNTRIES -> "AM"
+                in OPERA_AS_COUNTRIES -> "AS"
+                else -> "EU"
+            }
+            WayKind.Psiphon -> if (iso in Warp.PSIPHON_REGIONS) iso else ""
+            WayKind.OneVPN, WayKind.VeePN, WayKind.VpnGate, WayKind.Lantern, WayKind.Proton -> {
+                val matched = offered.firstOrNull { it.country.equals(iso, ignoreCase = true) }
+                    ?: offered.firstOrNull { it.code.equals(iso, ignoreCase = true) }
+                if (matched != null) normalizeLocation(kind, matched.code) else normalizeLocation(kind, iso)
+            }
+            WayKind.Tor, WayKind.Firefox -> normalizeLocation(kind, iso)
         }
     }
 }

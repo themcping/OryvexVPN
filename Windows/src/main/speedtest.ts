@@ -528,15 +528,22 @@ export async function quickUp(port: number, bytes = QUICK_UP_BYTES, deadlineMs =
 export async function quickExit(port: number): Promise<string | undefined> {
   const ask = async (host: string, path: string, read: (body: string) => string | undefined) => {
     let text = ''
-    await quickSocket(port, host, (s) => s.write(`GET ${path} HTTP/1.1\r\nHost: ${host}\r\nUser-Agent: OryvexVPN\r\nAccept: */*\r\nConnection: close\r\n\r\n`), (d) => (text += d.toString('latin1')), 6000)
-    const code = read(text)
-    return code && /^[A-Za-z]{2}$/.test(code) && code.toUpperCase() !== 'XX' ? code.toUpperCase() : undefined
+    await quickSocket(port, host, (s) => s.write(`GET ${path} HTTP/1.1\r\nHost: ${host}\r\nUser-Agent: OryvexVPN\r\nAccept: */*\r\nConnection: close\r\n\r\n`), (d) => (text += d.toString('latin1')), 8000)
+    const body = text.includes('\r\n\r\n') ? text.slice(text.indexOf('\r\n\r\n') + 4) : text
+    const code = read(body)?.trim().toUpperCase()
+    return code && /^[A-Z]{2}$/.test(code) && code !== 'XX' && code !== 'T1' ? code : undefined
   }
   const trace = () => ask('www.cloudflare.com', '/cdn-cgi/trace', (b) => b.match(/^loc=(\w+)/m)?.[1])
   const country = () => ask('api.country.is', '/', (b) => b.match(/"country"\s*:\s*"(\w+)"/)?.[1])
   // For Tor, whose exits Cloudflare calls "T1" and the second one often refuses.
   const who = () => ask('ipwho.is', '/', (b) => b.match(/"country_code"\s*:\s*"(\w+)"/)?.[1])
-  return (await withDeadline(trace()).catch(() => undefined)) ?? (await withDeadline(country()).catch(() => undefined)) ?? (await withDeadline(who()).catch(() => undefined))
+  const ipinfo = () => ask('ipinfo.io', '/country', (b) => b.trim().match(/^([A-Za-z]{2})$/m)?.[1])
+  return (
+    (await withDeadline(trace(), 10000).catch(() => undefined)) ??
+    (await withDeadline(country(), 10000).catch(() => undefined)) ??
+    (await withDeadline(who(), 10000).catch(() => undefined)) ??
+    (await withDeadline(ipinfo(), 10000).catch(() => undefined))
+  )
 }
 
 /** A server that accepts the local connection and then says nothing must not hold up the test. */

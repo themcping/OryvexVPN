@@ -634,4 +634,18 @@
     <string name="adv_opt_auto">Авто</string>
     <string name="adv_opt_off">Выкл</string>
     <string name="adv_opt_dual">Двойной стек</string>
+    <string name="test_dynamic_exit">Динамический выход</string>
+    <string name="retry">Повторить</string>
+    <string name="mirror_settings_title">Синхронизация и обновление Mirror</string>
+    <string name="mirror_settings_hint">Настройка URL Mirror и обновление списков серверов и стран</string>
+    <string name="mirror_settings_desc">OryvexVPN загружает страны Psiphon, эндпоинты WARP, списки SNI, мосты Tor и публичные конфиги из Mirror.</string>
+    <string name="mirror_auto_sync">Автосинхронизация Mirror при запуске</string>
+    <string name="mirror_auto_sync_hint">Автоматически обновлять списки Mirror в фоне</string>
+    <string name="mirror_custom_url">Пользовательский базовый URL Mirror (необязательно)</string>
+    <string name="mirror_reset_default">Сбросить</string>
+    <string name="mirror_sync_now">Синхронизировать и обновить Mirror</string>
+    <string name="mirror_syncing">Синхронизация Mirror…</string>
+    <string name="mirror_last_sync">Последняя синхронизация: %1$s</string>
+    <string name="mirror_sync_failed">Ошибка синхронизации Mirror: %1$s</string>
+    <string name="mirror_save">Сохранить</string>
 </resources>

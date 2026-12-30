@@ -38,6 +38,7 @@ import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
+import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
@@ -319,7 +320,7 @@ private fun LinkRow(icon: ImageVector, title: String, line: String?, value: Stri
     }
 }
 
-private enum class SettingsSheet { Language, Credits, Privacy, RemoteShare, Themes, Advanced, CfScanner }
+private enum class SettingsSheet { Language, Credits, Privacy, RemoteShare, Themes, Advanced, CfScanner, Mirror }
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -377,12 +378,14 @@ fun SettingsPage(model: AppModel, onOpenApps: () -> Unit) {
             SetGroup(stringResource(R.string.appearance)) {
                 LinkRow(Icons.Languages, stringResource(R.string.language), null, languages.getValue(chosenLanguage)) { sheet = SettingsSheet.Language }
                 HorizontalDivider(color = Oryvex.border)
-                val themeTitle = OryvexThemes.byId(OryvexPrefs.currentThemeId).let { if (com.muvixo.oryvexvpn.PersianDigits.isPersian()) it.nameFa else it.nameEn }
+                val themeTitle = OryvexThemes.byId(OryvexPrefs.currentThemeId).let { if (com.muvixo.oryvexvpn.PersianDigits.isPersian()) it.nameFa else it.name }
                 LinkRow(Icons.Sparkles, stringResource(R.string.settings_color_theme), null, themeTitle) { sheet = SettingsSheet.Themes }
                 HorizontalDivider(color = Oryvex.border)
                 LinkRow(Icons.SlidersHorizontal, stringResource(R.string.adv_settings_title), stringResource(R.string.settings_advanced_hint)) { sheet = SettingsSheet.Advanced }
                 HorizontalDivider(color = Oryvex.border)
                 LinkRow(Icons.Zap, stringResource(R.string.cf_scanner_title), stringResource(R.string.settings_cf_scanner_hint)) { sheet = SettingsSheet.CfScanner }
+                HorizontalDivider(color = Oryvex.border)
+                LinkRow(Icons.RefreshCw, stringResource(R.string.mirror_settings_title), stringResource(R.string.mirror_settings_hint)) { sheet = SettingsSheet.Mirror }
             }
             SetGroup(stringResource(R.string.about)) {
                 LinkRow(Icons.Info, stringResource(R.string.version, BuildConfig.VERSION_NAME), stringResource(R.string.licenses)) { sheet = SettingsSheet.Credits }
@@ -441,8 +444,111 @@ fun SettingsPage(model: AppModel, onOpenApps: () -> Unit) {
                 SettingsSheet.Themes -> OryvexThemePickerSheet(onDismiss = { sheet = null })
             SettingsSheet.Advanced -> AdvancedSettingsSheet(onDismiss = { sheet = null })
             SettingsSheet.CfScanner -> CfScannerSheet(onApplyIp = { ip -> OryvexPrefs.setStr(ctx, "custom_cf_ip", ip) }, onDismiss = { sheet = null })
+            SettingsSheet.Mirror -> MirrorSettingsSheet(onDismiss = { sheet = null })
             SettingsSheet.RemoteShare -> Unit
             }
         }
+    }
+}
+
+@Composable
+private fun MirrorSettingsSheet(onDismiss: () -> Unit) {
+    val ctx = androidx.compose.ui.platform.LocalContext.current
+    var customUrl by remember { mutableStateOf(com.muvixo.oryvexvpn.MirrorClient.getCustomBaseUrl(ctx)) }
+    var autoSync by remember { mutableStateOf(com.muvixo.oryvexvpn.MirrorClient.isAutoSync(ctx)) }
+    var syncing by remember { mutableStateOf(false) }
+    var statusText by remember {
+        mutableStateOf(
+            com.muvixo.oryvexvpn.MirrorClient.getLastSyncAt(ctx).let { ts ->
+                if (ts > 0L) {
+                    val count = com.muvixo.oryvexvpn.MirrorClient.getSyncedCount(ctx)
+                    val ago = android.text.format.DateUtils.getRelativeTimeSpanString(ts, System.currentTimeMillis(), android.text.format.DateUtils.MINUTE_IN_MILLIS)
+                    "$count · $ago"
+                } else ""
+            },
+        )
+    }
+    var syncError by remember { mutableStateOf<String?>(null) }
+
+    Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        Text(stringResource(R.string.mirror_settings_title), style = MaterialTheme.typography.titleLarge)
+        Text(stringResource(R.string.mirror_settings_desc), style = MaterialTheme.typography.bodySmall, color = Oryvex.mutedForeground)
+
+        ToggleRow(
+            Icons.RefreshCw,
+            stringResource(R.string.mirror_auto_sync),
+            stringResource(R.string.mirror_auto_sync_hint),
+            autoSync,
+            {
+                autoSync = it
+                com.muvixo.oryvexvpn.MirrorClient.setAutoSync(ctx, it)
+            },
+        )
+
+        OutlinedTextField(
+            value = customUrl,
+            onValueChange = { customUrl = it },
+            label = { Text(stringResource(R.string.mirror_custom_url)) },
+            placeholder = { Text(com.muvixo.oryvexvpn.MirrorClient.MIRROR_BASE, maxLines = 1, overflow = TextOverflow.Ellipsis) },
+            singleLine = true,
+            modifier = Modifier.fillMaxWidth(),
+        )
+
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            OutlineButton(
+                stringResource(R.string.mirror_reset_default),
+                {
+                    customUrl = ""
+                    com.muvixo.oryvexvpn.MirrorClient.setCustomBaseUrl(ctx, "")
+                },
+                Modifier.weight(1f),
+            )
+            PrimaryButton(
+                stringResource(R.string.mirror_save),
+                {
+                    com.muvixo.oryvexvpn.MirrorClient.setCustomBaseUrl(ctx, customUrl)
+                },
+                Modifier.weight(1f),
+            )
+        }
+
+        if (statusText.isNotEmpty()) {
+            Text(
+                stringResource(R.string.mirror_last_sync, statusText),
+                style = MaterialTheme.typography.bodySmall,
+                color = Oryvex.success,
+            )
+        }
+        syncError?.let { err ->
+            Text(
+                stringResource(R.string.mirror_sync_failed, err),
+                style = MaterialTheme.typography.bodySmall,
+                color = Oryvex.destructive,
+            )
+        }
+
+        PrimaryButton(
+            if (syncing) stringResource(R.string.mirror_syncing) else stringResource(R.string.mirror_sync_now),
+            {
+                if (syncing) return@PrimaryButton
+                com.muvixo.oryvexvpn.MirrorClient.setCustomBaseUrl(ctx, customUrl)
+                syncing = true
+                syncError = null
+                Thread {
+                    val res = com.muvixo.oryvexvpn.MirrorClient.syncAll(ctx)
+                    android.os.Handler(android.os.Looper.getMainLooper()).post {
+                        syncing = false
+                        if (res.ok) {
+                            statusText = "${res.syncedFiles}/${res.totalFiles}" + (if (res.manifestUpdatedAt.isNotEmpty()) " · ${res.manifestUpdatedAt.take(16).replace('T', ' ')}" else "")
+                        } else {
+                            syncError = res.error ?: "Failed"
+                        }
+                    }
+                }.start()
+            },
+            Modifier.fillMaxWidth(),
+            icon = Icons.RefreshCw,
+            enabled = !syncing,
+        )
     }
 }

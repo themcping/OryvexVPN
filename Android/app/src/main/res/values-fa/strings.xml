@@ -637,4 +637,18 @@
     <string name="adv_opt_auto">خودکار</string>
     <string name="adv_opt_off">خاموش</string>
     <string name="adv_opt_dual">دوگانه (Dual)</string>
+    <string name="test_dynamic_exit">خروج خودکار</string>
+    <string name="retry">تلاش مجدد</string>
+    <string name="mirror_settings_title">همگام‌سازی و آپدیت Mirror</string>
+    <string name="mirror_settings_hint">تنظیم آدرس Mirror و بروزرسانی لیست سرورها و کشورها</string>
+    <string name="mirror_settings_desc">اوریوکس وی‌پی‌ان لیست کشورهای Psiphon، اندپوینت‌های WARP، لیست SNI، پل‌های Tor و کانفیگ‌های عمومی را از Mirror دریافت می‌کند.</string>
+    <string name="mirror_auto_sync">همگام‌سازی خودکار Mirror هنگام اجرا</string>
+    <string name="mirror_auto_sync_hint">بروزرسانی خودکار لیست‌های Mirror در پس‌زمینه</string>
+    <string name="mirror_custom_url">آدرس پایه Mirror سفارشی (اختیاری)</string>
+    <string name="mirror_reset_default">بازنشانی پیش‌فرض</string>
+    <string name="mirror_sync_now">همگام‌سازی و آپدیت Mirror</string>
+    <string name="mirror_syncing">در حال همگام‌سازی Mirror…</string>
+    <string name="mirror_last_sync">آخرین همگام‌سازی: %1$s</string>
+    <string name="mirror_sync_failed">خطا در همگام‌سازی Mirror: %1$s</string>
+    <string name="mirror_save">ذخیره</string>
 </resources>

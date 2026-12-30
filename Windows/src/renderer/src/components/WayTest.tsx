@@ -1,14 +1,13 @@
 // The Servers page's full test: every way in, opened on the user's own internet, and the best one picked.
 import { useEffect, useState } from 'react'
-import { ChevronDown, LoaderCircle, Phone, Play, Square } from 'lucide-react'
+import { ChevronDown, Globe, LoaderCircle, Phone, Play, Square } from 'lucide-react'
 import type { ServerProfile } from '../../../shared/types'
-import { wayScore, type FreeKind, type Hop, type WayTest, type WayTry } from '../../../shared/ways'
+import { resolveExitLocation, wayScore, type FreeKind, type Hop, type PlacesKind, type WayTest, type WayTry } from '../../../shared/ways'
 import { api, type PageProps } from '../App'
 import { ago } from '../format'
 import { cn } from '@/lib/utils'
-import { t } from '@/i18n'
-import { toLocalizedDigits } from '@/i18n'
-import { RoundFlag } from '@/components/common'
+import { t, toLocalizedDigits } from '@/i18n'
+import { countryName, RoundFlag } from '@/components/common'
 import { hopName, HopsLabel, PathDiagram, WayIcon } from '@/components/Ways'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
@@ -111,7 +110,20 @@ function TryRow({ x, best, confirmed, connected, servers, onUse }: { x: WayTry; 
             </TooltipTrigger>
             <TooltipContent>{t('Download and upload, in Mbps')}</TooltipContent>
           </Tooltip>
-          <span className="w-4">{x.exit && <RoundFlag code={x.exit} className="size-4" />}</span>
+          <Tooltip>
+            <TooltipTrigger asChild>
+              <span className="inline-flex size-4 shrink-0 items-center justify-center">
+                {x.exit ? (
+                  <RoundFlag code={x.exit} className="size-4" />
+                ) : (
+                  <span className="bg-card border-border text-muted-foreground inline-flex size-4 items-center justify-center rounded-full border">
+                    <Globe className="size-2.5" />
+                  </span>
+                )}
+              </span>
+            </TooltipTrigger>
+            <TooltipContent>{x.exit ? countryName(x.exit) || x.exit : t('Dynamic exit')}</TooltipContent>
+          </Tooltip>
         </span>
       )}
       {/* Also while the test runs: connecting ends it. */}
@@ -207,12 +219,28 @@ function Verdict({ tries, servers }: { tries: WayTry[]; servers: ServerProfile[]
   )
 }
 
-/** Puts a way the test found in use, whichever entry it belongs to. */
+const PLACES_KINDS: ReadonlyArray<string> = ['opera', 'veepn', 'onevpn', 'vpngate', 'lantern', 'proton']
+
+/** Puts a way the test found in use, atomically applying its tested exit country and syncing Pro Mode. */
 async function choose(x: WayTry): Promise<void> {
+  if (!x.hops.length) return
+  const last = x.hops[x.hops.length - 1]
+  let offered: { code: string; country?: string }[] | undefined
+  if (x.exit && PLACES_KINDS.includes(last.kind)) {
+    offered = await api.freePlaces(last.kind as PlacesKind | 'proton').catch(() => undefined)
+  }
+  const exitLoc = resolveExitLocation(last.kind, x.exit, offered) ?? last.location
+  if (x.hops.length > 1) {
+    const appliedHops: Hop[] = [...x.hops.slice(0, -1), { ...last, location: exitLoc }]
+    return api.useAdvanced(appliedHops)
+  }
   const [h] = x.hops
-  if (x.hops.length > 1) return api.useAdvanced(x.hops)
-  if (h.kind === 'firefox') return api.addFirefoxServer()
-  if (h.kind !== 'warp') return api.useFreeWay(h.kind as FreeKind, h.location)
+  if (h.kind === 'firefox') {
+    await api.addFirefoxServer()
+    if (exitLoc) await api.setFirefoxLocation(exitLoc)
+    return
+  }
+  if (h.kind !== 'warp') return api.useFreeWay(h.kind as FreeKind, exitLoc, 'none')
   // What was tested is WARP alone.
   await api.updateSettings({ warpPsiphon: '' })
   return api.addWarpServer()

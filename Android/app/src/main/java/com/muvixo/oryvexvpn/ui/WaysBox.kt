@@ -456,13 +456,13 @@ private fun ProtonCheck(url: String, proxyPort: Int?, onDone: (String, String) -
                     loading = true
                     webRef?.loadUrl(pageUrl)
                 }) {
-                    Text(stringResource(R.string.retry), color = Oryvex.accent)
+                    Text(stringResource(R.string.retry), color = Oryvex.brand)
                 }
             }
             if (loading) {
                 LinearProgressIndicator(
                     modifier = Modifier.fillMaxWidth().height(2.dp),
-                    color = Oryvex.accent,
+                    color = Oryvex.brand,
                     trackColor = Oryvex.border,
                 )
             }
@@ -616,7 +616,7 @@ internal fun TestBox(model: AppModel, onUsed: () -> Unit) {
                 if (good.isNotEmpty()) {
                     Text(stringResource(R.string.test_ways), style = MaterialTheme.typography.labelMedium, color = Oryvex.mutedForeground)
                     for ((i, w) in good.take(5)) TryRow(w, !running && i == test.best, !running) {
-                        model.useWay(w.hops)
+                        model.useWay(w.hops, w.exit)
                         onUsed()
                     }
                 }
@@ -678,7 +678,16 @@ private fun TryRow(w: WayTry, best: Boolean, usable: Boolean, onUse: () -> Unit)
             Text(stringResource(R.string.test_sites, num(open), num(w.sites.size)), style = MaterialTheme.typography.bodySmall, maxLines = 2)
             Text(stringResource(if (w.udp) R.string.test_udp else R.string.test_no_udp), style = MaterialTheme.typography.bodySmall, maxLines = 2, overflow = TextOverflow.Ellipsis)
         }
-        w.exit?.let { RoundFlag(it, 20.dp) }
+        if (w.exit != null) {
+            RoundFlag(w.exit, 20.dp)
+        } else {
+            Box(
+                Modifier.size(20.dp).clip(CircleShape).background(Oryvex.card).border(1.dp, Oryvex.border, CircleShape),
+                contentAlignment = Alignment.Center,
+            ) {
+                Icon(Icons.Globe, stringResource(R.string.test_dynamic_exit), Modifier.size(13.dp), tint = Oryvex.mutedForeground)
+            }
+        }
         if (usable) {
             Spacer(Modifier.width(8.dp))
             Text(stringResource(R.string.test_use), style = MaterialTheme.typography.labelLarge, color = Oryvex.brand)

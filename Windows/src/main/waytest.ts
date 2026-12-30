@@ -282,6 +282,10 @@ export async function runWayTest(test: WayTest, host: WayTestHost): Promise<void
     if (!first.times.length) throw new Error('connected, but nothing got through')
     x.pingMs = Math.round(middleOf(first.times))
     ;[x.sites, x.udp, x.exit] = await Promise.all([checkSites(port), checkUdp(port), quickExit(port).catch(() => undefined)])
+    if (!x.exit) {
+      const explicit = x.hops[x.hops.length - 1]?.location?.trim().toUpperCase()
+      if (explicit && /^[A-Z]{2}$/.test(explicit) && explicit !== 'XX' && explicit !== 'T1') x.exit = explicit
+    }
     show()
     if (x.sites.every((c) => c.state === 'dead')) throw new Error('connected, but no blocked site opened through it')
     await oneAtATime(async () => {

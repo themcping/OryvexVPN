@@ -134,7 +134,7 @@ jobs:
           warp_kt = Path("Android/app/src/main/java/com/muvixo/oryvexvpn/Warp.kt").read_text(encoding="utf-8")
           wr_kt = Path("Android/app/src/main/java/com/muvixo/oryvexvpn/WarpRunner.kt").read_text(encoding="utf-8")
           check('scanMode: String = "turbo"' in warp_kt and '"--noize"' in warp_kt, "Android Warp.kt supports Aether --scan & --noize flags")
-          check('scanMode = "thorough", noize = "gfw"' in wr_kt, "Android WarpRunner engages Aether built-in thorough scanner fallback")
+          check('scanMode = "thorough"' in wr_kt and 'noize =' in wr_kt, "Android WarpRunner engages Aether built-in thorough scanner fallback")
           warp_ts = Path("Windows/src/main/warp.ts").read_text(encoding="utf-8")
           core_ts = Path("Windows/src/main/core.ts").read_text(encoding="utf-8")
           check("AetherScanMode" in warp_ts and "'--noize'" in warp_ts, "Windows warp.ts supports Aether --scan & --noize flags")

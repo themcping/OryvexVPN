@@ -19,7 +19,7 @@ import { forgetLan } from './lan'
 import { RemoteShareManager } from './remoteshare'
 import { CloudflareScanner } from './cfscanner'
 import { CustomTrayPopup } from './traypopup'
-import { fetchMirrorJson } from './mirror'
+import { fetchMirrorJson, setCustomMirrorBase, syncMirrorAll } from './mirror'
 import { clearSystemProxy, flushDns, isAdmin, listProcesses, relaunchAsAdmin, stopLeftoverEngines } from './system'
 import { checkForUpdate, latestRelease, runInstaller, type Release } from './updater'
 import { downloadTo, type Fetcher } from './download'
@@ -1201,6 +1201,8 @@ async function selectWay(hops: Hop[], relay?: Relay, chain = hops.length > 1): P
     else s.servers.unshift((server = newWayServer(randomUUID(), hops, relay, chain)))
     s.selectedServerId = server.id
     s.settings.autoServer = false
+    // Keep Pro / Advanced Mode synchronized whenever a 2-hop chain is activated from any screen.
+    if (chain) s.settings.proMode = true
   })
   pushState()
   if (!unchanged) await connectToPicked()
@@ -1439,14 +1441,43 @@ handle('removeSubscription', (id: string) => {
 handle('updateSettings', async (patch: Partial<Settings>) => {
   // Auto ping, Auto server, the Discord activity, the language and the button's look don't change the running connection.
   // What the user's configs go through only changes a connection to one of those configs (below).
-  const connectionPart = ({ autoPing: _p, cutoffWays: _c, autoServer: _a, showInDiscord: _d, language: _l, buttonStyle: _b, through: _t, oryvexTheme: _th, proMode: _pm, ...rest }: Settings) => JSON.stringify(rest)
+  const connectionPart = ({ autoPing: _p, cutoffWays: _c, autoServer: _a, showInDiscord: _d, language: _l, buttonStyle: _b, through: _t, oryvexTheme: _th, proMode: _pm, mirrorUrl: _mu, mirrorAutoSync: _ma, ...rest }: Settings) => JSON.stringify(rest)
   if ('through' in patch && !isThrough(patch.through)) patch = { ...patch, through: '' }
   const before = connectionPart(store.state.settings)
   const throughBefore = store.state.settings.through
   const pingWasOn = store.state.settings.autoPing
   const lanWasOn = store.state.settings.lanShare
-  store.update((s) => Object.assign(s.settings, patch))
+  let leftChainHop: Hop | undefined
+  store.update((s) => {
+    Object.assign(s.settings, patch)
+    // Single source of truth: turning Pro Mode OFF while on an Advanced 2-hop chain exits the chain cleanly.
+    if (patch.proMode === false) {
+      const active = s.servers.find((srv) => srv.id === s.selectedServerId)
+      if (active?.protocol === 'chain' && active.way?.hops?.length) {
+        leftChainHop = active.way.hops[active.way.hops.length - 1]
+      }
+    }
+  })
   pushState()
+  if (leftChainHop) {
+    if (leftChainHop.kind === 'warp') {
+      const warpSrv = store.state.servers.find(isWarp)
+      if (warpSrv) {
+        store.update((s) => { s.selectedServerId = warpSrv.id; s.settings.autoServer = false })
+        pushState()
+        await reconnectIfRunning()
+      }
+    } else if (leftChainHop.kind === 'firefox') {
+      const foxSrv = store.state.servers.find(isFirefox)
+      if (foxSrv) {
+        store.update((s) => { s.selectedServerId = foxSrv.id; s.settings.autoServer = false })
+        pushState()
+        await reconnectIfRunning()
+      }
+    } else if (FREE_KINDS.includes(leftChainHop.kind as FreeKind)) {
+      await selectWay([cleanHop(leftChainHop)], undefined, false)
+    }
+  }
   discord.setEnabled(store.state.settings.showInDiscord)
   updateTray()
   if (!pingWasOn) autoPing('turned on')
@@ -1709,7 +1740,13 @@ ipcMain.handle('cf:applyIp', (_e, ip: string) => {
   return store.state.settings
 })
 
-// Exclusive Mirror metadata
+// Exclusive Mirror metadata & live sync
 ipcMain.handle('mirror:manifest', async () => {
+  setCustomMirrorBase(store.state.settings.mirrorUrl)
   try { return await fetchMirrorJson('mirror-manifest.json', 8000) } catch { return null }
+})
+ipcMain.handle('mirror:sync', async (_e, customUrl?: string) => {
+  const url = customUrl !== undefined ? String(customUrl) : store.state.settings.mirrorUrl
+  setCustomMirrorBase(url)
+  return syncMirrorAll(url, 10_000)
 })

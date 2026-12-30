@@ -1,7 +1,7 @@
 import { OryvexThemePicker } from '../components/OryvexThemePicker'
 import { AdvancedConnectionCard } from '../components/AdvancedConnectionCard'
 import { useEffect, useState, type ReactNode } from 'react'
-import { LoaderCircle, Send } from 'lucide-react'
+import { LoaderCircle, RefreshCw, Send } from 'lucide-react'
 import { openTelegram } from '@/components/TelegramInvite'
 import type { Settings, UpdateStatus } from '../../../shared/types'
 import { LAN_USER } from '../../../shared/lan'
@@ -23,6 +23,9 @@ export function SettingsPage({ state, status, update, run }: PageProps) {
   const lan = status.state === 'running' ? status.lan : undefined
   const dirty = JSON.stringify(draft) !== JSON.stringify(state.settings)
   const set = <K extends keyof Settings>(k: K, v: Settings[K]) => setDraft((d) => ({ ...d, [k]: v }))
+  const [mirrorSyncing, setMirrorSyncing] = useState(false)
+  const [mirrorInfo, setMirrorInfo] = useState<string>('')
+  const [mirrorErr, setMirrorErr] = useState<string>('')
 
   return (
     <div className={cn(dirty && 'pb-20')}>
@@ -251,6 +254,62 @@ export function SettingsPage({ state, status, update, run }: PageProps) {
                   ))}
                 </SelectContent>
               </Select>
+            </Row>
+          </CardContent>
+        </Card>
+
+        <Card>
+          <CardHeader>
+            <CardTitle>{t('Mirror Sync & Updates')}</CardTitle>
+            <CardDescription>{t('OryvexVPN syncs Psiphon countries, WARP endpoints, SNI lists, Tor bridges, and public configs from Mirror.')}</CardDescription>
+          </CardHeader>
+          <CardContent className="divide-y">
+            <Row title={t('Auto-sync Mirror on startup')} description={t('Automatically refresh Mirror lists in the background')}>
+              <Switch checked={draft.mirrorAutoSync ?? true} onCheckedChange={(v) => set('mirrorAutoSync', v)} />
+            </Row>
+            <Row title={t('Custom Mirror Base URL (optional)')} description={t('Leave empty to use the official OryvexVPN GitHub & jsDelivr Mirror.')}>
+              <div className="flex items-center gap-2">
+                <Input
+                  className="w-72 font-mono text-xs"
+                  placeholder="https://raw.githubusercontent.com/TheMcPing/OryvexVPN/main/Mirror"
+                  value={draft.mirrorUrl ?? ''}
+                  onChange={(e) => set('mirrorUrl', e.target.value)}
+                />
+                {draft.mirrorUrl && (
+                  <Button variant="ghost" size="sm" onClick={() => set('mirrorUrl', '')}>
+                    {t('Reset Default')}
+                  </Button>
+                )}
+              </div>
+            </Row>
+            <Row
+              title={t('Sync & Update Mirror Now')}
+              description={mirrorErr ? `${t('Mirror sync failed')}: ${mirrorErr}` : mirrorInfo || t('Fetches the latest Mirror manifest, Psiphon countries, WARP endpoints, SNI list, and Tor bridges.')}
+            >
+              <Button
+                variant="outline"
+                size="sm"
+                disabled={mirrorSyncing}
+                onClick={() => {
+                  setMirrorSyncing(true)
+                  setMirrorErr('')
+                  void api
+                    .mirrorSync(draft.mirrorUrl)
+                    .then((r) => {
+                      if (r?.ok) {
+                        const when = r.manifestUpdatedAt ? ` · ${r.manifestUpdatedAt.slice(0, 16).replace('T', ' ')}` : ''
+                        setMirrorInfo(`${t('Last synced')}: ${r.syncedFiles}/${r.totalFiles}${when}`)
+                      } else {
+                        setMirrorErr(r?.error || t('Mirror sync failed'))
+                      }
+                    })
+                    .catch((e: unknown) => setMirrorErr(e instanceof Error ? e.message : String(e)))
+                    .finally(() => setMirrorSyncing(false))
+                }}
+              >
+                {mirrorSyncing ? <LoaderCircle className="animate-spin" /> : <RefreshCw />}
+                {mirrorSyncing ? t('Syncing Mirror…') : t('Sync & Update Mirror Now')}
+              </Button>
             </Row>
           </CardContent>
         </Card>

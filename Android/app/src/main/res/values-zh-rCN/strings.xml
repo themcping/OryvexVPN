@@ -634,4 +634,18 @@
     <string name="adv_opt_auto">自动</string>
     <string name="adv_opt_off">关闭</string>
     <string name="adv_opt_dual">双栈 (Dual)</string>
+    <string name="test_dynamic_exit">动态出口</string>
+    <string name="retry">重试</string>
+    <string name="mirror_settings_title">Mirror 同步与更新</string>
+    <string name="mirror_settings_hint">配置 Mirror 地址并更新服务器与国家列表</string>
+    <string name="mirror_settings_desc">OryvexVPN 从 Mirror 同步 Psiphon 国家、WARP 节点、SNI 列表、Tor 网桥与公共配置。</string>
+    <string name="mirror_auto_sync">启动时自动同步 Mirror</string>
+    <string name="mirror_auto_sync_hint">在后台自动刷新 Mirror 列表</string>
+    <string name="mirror_custom_url">自定义 Mirror 基础地址（可选）</string>
+    <string name="mirror_reset_default">恢复默认</string>
+    <string name="mirror_sync_now">立即同步并更新 Mirror</string>
+    <string name="mirror_syncing">正在同步 Mirror…</string>
+    <string name="mirror_last_sync">上次同步：%1$s</string>
+    <string name="mirror_sync_failed">Mirror 同步失败：%1$s</string>
+    <string name="mirror_save">保存</string>
 </resources>

@@ -1026,6 +1026,11 @@ class AppModel(context: Context) {
 
     /** Puts a free way in use; a connection that is up, or on its way, starts again with it. */
     fun pickWay(id: String) {
+        // Keep Pro / Advanced Mode synchronized whenever the 2-hop chain is activated from any screen.
+        if (id == Ways.CHAIN && !pro) {
+            store.pro = true
+            pro = true
+        }
         if (id == selected) return
         if (status == VpnState.Status.Stopped) return select(id)
         store.selected = id
@@ -1210,11 +1215,68 @@ class AppModel(context: Context) {
         tester?.stop()
     }
 
-    /** Uses a way the test found: a network by itself, or one inside another. */
-    fun useWay(hops: List<Hop>) {
-        if (hops.size == 1) return pickWay(Ways.idOf(hops[0].kind))
-        store.chain = hops
-        chain = hops
+    /**
+     * Uses a way the test found: a network by itself, or one inside another.
+     * Atomically applies & persists the tested exit country, clears conflicting relays for 1-hop routes,
+     * and keeps Pro / Advanced Mode synchronized with 2-hop chain state.
+     */
+    fun useWay(hops: List<Hop>, exit: String? = null) {
+        if (hops.isEmpty()) return
+        val exitHop = hops.last()
+        val exitKind = exitHop.kind
+        val resolvedLoc = Ways.resolveExitLocation(exitKind, exit, offered[exitKind].orEmpty())
+            .ifEmpty { Ways.normalizeLocation(exitKind, exitHop.location) }
+        if (offered[exitKind].isNullOrEmpty()) findPlaces(exitKind)
+
+        // Persist the resolved exit location into the single source of truth before selecting/reconnecting.
+        var stateChanged = false
+        if (resolvedLoc.isNotEmpty()) {
+            when (exitKind) {
+                WayKind.Firefox -> if (foxLocation != resolvedLoc) {
+                    store.foxLocation = resolvedLoc
+                    foxLocation = resolvedLoc
+                    stateChanged = true
+                }
+                WayKind.Warp -> Unit // WARP alone stays direct WARP (warpLocation is Psiphon-over-WARP)
+                else -> if (placeOf(exitKind) != resolvedLoc) {
+                    store.setPlace(exitKind, resolvedLoc)
+                    wayPlaces = wayPlaces + (exitKind to resolvedLoc)
+                    stateChanged = true
+                }
+            }
+        }
+
+        if (hops.size == 1) {
+            // What was tested is this way alone: clear any conflicting relay or WARP+Psiphon override.
+            if (exitKind == WayKind.Warp && warpLocation.isNotEmpty()) {
+                store.warpLocation = ""
+                warpLocation = ""
+                stateChanged = true
+            }
+            val currentRelay = relays[exitKind]
+            if (currentRelay != null && (currentRelay.kind != null || currentRelay.server != null)) {
+                val direct = Relay(none = true)
+                store.setRelay(exitKind, direct)
+                relays = relays + (exitKind to direct)
+                stateChanged = true
+            }
+            val targetId = Ways.idOf(exitKind)
+            if (selected == targetId) {
+                if (stateChanged && status != VpnState.Status.Stopped) reconnect()
+            } else {
+                pickWay(targetId)
+            }
+            return
+        }
+
+        // 2-hop Advanced Chain: attach resolved exit location to exit hop and sync Pro Mode ON.
+        val appliedHops = hops.dropLast(1) + exitHop.copy(location = resolvedLoc)
+        store.chain = appliedHops
+        chain = appliedHops
+        if (!pro) {
+            store.pro = true
+            pro = true
+        }
         if (selected == Ways.CHAIN && status != VpnState.Status.Stopped) reconnect() else pickWay(Ways.CHAIN)
     }
 

@@ -124,6 +124,7 @@ const api: OryvexApi = {
     return () => ipcRenderer.removeListener('cf:progress', h)
   },
   mirrorManifest: () => ipcRenderer.invoke('mirror:manifest'),
+  mirrorSync: (customUrl?: string) => ipcRenderer.invoke('mirror:sync', customUrl),
   getRemoteShare: invoke('getRemoteShare'),
   startRemoteShare: invoke('startRemoteShare'),
   stopRemoteShare: invoke('stopRemoteShare'),

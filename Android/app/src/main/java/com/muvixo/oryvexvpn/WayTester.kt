@@ -150,8 +150,10 @@ class WayTester(private val context: Context, private val log: File, private val
         var exit: String? = null
         val checks = SITES.mapIndexed { n, s -> Thread { sites[n] = checkSite(port, s) } } + Thread { udp = Net.udpThroughSocks(port) } + Thread { exit = Net.countryThroughSocks(port) }
         checks.forEach { it.isDaemon = true; it.start() }
-        checks.forEach { it.join(20_000) }
-        set(i) { it.copy(sites = sites.filterNotNull(), udp = udp, exit = exit) }
+        checks.forEach { it.join(24_000) }
+        val resolvedExit = exit ?: test.tries.getOrNull(i)?.hops?.lastOrNull()?.location
+            ?.trim()?.uppercase()?.takeIf { it.length == 2 && it.all { c -> c in 'A'..'Z' } && it != "XX" && it != "T1" }
+        set(i) { it.copy(sites = sites.filterNotNull(), udp = udp, exit = resolvedExit) }
         // One download at a time, or they would share the line and all look slow.
         if (!room(speedOne) { stopped }) return set(i) { it.copy(state = WayTry.State.Skipped) }
         val mbps = try {
@@ -193,6 +195,10 @@ class WayTester(private val context: Context, private val log: File, private val
                     for (hop in test.tries[i].hops) {
                         port = tunnels.openHop(hop, port, before, halt).port
                         before = hop.kind
+                    }
+                    if (test.tries[i].exit == null && port != null) {
+                        val retryExit = Net.countryThroughSocks(port, 8_000)
+                        if (retryExit != null) set(i) { it.copy(exit = retryExit) }
                     }
                     val until = System.currentTimeMillis() + HOLD_MS
                     var row = 0
