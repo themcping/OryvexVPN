@@ -64,6 +64,7 @@ import com.muvixo.oryvexvpn.ui.AddServersSheetContent
 import com.muvixo.oryvexvpn.ui.AppsPage
 import com.muvixo.oryvexvpn.ui.BackgroundPrompt
 import com.muvixo.oryvexvpn.ui.Oryvex
+import com.muvixo.oryvexvpn.ui.OryvexPrefs
 import com.muvixo.oryvexvpn.ui.OryvexTheme
 import com.muvixo.oryvexvpn.ui.BusyBar
 import com.muvixo.oryvexvpn.ui.ConnectedLight

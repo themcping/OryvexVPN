@@ -307,7 +307,7 @@ export function buildConfig(o: BuildOptions): Json {
     ...(o.redirect ? [{ inbound: ['block-in'], action: 'reject' }] : []),
     ...(o.probePort ? [{ inbound: ['probe-in'], outbound: 'proxy' }] : []),
     ...(useTun ? [{ inbound: ['tun-in'], source_port_range: [`${SPEED_TEST_PORTS.first}:${SPEED_TEST_PORTS.last}`], outbound: 'proxy' }] : []),
-    ...(useTun && (server.protocol === 'tor' || server.way?.hops?.some((h) => h.kind === 'tor')) ? [{ inbound: ['tun-in'], network: 'udp', action: 'reject', no_drop: true }] : []),
+    ...(useTun && (o.server.protocol === 'tor' || o.server.way?.hops?.some((h) => h.kind === 'tor')) ? [{ inbound: ['tun-in'], network: 'udp', action: 'reject', no_drop: true }] : []),
     { ip_is_private: true, outbound: 'direct' }
   ]
   if (o.bypassProcesses?.length) routeRules.push({ process_path_regex: o.bypassProcesses.map(processPathRegex), outbound: 'direct' })

@@ -931,7 +931,7 @@ async function saveKit(): Promise<{ folder: string; installer: boolean } | undef
   setPreparing('installer')
   try {
     const latest = await reach('Installer for the kit', true, (get) => withTime(latestRelease(get), 15_000))
-    if (latest.installerUrl) {
+    if (latest?.installerUrl) {
       const name = `OryvexVPN Setup ${latest.version}.exe`
       await downloadInstaller(latest, join(folder, name))
       installer = name

@@ -7,7 +7,7 @@
 **Next-Generation Cross-Platform Anti-Censorship VPN Client for Windows & Android**  
 *Created by **Muvixo** · Built for Speed, Resilience, and Clean Design*
 
-[![Release, Build & Test](https://github.com/TheMcPing/OryvexVPN/actions/workflows/release.yml/badge.svg)](https://github.com/TheMcPing/OryvexVPN/actions/workflows/release.yml)
+[![CI Audit & Build](https://github.com/TheMcPing/OryvexVPN/actions/workflows/ci.yml/badge.svg)](https://github.com/TheMcPing/OryvexVPN/actions/workflows/ci.yml)
 [![Live Mirror Sync](https://github.com/TheMcPing/OryvexVPN/actions/workflows/update-mirror.yml/badge.svg)](https://github.com/TheMcPing/OryvexVPN/actions/workflows/update-mirror.yml)
 [![Version](https://img.shields.io/badge/Version-v1.0-2563EB)](https://github.com/TheMcPing/OryvexVPN/releases)
 [![Platform](https://img.shields.io/badge/Platform-Windows%20%7C%20Android-111827?logo=windows&logoColor=60A5FA)](#platforms)

@@ -1,12 +1,9 @@
-name: Release, Build & Test OryvexVPN (Windows + Android)
+name: Release OryvexVPN (Windows + Install-Safe Android APK)
 
 on:
   push:
-    branches: [main]
     tags:
       - 'v*'
-  pull_request:
-    branches: [main]
   workflow_dispatch:
     inputs:
       tag:
@@ -47,150 +44,9 @@ env:
   TEST_UUID: b831381d-6324-4d53-ad4f-8cda48b30811
 
 jobs:
-  audit:
-    name: Audit Branding, Fonts, Icons, Animations & i18n
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v5
-      - name: Run comprehensive OryvexVPN verification suite
-        run: |
-          python3 - << 'PY'
-          import os, re, xml.etree.ElementTree as ET
-          from pathlib import Path
-
-          errors = []
-
-          def check(cond, msg):
-              if cond:
-                  print(f"  [PASS] {msg}")
-              else:
-                  print(f"  [FAIL] {msg}")
-                  errors.append(msg)
-
-          print("1. Checking bundled fonts (Vazirmatn + Geist)...")
-          for f in [
-              "Assets/fonts/Vazirmatn-Regular.woff2",
-              "Assets/fonts/Vazirmatn-Medium.woff2",
-              "Assets/fonts/Vazirmatn-SemiBold.woff2",
-              "Assets/fonts/Vazirmatn-Bold.woff2",
-              "Assets/fonts/Geist-Variable.woff2",
-              "Assets/fonts/GeistMono-Variable.woff2",
-              "Assets/fonts/vazirmatn_regular.ttf",
-              "Assets/fonts/vazirmatn_medium.ttf",
-              "Assets/fonts/vazirmatn_semibold.ttf",
-              "Assets/fonts/vazirmatn_bold.ttf",
-          ]:
-              p = Path(f)
-              check(p.exists() and p.stat().st_size > 1000, f"Font exists & non-empty: {f}")
-
-          css = Path("Windows/src/renderer/src/styles.css").read_text(encoding="utf-8")
-          check("@font-face" in css and "Vazirmatn-Regular.woff2" in css, "Windows styles.css loads Vazirmatn @font-face")
-          check("'Geist', 'Vazirmatn'" in css, "Windows English/default font stack falls back to Vazirmatn for Persian text")
-          check("oryvex-modal-in" in css and "oryvex-modal-out" in css, "Windows styles.css defines IN & OUT modal animations")
-
-          theme_kt = Path("Android/app/src/main/java/com/muvixo/oryvexvpn/ui/Theme.kt").read_text(encoding="utf-8")
-          check("typography(Vazirmatn, persian)" in theme_kt, "Android Theme.kt uses Vazirmatn across all languages")
-          check("val primary: Color get() =" in theme_kt and "val brand: Color get() =" in theme_kt, "Android Theme.kt dynamically updates primary & brand on theme change")
-
-          print("2. Checking Icons & Visual Assets...")
-          for icon in [
-              "Windows/resources/icon.ico",
-              "Windows/resources/icon.png",
-              "Windows/src/renderer/src/assets/oryvex-logo-mark.svg",
-              "Android/app/src/main/res/drawable/ic_notification.xml",
-              "Android/app/src/main/res/drawable/ic_launcher_legacy.xml",
-              "Android/app/src/main/res/mipmap-xxxhdpi/ic_launcher.png",
-          ]:
-              p = Path(icon)
-              check(p.exists() and p.stat().st_size > 200, f"Icon asset valid: {icon}")
-
-          print("3. Checking SweetAlerts, Custom Modals & IN/OUT Animations...")
-          misc_tsx = Path("Windows/src/renderer/src/components/ui/misc.tsx").read_text(encoding="utf-8")
-          check(misc_tsx.count("toast:") == 1, "Windows misc.tsx has single clean toast: className")
-          check("rounded-full" in misc_tsx and "#131B2E" in misc_tsx, "Windows Toaster uses pill Slate-Dark design")
-
-          toast_kt = Path("Android/app/src/main/java/com/muvixo/oryvexvpn/ui/OryvexToast.kt").read_text(encoding="utf-8")
-          check("var displayed by remember" in toast_kt and "CircleShape" in toast_kt, "Android OryvexToast retains displayed state for OUT animation + pill CircleShape")
-
-          raw_alerts = [
-              str(p) for p in Path("Android/app/src/main/java/com/muvixo/oryvexvpn/ui").glob("*.kt")
-              if re.search(r'\bAlertDialog\s*\(', p.read_text(encoding="utf-8"))
-          ]
-          check(len(raw_alerts) == 0, f"Zero raw Material3 AlertDialogs in Android UI (found: {raw_alerts})")
-
-          main_kt = Path("Android/app/src/main/java/com/muvixo/oryvexvpn/MainActivity.kt").read_text(encoding="utf-8")
-          check("AnimatedContent(" in main_kt and "Screen.Share" in main_kt, "Android MainActivity has AnimatedContent IN/OUT transitions and Screen.Share tab")
-
-          app_tsx = Path("Windows/src/renderer/src/App.tsx").read_text(encoding="utf-8")
-          check("id: 'share'" in app_tsx and "RemoteSharePage" in app_tsx, "Windows App.tsx has dedicated Remote Share navigation tab")
-
-          print("4. Checking Branding, Credits Removal, Discord RPC & Remote Share...")
-          settings_tsx = Path("Windows/src/renderer/src/pages/Settings.tsx").read_text(encoding="utf-8")
-          check("CluvexStudio" not in settings_tsx and "t('Cores')" not in settings_tsx, "Credits / Cores block removed from Windows Settings.tsx")
-          for lang in ["fa", "ru", "zh"]:
-              t_txt = Path(f"Windows/src/renderer/src/i18n-{lang}.ts").read_text(encoding="utf-8")
-              check("CluvexStudio" not in t_txt, f"CluvexStudio credit removed from i18n-{lang}.ts")
-              check("'Remote Share':" in t_txt and "'Cloudflare IP Scanner':" in t_txt, f"i18n-{lang}.ts has Remote Share & CF Scanner translations")
-
-          main_idx = Path("Windows/src/main/index.ts").read_text(encoding="utf-8")
-          check("large_image: 'oryvex_logo'" in main_idx and "status_disconnected" in main_idx, "Discord RPC uses oryvex_logo & status_disconnected art assets")
-          check("oryvexTheme: _th" in main_idx, "Changing oryvexTheme does not restart active VPN connection")
-
-          rs_win = Path("Windows/src/main/remoteshare.ts").read_text(encoding="utf-8")
-          rs_and = Path("Android/app/src/main/java/com/muvixo/oryvexvpn/RemoteShare.kt").read_text(encoding="utf-8")
-          check("DEFAULT_USER = 'oryvex'" in rs_win and 'ifEmpty { "oryvex" }' in rs_and, "Remote Share default username rebranded to oryvex on Windows & Android")
-
-          print("5. Validating Android XML resources across all 4 languages...")
-          for xml_path in [
-              "Android/app/src/main/res/values/strings.xml",
-              "Android/app/src/main/res/values-fa/strings.xml",
-              "Android/app/src/main/res/values-ru/strings.xml",
-              "Android/app/src/main/res/values-zh-rCN/strings.xml",
-          ]:
-              tree = ET.parse(xml_path)
-              names = {el.attrib.get("name") for el in tree.getroot().findall("string")}
-              check("nav_share" in names, f"{xml_path} valid XML & contains nav_share")
-
-          print("6. Checking Cloudflare IP Scanner UDP+TCP probe implementation...")
-          cf_win = Path("Windows/src/main/cfscanner.ts").read_text(encoding="utf-8")
-          cf_and = Path("Android/app/src/main/java/com/muvixo/oryvexvpn/CfScanner.kt").read_text(encoding="utf-8")
-          check("probeUdp" in cf_win and "probeTcp" in cf_win, "Windows cfscanner.ts uses UDP+TCP WARP/CDN probing")
-          check("probeUdp" in cf_and and "probeTcp" in cf_and, "Android CfScanner.kt uses UDP+TCP WARP/CDN probing")
-
-          if errors:
-              print(f"\nAUDIT FAILED ({len(errors)} issue(s)):")
-              for e in errors:
-                  print("  -", e)
-              raise SystemExit(1)
-          print("\nALL ORYVEXVPN AUDIT CHECKS PASSED 100%!")
-          PY
-
-  windows-check:
-    name: Windows TypeScript & Vite Build Test
-    runs-on: ubuntu-latest
-    needs: [audit]
-    if: github.event_name == 'pull_request' || (github.event_name == 'push' && !startsWith(github.ref, 'refs/tags/v'))
-    steps:
-      - uses: actions/checkout@v5
-      - uses: actions/setup-node@v4
-        with:
-          node-version: 22
-          cache: npm
-          cache-dependency-path: Windows/package-lock.json
-      - name: Install Windows dependencies
-        working-directory: Windows
-        run: npm ci --ignore-scripts
-      - name: TypeScript typecheck
-        working-directory: Windows
-        run: npx tsc --noEmit
-      - name: Build Electron main/preload/renderer bundles
-        working-directory: Windows
-        run: npx electron-vite build
-
   libbox:
     name: Build Android sing-box library (libbox.aar)
     runs-on: ubuntu-latest
-    needs: [audit]
     if: startsWith(github.ref, 'refs/tags/v') || (github.event_name == 'workflow_dispatch' && inputs.target != 'windows')
     steps:
       - name: Reuse libbox.aar if already built
@@ -249,7 +105,6 @@ jobs:
   lantern:
     name: Build Android Lantern core (liblantern.so)
     runs-on: ubuntu-latest
-    needs: [audit]
     if: startsWith(github.ref, 'refs/tags/v') || (github.event_name == 'workflow_dispatch' && inputs.target != 'windows')
     steps:
       - uses: actions/checkout@v5
@@ -286,7 +141,7 @@ jobs:
   android:
     name: Build & Verify Android APK (Install-Safe)
     runs-on: ubuntu-latest
-    needs: [audit, libbox, lantern]
+    needs: [libbox, lantern]
     if: startsWith(github.ref, 'refs/tags/v') || (github.event_name == 'workflow_dispatch' && inputs.target != 'windows')
     defaults:
       run:
@@ -303,7 +158,6 @@ jobs:
           BASE_VER="${APP_VER%%-*}"
           IFS='.' read -r MAJ MIN PAT <<< "$BASE_VER"
           MAJ=${MAJ:-1}; MIN=${MIN:-0}; PAT=${PAT:-0}
-          # Always >= 100000 and strictly increasing per run to prevent INSTALL_FAILED_VERSION_DOWNGRADE
           VER_CODE=$((10#$MAJ * 100000 + 10#$MIN * 1000 + 10#$PAT * 10 + (RUN_NUM % 10)))
           echo "ORYVEX_VERSION=$APP_VER" >> "$GITHUB_ENV"
           echo "ORYVEX_VERSION_CODE=$VER_CODE" >> "$GITHUB_ENV"
@@ -457,7 +311,6 @@ jobs:
   windows:
     name: Test and Build Windows x64 Installer
     runs-on: windows-latest
-    needs: [audit]
     if: startsWith(github.ref, 'refs/tags/v') || (github.event_name == 'workflow_dispatch' && inputs.target != 'android')
     defaults:
       run:
@@ -545,10 +398,9 @@ jobs:
   publish:
     name: Publish Unified GitHub Release
     runs-on: ubuntu-latest
-    needs: [audit, android, windows]
+    needs: [android, windows]
     if: >
       always() &&
-      needs.audit.result == 'success' &&
       needs.android.result != 'failure' && needs.android.result != 'cancelled' &&
       needs.windows.result != 'failure' && needs.windows.result != 'cancelled' &&
       (needs.android.result == 'success' || needs.windows.result == 'success') &&
