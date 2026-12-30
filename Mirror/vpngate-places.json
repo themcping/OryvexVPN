@@ -1,17 +1,17 @@
 {
-  "updatedAt": "2026-12-30T07:29:42Z",
+  "updatedAt": "2026-12-30T10:02:13Z",
   "engine": "vpngate",
-  "serverCount": 96,
+  "serverCount": 93,
   "places": [
     {
-      "code": "ID",
-      "country": "ID",
-      "name": "Indonesia"
+      "code": "FR",
+      "country": "FR",
+      "name": "France"
     },
     {
-      "code": "IR",
-      "country": "IR",
-      "name": "Iran (ISLAMIC Republic Of)"
+      "code": "IN",
+      "country": "IN",
+      "name": "India"
     },
     {
       "code": "JP",
@@ -24,19 +24,9 @@
       "name": "Korea Republic of"
     },
     {
-      "code": "LA",
-      "country": "LA",
-      "name": "Lao People's Democratic Republic"
-    },
-    {
-      "code": "MX",
-      "country": "MX",
-      "name": "Mexico"
-    },
-    {
-      "code": "MM",
-      "country": "MM",
-      "name": "Myanmar"
+      "code": "NL",
+      "country": "NL",
+      "name": "Netherlands"
     },
     {
       "code": "RO",
@@ -44,19 +34,14 @@
       "name": "Romania"
     },
     {
-      "code": "RU",
-      "country": "RU",
-      "name": "Russian Federation"
-    },
-    {
       "code": "TH",
       "country": "TH",
       "name": "Thailand"
     },
     {
-      "code": "US",
-      "country": "US",
-      "name": "United States"
+      "code": "VN",
+      "country": "VN",
+      "name": "Viet Nam"
     }
   ]
 }
