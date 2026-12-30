@@ -175,9 +175,11 @@ object Ways {
             val mine = if (here.kind == kind) here else Hop(kind)
             return listOf(mine, other)
         }
+        // Picking the same network as the relay swaps the two hops (preserving both locations).
+        if (other.kind == kind && canNest(here.kind, kind)) return listOf(here, other)
         // Picking a Tunnel preserves it and adjusts only the Relay if incompatible (e.g. Proton VPN -> WARP).
         val mine = if (here.kind == kind) here else Hop(kind)
-        var its = if (other.kind == kind && canNest(here.kind, kind)) here else other
+        var its = other
         if (!canNest(its.kind, mine.kind)) {
             FITS_FIRST.firstOrNull { it != mine.kind && canNest(it, mine.kind) }?.let { its = Hop(it) }
         }

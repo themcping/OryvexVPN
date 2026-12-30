@@ -13,7 +13,7 @@ concurrency:
 
 jobs:
   audit-quality-i18n-assets:
-    name: Full Audit (4 Languages, Assets, Mirror, Aether Scanner, Pro Mode & Security)
+    name: Full Audit (4 Languages, Fonts, Animations, UI, Aether, Real Connectivity & Security)
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v5
@@ -34,7 +34,7 @@ jobs:
                   print(f"  [FAIL] {msg}")
                   errors.append(msg)
 
-          print("1. Checking bundled fonts (Vazirmatn + Geist)...")
+          print("1. Checking bundled fonts (Vazirmatn + Geist) & CSP font-loading...")
           for f in [
               "Assets/fonts/Vazirmatn-Regular.woff2",
               "Assets/fonts/Vazirmatn-Medium.woff2",
@@ -46,20 +46,54 @@ jobs:
               "Assets/fonts/vazirmatn_medium.ttf",
               "Assets/fonts/vazirmatn_semibold.ttf",
               "Assets/fonts/vazirmatn_bold.ttf",
+              "Assets/fonts/geist_mono_regular.ttf",
+              "Windows/src/renderer/src/assets/fonts/Vazirmatn-Regular.woff2",
+              "Windows/src/renderer/src/assets/fonts/Vazirmatn-Medium.woff2",
+              "Windows/src/renderer/src/assets/fonts/Vazirmatn-SemiBold.woff2",
+              "Windows/src/renderer/src/assets/fonts/Vazirmatn-Bold.woff2",
           ]:
               p = Path(f)
-              check(p.exists() and p.stat().st_size > 1000, f"Font exists & non-empty: {f}")
+              check(p.exists() and p.stat().st_size > 10000, f"Font exists & >10KB: {f}")
 
           css = Path("Windows/src/renderer/src/styles.css").read_text(encoding="utf-8")
+          idx_html = Path("Windows/src/renderer/index.html").read_text(encoding="utf-8")
+          i18n_ts = Path("Windows/src/renderer/src/i18n.ts").read_text(encoding="utf-8")
+          check("font-src 'self' data:" in idx_html, "Windows index.html CSP allows font-src 'self' data:")
           check("@font-face" in css and "Vazirmatn-Regular.woff2" in css, "Windows styles.css loads Vazirmatn @font-face")
           check("'Geist', 'Vazirmatn'" in css, "Windows default font stack includes Vazirmatn fallback")
-          check("oryvex-modal-in" in css and "oryvex-modal-out" in css, "Windows styles.css defines IN & OUT modal animations")
+          check("html[lang='zh-CN']" in css, "Windows styles.css matches zh-CN locale selector")
+          check("document.fonts.load('400 14px Geist')" in i18n_ts, "Windows i18n.ts warm-loads Geist + Vazirmatn fonts")
 
           theme_kt = Path("Android/app/src/main/java/com/muvixo/oryvexvpn/ui/Theme.kt").read_text(encoding="utf-8")
           check("typography(Vazirmatn, persian)" in theme_kt, "Android Theme.kt uses Vazirmatn across all languages")
           check("val primary: Color get() =" in theme_kt and "val brand: Color get() =" in theme_kt, "Android Theme.kt dynamically updates primary & brand on theme change")
+          bad_fonts_kt = [
+              p.name for p in Path("Android/app/src/main/java/com/muvixo/oryvexvpn").rglob("*.kt")
+              if any(k in p.read_text(encoding="utf-8") for k in ["FontFamily.Monospace", "FontFamily.SansSerif", "FontFamily.Default"])
+          ]
+          check(len(bad_fonts_kt) == 0, f"Zero system fallback FontFamily overrides in Android Kotlin (found: {bad_fonts_kt})")
 
-          print("2. Checking Icons & Authentic OryvexVPN Open-Orbit Vector Assets...")
+          print("2. Checking Squircle Shield Connect Button (ZERO click effects) & IN/OUT Animations...")
+          cb_win = re.sub(r'/\*.*?\*/|//.*', '', Path("Windows/src/renderer/src/components/ConnectButton.tsx").read_text(encoding="utf-8"), flags=re.S)
+          check("oryvex-beam-rect" in cb_win and "rounded-[52px]" in cb_win, "Windows ConnectButton uses Squircle Shield + perimeter beam")
+          check("active:scale" not in cb_win, "Windows ConnectButton has ZERO active:scale click effect")
+
+          for anim in ["oryvex-trace-perimeter", "oryvex-modal-in", "oryvex-modal-out", "oryvex-backdrop-in", "oryvex-backdrop-out", "oryvex-sweet-in-ltr", "oryvex-sweet-out-ltr", "oryvex-sweet-in-rtl", "oryvex-sweet-out-rtl", "oryvex-popover-in", "oryvex-popover-out"]:
+              check(anim in css, f"Windows styles.css defines animation: {anim}")
+
+          comp_kt = Path("Android/app/src/main/java/com/muvixo/oryvexvpn/ui/Components.kt").read_text(encoding="utf-8")
+          ck_body = comp_kt[comp_kt.index("fun ConnectKey("):comp_kt.index("private fun KeyNote(")]
+          check("PathMeasure" in ck_body and "RoundedCornerShape" in ck_body, "Android ConnectKey uses Squircle Shield + PathMeasure perimeter beam")
+          check(".scale(" not in ck_body and "collectIsPressedAsState" not in ck_body, "Android ConnectKey has ZERO press scale click effect")
+
+          sa_kt = Path("Android/app/src/main/java/com/muvixo/oryvexvpn/ui/SweetAlertDialog.kt").read_text(encoding="utf-8")
+          tg_kt = Path("Android/app/src/main/java/com/muvixo/oryvexvpn/ui/Telegram.kt").read_text(encoding="utf-8")
+          main_kt = Path("Android/app/src/main/java/com/muvixo/oryvexvpn/MainActivity.kt").read_text(encoding="utf-8")
+          check("AnimatedVisibility(" in sa_kt and "var displayed by remember" in sa_kt, "Android SweetAlertDialog plays full IN/OUT animations even on programmatic dismiss")
+          check("AnimatedVisibility(" in tg_kt and "closeWithAnim(" in tg_kt, "Android TelegramInvite plays smooth IN/OUT animations")
+          check("animateColorAsState(" in main_kt and "animateDpAsState(" in main_kt, "Android OryvexBottomBar animates tabs smoothly")
+
+          print("3. Checking Icons & Authentic OryvexVPN Open-Orbit Vector Assets + Zero Legacy Brand...")
           for icon in [
               "Assets/brand/oryvex-icon.png",
               "Windows/resources/icon.ico",
@@ -82,7 +116,17 @@ jobs:
               ET.fromstring(txt)
               check("M8.85,18.25" not in txt, f"{xml_icon} has zero legacy Bridge ++ paths")
 
-          print("3. Checking 4-Language Key Parity (EN, FA, RU, ZH) on Android & Windows...")
+          legacy_hits = []
+          for root_dir in ("Windows/src", "Android/app/src/main"):
+              for p in Path(root_dir).rglob("*"):
+                  if p.is_file() and p.suffix in (".ts", ".tsx", ".kt", ".xml"):
+                      txt = p.read_text(encoding="utf-8", errors="ignore")
+                      for bad in ("bridge_proton", "bridge_lantern", "bridge_psiphon", "bridge_opera", "bridge_firefox", "bridge_perapp", "BridgeVPN"):
+                          if bad in txt:
+                              legacy_hits.append(f"{p}:{bad}")
+          check(len(legacy_hits) == 0, f"Zero legacy bridge_* / BridgeVPN identifiers in source (found: {legacy_hits[:5]})")
+
+          print("4. Checking 4-Language Key Parity (EN, FA, RU, ZH) & Static Reference Safety...")
           android_locales = {
               "en": Path("Android/app/src/main/res/values/strings.xml"),
               "fa": Path("Android/app/src/main/res/values-fa/strings.xml"),
@@ -99,15 +143,50 @@ jobs:
               check(en_keys == ks, f"Android strings.xml ({lang}) has 100% key parity with EN ({len(ks)}/{len(en_keys)})")
               check(a_data[lang]["alert_warp_no_endpoint_title"] != a_data["en"]["alert_warp_no_endpoint_title"], f"Android ({lang}) SweetAlert WARP title is translated")
               check(a_data[lang]["remote_share_enable"] != a_data["en"]["remote_share_enable"], f"Android ({lang}) Remote Share strings are translated")
+              check(a_data[lang]["status_protected"] != a_data["en"]["status_protected"], f"Android ({lang}) Connect button status badge is translated")
 
-          def parse_ts_keys(path):
+          # Static check: 0 unresolved R.string.* and Icons.* in Android Kotlin
+          bad_r_strings = []
+          for p in Path("Android/app/src/main/java/com/muvixo/oryvexvpn").rglob("*.kt"):
+              for m in re.finditer(r'\bR\.string\.([a-zA-Z0-9_]+)', p.read_text(encoding="utf-8")):
+                  if m.group(1) not in en_keys:
+                      bad_r_strings.append(f"{p.name}:{m.group(1)}")
+          check(len(bad_r_strings) == 0, f"Zero unresolved R.string.* references in Android Kotlin (found: {bad_r_strings})")
+
+          icons_kt = Path("Android/app/src/main/java/com/muvixo/oryvexvpn/ui/Icons.kt").read_text(encoding="utf-8")
+          valid_icons = set(re.findall(r'\bval\s+([A-Z][A-Za-z0-9_]*)\b', icons_kt))
+          bad_icons = []
+          for p in Path("Android/app/src/main/java/com/muvixo/oryvexvpn").rglob("*.kt"):
+              if p.name == "Icons.kt":
+                  continue
+              for m in re.finditer(r'\bIcons\.([A-Z][A-Za-z0-9_]+)', p.read_text(encoding="utf-8")):
+                  if m.group(1) not in valid_icons:
+                      bad_icons.append(f"{p.name}:{m.group(1)}")
+          check(len(bad_icons) == 0, f"Zero unresolved Icons.* references in Android Kotlin (found: {bad_icons})")
+
+          def parse_ts_quoted_keys(path):
               txt = Path(path).read_text(encoding="utf-8")
               return set(re.findall(r"""^\s*['"]([^'"]+)['"]\s*:""", txt, re.M))
 
-          w_fa = parse_ts_keys("Windows/src/renderer/src/i18n-fa.ts")
-          w_ru = parse_ts_keys("Windows/src/renderer/src/i18n-ru.ts")
-          w_zh = parse_ts_keys("Windows/src/renderer/src/i18n-zh.ts")
-          check(w_fa == w_ru == w_zh, f"Windows i18n-fa/ru/zh have 100% key parity (fa={len(w_fa)}, ru={len(w_ru)}, zh={len(w_zh)})")
+          def parse_ts_all_keys(path):
+              txt = Path(path).read_text(encoding="utf-8")
+              q = {m.group(2).replace("\\'", "'").replace('\\"', '"') for m in re.finditer(r"""^\s*(['"])((?:\\.|(?!\1).)+)\1\s*:""", txt, re.M)}
+              u = set(re.findall(r"""^\s*([A-Za-z_][A-Za-z0-9_]*)\s*:""", txt, re.M))
+              return q | u
+
+          w_fa = parse_ts_quoted_keys("Windows/src/renderer/src/i18n-fa.ts")
+          w_ru = parse_ts_quoted_keys("Windows/src/renderer/src/i18n-ru.ts")
+          w_zh = parse_ts_quoted_keys("Windows/src/renderer/src/i18n-zh.ts")
+          check(w_fa == w_ru == w_zh, f"Windows i18n-fa/ru/zh have 100% quoted key parity (fa={len(w_fa)}, ru={len(w_ru)}, zh={len(w_zh)})")
+
+          used_t_keys = set()
+          for p in Path("Windows/src/renderer/src").rglob("*"):
+              if p.is_file() and p.suffix in (".ts", ".tsx") and not p.name.startswith("i18n"):
+                  for m in re.finditer(r"""\bt\(\s*(['"])((?:\\.|(?!\1).)+)\1""", p.read_text(encoding="utf-8", errors="ignore")):
+                      used_t_keys.add(m.group(2).replace("\\'", "'").replace('\\"', '"'))
+          for lang, path in [("fa", "Windows/src/renderer/src/i18n-fa.ts"), ("ru", "Windows/src/renderer/src/i18n-ru.ts"), ("zh", "Windows/src/renderer/src/i18n-zh.ts")]:
+              missing_t = sorted(used_t_keys - parse_ts_all_keys(path))
+              check(len(missing_t) == 0, f"Windows ({lang}) covers 100% of {len(used_t_keys)} renderer t(...) keys (missing: {missing_t[:5]})")
 
           for kt_sheet in [
               "Android/app/src/main/java/com/muvixo/oryvexvpn/ui/CfScannerSheet.kt",
@@ -115,8 +194,7 @@ jobs:
           ]:
               check("val isFa" not in Path(kt_sheet).read_text(encoding="utf-8"), f"{kt_sheet} uses 4-language stringResource (zero hardcoded isFa)")
 
-          print("4. Checking Public Configs Box in Nodes + Immediate Country/Flag + Pro Mode Fix...")
-          main_kt = Path("Android/app/src/main/java/com/muvixo/oryvexvpn/MainActivity.kt").read_text(encoding="utf-8")
+          print("5. Checking Public Configs, Pro Mode, Real Connectivity (5x) & Aether Scanner...")
           check("onPage(Screen.Servers)" in main_kt and "onPage(Screen.Free)\n            model.findPublic()" not in main_kt, "Android PublicConfigs stays inside Nodes (Screen.Servers)")
           srv_kt = Path("Android/app/src/main/java/com/muvixo/oryvexvpn/ui/ServersScreen.kt").read_text(encoding="utf-8")
           check("PublicConfigsBox(" in srv_kt, "Android ServersScreen renders dedicated PublicConfigsBox inside Nodes")
@@ -130,13 +208,15 @@ jobs:
           am_kt = Path("Android/app/src/main/java/com/muvixo/oryvexvpn/AppModel.kt").read_text(encoding="utf-8")
           check("if (!on && selected == Ways.CHAIN)" in am_kt, "Android Pro Mode toggle cleanly exits Ways.CHAIN when turned OFF")
 
-          print("5. Checking Aether Native Built-in Scanner Fallback (WARP No Gateway Fix)...")
+          core_ts = Path("Windows/src/main/core.ts").read_text(encoding="utf-8")
+          vpn_svc_kt = Path("Android/app/src/main/java/com/muvixo/oryvexvpn/OryvexVpnService.kt").read_text(encoding="utf-8")
+          check("realConnectivity" in core_ts and "realConnectivity" in vpn_svc_kt, "Real Connectivity 5-retry verification exists on Windows & Android")
+
           warp_kt = Path("Android/app/src/main/java/com/muvixo/oryvexvpn/Warp.kt").read_text(encoding="utf-8")
           wr_kt = Path("Android/app/src/main/java/com/muvixo/oryvexvpn/WarpRunner.kt").read_text(encoding="utf-8")
           check('scanMode: String = "turbo"' in warp_kt and '"--noize"' in warp_kt, "Android Warp.kt supports Aether --scan & --noize flags")
           check('scanMode = "thorough"' in wr_kt and 'noize =' in wr_kt, "Android WarpRunner engages Aether built-in thorough scanner fallback")
           warp_ts = Path("Windows/src/main/warp.ts").read_text(encoding="utf-8")
-          core_ts = Path("Windows/src/main/core.ts").read_text(encoding="utf-8")
           check("AetherScanMode" in warp_ts and "'--noize'" in warp_ts, "Windows warp.ts supports Aether --scan & --noize flags")
           check("scanMode: 'thorough'" in core_ts and "noize: 'gfw'" in core_ts, "Windows core.ts engages Aether built-in thorough scanner fallback")
 
@@ -191,25 +271,42 @@ jobs:
       - name: TypeScript typecheck
         working-directory: Windows
         run: npm run typecheck
-      - name: Verify RS- AES-256-GCM + Base58 codec & country resolver
+      - name: Run Windows Unit Tests (RS- Crypto, Country Resolver, Ways Nesting)
         working-directory: Windows
         run: |
           npx esbuild src/main/remoteShareCrypto.ts --bundle --platform=node --format=esm --outfile=/tmp/rs_test.mjs
           npx esbuild src/shared/countries.ts --bundle --platform=node --format=esm --outfile=/tmp/cc_test.mjs
+          npx esbuild src/shared/ways.ts --bundle --platform=node --format=esm --outfile=/tmp/ways_test.mjs
           node --input-type=module -e "
             import { encodeRsInvite, decodeRsInvite } from '/tmp/rs_test.mjs';
             import { resolveServerCountry } from '/tmp/cc_test.mjs';
+            import { canNest, fitOther, PROTON_RELAYS } from '/tmp/ways_test.mjs';
+
+            // 1. RS- AES-256-GCM + Base58 roundtrip
             const code = encodeRsInvite('test-tunnel.trycloudflare.com', '12345678-1234-4234-8234-123456789abc', '/ws');
             if (!code.startsWith('RS-')) throw new Error('RS- prefix missing');
             const dec = decodeRsInvite(code);
             if (dec.fullHost !== 'test-tunnel.trycloudflare.com') throw new Error('RS- roundtrip mismatch');
+
+            // 2. Country resolver
             if (resolveServerCountry('Public 1', '1.2.3.4', 'vless://id@1.2.3.4:443#%F0%9F%87%A9%F0%9F%87%AA%20Germany') !== 'DE') throw new Error('Flag parse failed');
             if (resolveServerCountry('Public 2', 'nl1.example.com', 'trojan://pw@nl1.example.com:443#Public') !== 'NL') throw new Error('Host parse failed');
-            console.log('RS- crypto & country resolver unit checks PASSED');
+
+            // 3. Ways nesting & Proton+WARP chain rules
+            if (!PROTON_RELAYS.includes('warp')) throw new Error('PROTON_RELAYS must include warp');
+            if (!canNest({ kind: 'warp' }, { kind: 'proton' })) throw new Error('WARP must carry Proton');
+            if (canNest({ kind: 'opera' }, { kind: 'proton' })) throw new Error('Opera must NOT carry Proton');
+            const swapped = fitOther({ kind: 'opera' }, 'inner', { kind: 'opera', location: 'EU' }, { kind: 'warp' });
+            if (!swapped || swapped.kind !== 'warp') throw new Error('fitOther swap failed');
+
+            console.log('ALL WINDOWS UNIT TESTS PASSED!');
           "
-      - name: Build Electron main/preload/renderer bundles
+      - name: Build Electron main/preload/renderer bundles & verify bundled fonts
         working-directory: Windows
-        run: npx electron-vite build
+        run: |
+          npx electron-vite build
+          test "$(find out/renderer/assets -name '*.woff2' | wc -l)" -ge 6
+          echo "Verified all 6+ bundled woff2 fonts in out/renderer/assets"
 
   go-cores-check:
     name: Go Native Cores Syntax & Vet Check
