@@ -1811,6 +1811,7 @@ app.whenReady().then(async () => {
   updateTray()
   discord.setEnabled(store.state.settings.showInDiscord)
   void loadDiscordRpcConfig()
+  setTimeout(() => void core.free.refreshAllMirrorPlaces(), 15_000)
   // Keep subscriptions (configs, usage, expiry) and every server's ping current without the
   // user pressing Update or Test.
   setTimeout(() => void refreshDueSubscriptions().then(() => autoPing('startup')), 10_000)
@@ -1898,5 +1899,22 @@ ipcMain.handle('mirror:manifest', async () => {
 ipcMain.handle('mirror:sync', async (_e, customUrl?: string) => {
   const url = customUrl !== undefined ? String(customUrl) : store.state.settings.mirrorUrl
   setCustomMirrorBase(url)
-  return syncMirrorAll(url, 10_000)
+  const placeMap: Record<string, PlacesKind> = {
+    'lantern-countries.json': 'lantern',
+    'veepn-servers.json': 'veepn',
+    'opera-servers.json': 'opera',
+    'onevpn-servers.json': 'onevpn',
+    'vpngate-places.json': 'vpngate'
+  }
+  const res = await syncMirrorAll(url, 10_000, (file, text) => {
+    const kind = placeMap[file]
+    if (kind) core.free.applyMirrorPlaces(kind, text)
+  })
+  if (res.ok) {
+    void loadDiscordRpcConfig()
+    void refreshSniList()
+    void refreshBridges()
+    pushState()
+  }
+  return res
 })

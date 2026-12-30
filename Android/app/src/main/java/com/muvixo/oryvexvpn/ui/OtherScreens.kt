@@ -540,7 +540,7 @@ fun SettingsPage(model: AppModel, onOpenApps: () -> Unit) {
             SettingsSheet.Advanced -> AdvancedSettingsSheet(onDismiss = { sheet = null })
             SettingsSheet.WarpScanner -> CfScannerSheet(onApplyIp = { ep -> OryvexPrefs.setStr(ctx, "warp_custom_endpoint", ep) }, onDismiss = { sheet = null }, fixedMode = "warp")
             SettingsSheet.CfCdnScanner -> CfScannerSheet(onApplyIp = { ip -> OryvexPrefs.setStr(ctx, "custom_cf_ip", ip) }, onDismiss = { sheet = null }, fixedMode = "cdn")
-            SettingsSheet.Mirror -> MirrorSettingsSheet(onDismiss = { sheet = null })
+            SettingsSheet.Mirror -> MirrorSettingsSheet(onSynced = { model.refreshOfferedFromMirror() }, onDismiss = { sheet = null })
             SettingsSheet.DiscordRpc -> DiscordRpcSheet(onDismiss = { sheet = null })
             SettingsSheet.RemoteShare -> Unit
             }
@@ -549,7 +549,7 @@ fun SettingsPage(model: AppModel, onOpenApps: () -> Unit) {
 }
 
 @Composable
-private fun MirrorSettingsSheet(onDismiss: () -> Unit) {
+private fun MirrorSettingsSheet(onSynced: () -> Unit = {}, onDismiss: () -> Unit) {
     val ctx = androidx.compose.ui.platform.LocalContext.current
     var customUrl by remember { mutableStateOf(com.muvixo.oryvexvpn.MirrorClient.getCustomBaseUrl(ctx)) }
     var autoSync by remember { mutableStateOf(com.muvixo.oryvexvpn.MirrorClient.isAutoSync(ctx)) }
@@ -637,6 +637,7 @@ private fun MirrorSettingsSheet(onDismiss: () -> Unit) {
                         syncing = false
                         if (res.ok) {
                             statusText = "${res.syncedFiles}/${res.totalFiles}" + (if (res.manifestUpdatedAt.isNotEmpty()) " · ${res.manifestUpdatedAt.take(16).replace('T', ' ')}" else "")
+                            onSynced()
                         } else {
                             syncError = res.error ?: "Failed"
                         }

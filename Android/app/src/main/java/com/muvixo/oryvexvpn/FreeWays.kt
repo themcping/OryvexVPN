@@ -159,10 +159,7 @@ class FreeWays(private val context: Context, private val note: (String) -> Unit)
             WayKind.VpnGate -> "vpngate-places.json"
             else -> return emptyList()
         }
-        val urls = listOf(
-            "https://raw.githubusercontent.com/TheMcPing/OryvexVPN/main/Mirror/$file",
-            "https://cdn.jsdelivr.net/gh/TheMcPing/OryvexVPN@main/Mirror/$file"
-        )
+        val urls = MirrorClient.urlsFor(file)
         for (url in urls) {
             val parsed = runCatching {
                 val conn = (java.net.URL(url).openConnection() as java.net.HttpURLConnection).apply {

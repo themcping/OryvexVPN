@@ -39,11 +39,19 @@ object MirrorClient {
     private val CORE_FILES = listOf(
         "mirror-manifest.json",
         "psiphon-countries.json",
+        "lantern-countries.json",
+        "lantern-servers.json",
+        "opera-servers.json",
+        "veepn-servers.json",
+        "onevpn-servers.json",
+        "vpngate-places.json",
+        "warp-countries.json",
         "warp.txt",
         "sni.txt",
         "cloudflare-ip-ranges.json",
         "tor-bridges.json",
         "public-configs.txt",
+        "discord-rpc.json",
     )
 
     fun init(context: Context) {
@@ -132,11 +140,17 @@ object MirrorClient {
                 if (text.isNotBlank()) {
                     java.io.File(cacheDir, file).writeText(text, Charsets.UTF_8)
                     okCount++
-                    if (file == "mirror-manifest.json") {
-                        runCatching {
+                    when (file) {
+                        "mirror-manifest.json" -> runCatching {
                             val obj = JSONObject(text)
-                            manifestAt = obj.optString("generated_at", obj.optString("updated_at", ""))
+                            manifestAt = obj.optString("updatedAt", obj.optString("generated_at", obj.optString("updated_at", "")))
                         }
+                        "lantern-countries.json" -> applyPlacesCache(context, "lantern", text)
+                        "veepn-servers.json" -> applyPlacesCache(context, "veepn", text)
+                        "opera-servers.json" -> applyPlacesCache(context, "opera", text)
+                        "onevpn-servers.json" -> applyPlacesCache(context, "onevpn", text)
+                        "vpngate-places.json" -> applyPlacesCache(context, "vpngate", text)
+                        "discord-rpc.json" -> runCatching { DiscordRpcManager.syncMirrorConfig(context) }
                     }
                 }
             } catch (e: Exception) {
@@ -162,5 +176,16 @@ object MirrorClient {
             sourceUsed = sourceUsed,
             error = if (okCount == 0) (lastError ?: "Sync failed") else null,
         )
+    }
+
+    private fun applyPlacesCache(context: Context, kindId: String, rawJson: String) {
+        runCatching {
+            val root = JSONObject(rawJson)
+            val arr = root.optJSONArray("places")?.takeIf { it.length() > 0 }
+                ?: root.optJSONArray("countries")?.takeIf { it.length() > 0 }
+                ?: return
+            val freeDir = java.io.File(context.applicationContext.filesDir, "free").apply { mkdirs() }
+            java.io.File(freeDir, "oryvex-places-$kindId.json").writeText(arr.toString(), Charsets.UTF_8)
+        }
     }
 }

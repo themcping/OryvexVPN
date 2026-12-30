@@ -1675,6 +1675,18 @@ class AppModel(context: Context) {
     // ---------- settings ----------
 
     /** Updates every subscription and then tests every server: the dashboard's refresh. */
+    /** Reloads all free-way location lists from disk after MirrorClient.syncAll updates them. */
+    fun refreshOfferedFromMirror() {
+        work.execute {
+            val fresh = listOf(WayKind.Lantern, WayKind.Opera, WayKind.VeePN, WayKind.OneVPN, WayKind.VpnGate, WayKind.Proton)
+                .associateWith { freeWays.knownPlaces(it) }
+                .filterValues { it.isNotEmpty() }
+            if (fresh.isNotEmpty()) {
+                ui { offered = offered + fresh }
+            }
+        }
+    }
+
     fun refreshAll() {
         updateSubscriptions(onlyStale = false) { measure() }
     }

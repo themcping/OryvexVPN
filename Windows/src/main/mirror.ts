@@ -10,11 +10,19 @@ export const MIRROR_CDN = `https://cdn.jsdelivr.net/gh/${ORYVEX_REPO}@main/Mirro
 const CORE_MIRROR_FILES = [
   'mirror-manifest.json',
   'psiphon-countries.json',
+  'lantern-countries.json',
+  'lantern-servers.json',
+  'opera-servers.json',
+  'veepn-servers.json',
+  'onevpn-servers.json',
+  'vpngate-places.json',
+  'warp-countries.json',
   'warp.txt',
   'sni.txt',
   'cloudflare-ip-ranges.json',
   'tor-bridges.json',
-  'public-configs.txt'
+  'public-configs.txt',
+  'discord-rpc.json'
 ] as const
 
 let customMirrorBase = ''
@@ -73,31 +81,42 @@ export interface MirrorSyncResult {
 }
 
 /** Actively syncs and verifies Mirror manifest + core server/country/SNI/bridge lists. */
-export async function syncMirrorAll(customUrl?: string, timeoutMs = 10_000): Promise<MirrorSyncResult> {
+export async function syncMirrorAll(
+  customUrl?: string,
+  timeoutMs = 10_000,
+  onFile?: (file: string, text: string) => void
+): Promise<MirrorSyncResult> {
   if (customUrl !== undefined) setCustomMirrorBase(customUrl)
   let syncedFiles = 0
   let manifestUpdatedAt: string | undefined
   let lastError: string | undefined
   const sourceUsed = customMirrorBase || MIRROR_BASE
 
-  for (const file of CORE_MIRROR_FILES) {
-    try {
-      const text = await fetchMirrorText(file, timeoutMs)
-      if (text.trim().length > 0) {
-        syncedFiles++
-        if (file === 'mirror-manifest.json') {
+  await Promise.all(
+    CORE_MIRROR_FILES.map(async (file) => {
+      try {
+        const text = await fetchMirrorText(file, timeoutMs)
+        if (text.trim().length > 0) {
+          syncedFiles++
           try {
-            const parsed = JSON.parse(text) as { generated_at?: string; updated_at?: string }
-            manifestUpdatedAt = parsed.generated_at ?? parsed.updated_at
+            onFile?.(file, text)
           } catch {
-            // ignore non-JSON manifest
+            // ignore consumer parse errors
+          }
+          if (file === 'mirror-manifest.json') {
+            try {
+              const parsed = JSON.parse(text) as { updatedAt?: string; generated_at?: string; updated_at?: string }
+              manifestUpdatedAt = parsed.updatedAt ?? parsed.generated_at ?? parsed.updated_at
+            } catch {
+              // ignore non-JSON manifest
+            }
           }
         }
+      } catch (err) {
+        lastError = err instanceof Error ? err.message : String(err)
       }
-    } catch (err) {
-      lastError = err instanceof Error ? err.message : String(err)
-    }
-  }
+    })
+  )
 
   return {
     ok: syncedFiles > 0,

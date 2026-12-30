@@ -1,3 +1,4 @@
+import { mirrorUrls } from './mirror'
 import { normalizeLocationCode } from '../shared/countries'
 // Opera's free VPN, VeePN's and 1VPN's free locations, VPN Gate's volunteer servers, and Tor: networks that each end
 // as a local SOCKS5 port, for sing-box to use or for another tunnel to run inside or around (see openHop
@@ -221,6 +222,28 @@ export class FreeWays {
     return this.places[kind] ?? []
   }
 
+  /** Applies freshly downloaded Mirror JSON directly into memory + disk cache for a free way. */
+  applyMirrorPlaces(kind: PlacesKind, rawText: string): FreePlace[] {
+    try {
+      const data = JSON.parse(rawText) as { places?: FreePlace[]; countries?: Array<{ code: string; name: string }> }
+      const raw = Array.isArray(data.places) && data.places.length
+        ? data.places
+        : Array.isArray(data.countries)
+          ? data.countries.map((c) => ({ code: c.code, country: c.code, name: c.name }))
+          : []
+      if (raw.length) {
+        this.places[kind] = raw
+        try {
+          mkdirSync(this.dataDir, { recursive: true })
+          writeFileSync(join(this.dataDir, `${kind}.json`), JSON.stringify({ places: raw }))
+        } catch {}
+        this.onPlaces?.()
+        return raw
+      }
+    } catch {}
+    return []
+  }
+
   private async fetchMirrorPlaces(kind: PlacesKind): Promise<FreePlace[]> {
     const fileMap: Record<PlacesKind, string> = {
       lantern: 'lantern-countries.json',
@@ -231,32 +254,21 @@ export class FreeWays {
     }
     const file = fileMap[kind]
     if (!file) return []
-    const urls = [
-      `https://raw.githubusercontent.com/TheMcPing/OryvexVPN/main/Mirror/${file}`,
-      `https://cdn.jsdelivr.net/gh/TheMcPing/OryvexVPN@main/Mirror/${file}`,
-    ]
-    for (const url of urls) {
+    for (const url of mirrorUrls(file)) {
       try {
         const res = await fetch(url, { signal: AbortSignal.timeout(8000) })
         if (!res.ok) continue
-        const data = (await res.json()) as { places?: FreePlace[]; countries?: Array<{ code: string; name: string }> }
-        const raw = Array.isArray(data.places) && data.places.length
-          ? data.places
-          : Array.isArray(data.countries)
-            ? data.countries.map((c) => ({ code: c.code, country: c.code, name: c.name }))
-            : []
-        if (raw.length) {
-          this.places[kind] = raw
-          try {
-            mkdirSync(this.dataDir, { recursive: true })
-            writeFileSync(join(this.dataDir, `${kind}.json`), JSON.stringify({ places: raw }))
-          } catch {}
-          this.onPlaces?.()
-          return raw
-        }
+        const applied = this.applyMirrorPlaces(kind, await res.text())
+        if (applied.length) return applied
       } catch {}
     }
     return []
+  }
+
+  /** Refreshes all free-way location lists from Mirror (overwriting stale local caches). */
+  async refreshAllMirrorPlaces(): Promise<void> {
+    const kinds: PlacesKind[] = ['lantern', 'veepn', 'opera', 'onevpn', 'vpngate']
+    await Promise.all(kinds.map((k) => this.fetchMirrorPlaces(k).catch(() => [])))
   }
 
   /** Asks a network for its locations, preferring OryvexVPN Mirror first so it never hangs on blocked APIs. */
