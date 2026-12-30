@@ -1234,7 +1234,7 @@ export const fa: Record<string, string> = {
   'OryvexVPN {version} is available: install and restart': 'نسخه‌ی {version} اوریوکس آماده است: نصب و راه‌اندازی مجدد',
   'Installing, OryvexVPN will reopen…': 'در حال نصب؛ OryvexVPN دوباره باز می‌شود…',
 
-  Ready: 'آماده',
+  'Ready': 'آماده اتصال',
   'Changes reconnect OryvexVPN if it\'s connected.': 'تغییرات در صورت اتصال، OryvexVPN را دوباره وصل می‌کنند.',
   'OryvexVPN talks to the Discord app on this PC only; nothing is sent anywhere else.': 'OryvexVPN فقط با برنامه Discord روی همین کامپیوتر ارتباط می‌گیرد و چیزی به جای دیگری ارسال نمی‌شود.',
   'Tests every server when OryvexVPN starts, after subscription updates and every 10 minutes. Uses a little traffic on each server.': 'هنگام اجرای OryvexVPN، بعد از به‌روزرسانی اشتراک و هر ۱۰ دقیقه، سرورها را تست می‌کند.',

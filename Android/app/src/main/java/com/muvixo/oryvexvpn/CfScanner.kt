@@ -65,9 +65,10 @@ object CfScanner {
         liveProgress = CfScanProgress(running = true, tested = 0, total = maxIps, results = emptyList())
         activeJob?.cancel()
         activeJob = bgScope.launch {
-            val finalProgress = scan(mode = mode, port = port, maxIps = maxIps) { p ->
+            val results = scan(mode = mode, port = port, maxIps = maxIps) { p ->
                 liveProgress = p
             }
+            val finalProgress = CfScanProgress(running = false, tested = maxIps, total = maxIps, results = results)
             liveProgress = finalProgress
             withContext(Dispatchers.Main) {
                 onComplete?.invoke(finalProgress)

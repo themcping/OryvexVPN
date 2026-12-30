@@ -158,7 +158,7 @@ class WarpRunner(private val context: Context, private val log: File) {
             }
             // Never silently fall back to plain WARP (Germany): route through Psiphon-in-WARP for the exact requested country.
             if (!psiphonBin.exists()) {
-                throw WarpException(R.string.warp_failed, "Could not connect to $fastRegion right now (Psiphon core missing).")
+                throw WarpException(R.string.warp_no_way, "Could not connect to $fastRegion right now (Psiphon core missing).")
             }
             psiphon = true
             region = fastRegion
@@ -214,7 +214,7 @@ class WarpRunner(private val context: Context, private val log: File) {
                 if (region != null && country != region.uppercase()) {
                     note("Free WARP: Psiphon exited in $country instead of requested $region; rejecting mismatched exit")
                     stop()
-                    throw WarpException(R.string.warp_failed, "No active exit in $region right now (routed via $country). Pick another country or Fastest.")
+                    throw WarpException(R.string.warp_no_way, "No active exit in $region right now (routed via $country). Pick another country or Fastest.")
                 }
                 exit = country
                 note("Free WARP: Psiphon connected, exit $country (local SOCKS $port)")
@@ -224,7 +224,7 @@ class WarpRunner(private val context: Context, private val log: File) {
         }
         if (region != null) {
             stop()
-            throw WarpException(R.string.warp_failed, "Could not reach an exit in $region through WARP within ${PSIPHON_READY_MS / 1000} s. Pick another country or Fastest.")
+            throw WarpException(R.string.warp_no_way, "Could not reach an exit in $region through WARP within ${PSIPHON_READY_MS / 1000} s. Pick another country or Fastest.")
         }
         // Only "Any country" falls back to WARP alone.
         note("Psiphon didn't connect through WARP within ${PSIPHON_READY_MS / 1000} s, so OryvexVPN connects with Fastest (WARP alone) instead")

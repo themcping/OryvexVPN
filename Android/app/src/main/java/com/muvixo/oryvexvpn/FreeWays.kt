@@ -713,7 +713,7 @@ class FreeWays(private val context: Context, private val note: (String) -> Unit)
                 Programs.pause(wait) { over() || failed.get() > 0 }
                 try {
                     if (over()) throw IOException("not needed")
-                    val mine = Options(null, null, o.apart, o.progress) { over() }
+                    val mine = Options(through = null, inside = null, apart = o.apart, progress = o.progress, cancelled = { over() }, allowWarpFallback = o.allowWarpFallback)
                     val opened = startTor(way, country, mine, until - System.currentTimeMillis())
                     if (won.compareAndSet(false, true)) {
                         saveState { put("last", way.name) }

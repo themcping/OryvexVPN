@@ -160,7 +160,7 @@ class Tunnels(private val context: Context, private val log: File, private val a
             }
             if (!off()) progress(step)
             val opened = try {
-                openHop(hop, outer?.port, before?.kind, off) { res, arg -> progress(Step(res, listOf(arg), hops)) }
+                openHop(hop, outer?.port, before?.kind, off, say = { res, arg -> progress(Step(res, listOf(arg), hops)) })
             } catch (e: IOException) {
                 if (off()) throw e
                 // Psiphon inside Firefox VPN didn't answer: Firefox VPN alone works, and the Dashboard says so.
@@ -204,7 +204,7 @@ class Tunnels(private val context: Context, private val log: File, private val a
         note("${server.name} answered (local SOCKS ${relay.port}); connecting to $name through it")
         progress(Step(R.string.progress_through, listOf(name, server.name), listOf(hop)))
         val opened = try {
-            openHop(inside(hop)[0], relay.port, null, off) { res, arg -> progress(Step(res, listOf(arg), listOf(hop))) }
+            openHop(inside(hop)[0], relay.port, null, off, say = { res, arg -> progress(Step(res, listOf(arg), listOf(hop))) })
         } catch (e: IOException) {
             if (off()) throw e
             throw IOException("$name didn't connect through ${server.name}: ${e.message}")

@@ -410,7 +410,7 @@ fun SweetAlertDialog(
                                     contentAlignment = Alignment.Center,
                                 ) {
                                     Icon(
-                                        imageVector = Icons.Close,
+                                        imageVector = Icons.X,
                                         contentDescription = null,
                                         modifier = Modifier.size(15.dp),
                                         tint = Oryvex.mutedForeground,
