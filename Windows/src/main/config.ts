@@ -27,9 +27,9 @@ export interface BuildOptions {
   appRulesDir: string
   /** How Direct traffic resolves names (see pickDirectDns). Falls back to sing-box's "local" resolver. */
   localDns?: DirectDns
-  /** Local port of Bridge's DNS relay (see dnsrelay.ts), which then answers instead of `localDns`. */
+  /** Local port of OryvexVPN's DNS relay (see dnsrelay.ts), which then answers instead of `localDns`. */
   dnsRelayPort?: number
-  /** Exe paths whose traffic always goes direct, e.g. Bridge's own xray.exe. */
+  /** Exe paths whose traffic always goes direct, e.g. OryvexVPN's own xray.exe. */
   bypassProcesses?: string[]
   /** The DNS tunnel's program: the DNS questions it asks are the tunnel itself, so they go out as they are. */
   dnsProcess?: string
@@ -42,7 +42,7 @@ export interface BuildOptions {
   otherInterface?: string
   /**
    * Local SOCKS port whose traffic always goes through the VPN, whatever the mode or app
-   * rules. Bridge uses it for its own checks (e.g. looking up the VPN's exit location).
+   * rules. OryvexVPN uses it for its own checks (e.g. looking up the VPN's exit location).
    */
   probePort?: number
   /**
@@ -79,7 +79,7 @@ export const SITES_INBOUND = 'sites-in'
 /**
  * sing-box's mode while the server in use carries TCP only (Opera, VeePN, Tor, Psiphon): QUIC is then
  * refused at once and not offered to browsers. Left alone they keep trying it, and YouTube and
- * Instagram never open. It is a mode so it can follow the server when Bridge switches without a restart.
+ * Instagram never open. It is a mode so it can follow the server when OryvexVPN switches without a restart.
  */
 export const TCP_ONLY_MODE = 'tcp-only'
 export const NORMAL_MODE = 'rule'
@@ -268,7 +268,7 @@ export function buildConfig(o: BuildOptions): Json {
       // specific, so all traffic still enters the TUN, but Windows' real default route stays
       // on Wi-Fi / Ethernet. Tools that look up "the" default route to find the internet
       // (EZConnect / WireSock, WireGuard clients) then still find the real adapter instead of
-      // Bridge's gateway-less tunnel; with a 0.0.0.0/0 route they failed to connect.
+      // OryvexVPN's gateway-less tunnel; with a 0.0.0.0/0 route they failed to connect.
       route_address: o.noIpv6 ? ['0.0.0.0/1', '128.0.0.0/1'] : ['0.0.0.0/1', '128.0.0.0/1', '::/1', '8000::/1'],
       // Strict mode blocks port 53 outside the adapter, so without DNS-over-HTTPS Direct apps couldn't resolve names.
       strict_route: settings.strictRoute && o.localDns?.type === 'https',
@@ -338,7 +338,7 @@ export function buildConfig(o: BuildOptions): Json {
   if (o.redirect) routeRules.push({ inbound: o.redirect.ports.map((_, i) => appsInbound(i)), outbound: 'proxy' })
   if (settings.mode === 'per-app') {
     if (useTun) routeRules.push({ rule_set: ['apps-proxy'], outbound: 'proxy' })
-    // Apps pointed at Bridge's local proxy on purpose (e.g. Telegram's proxy setting) want
+    // Apps pointed at OryvexVPN's local proxy on purpose (e.g. Telegram's proxy setting) want
     // the VPN even when they aren't in the app list. Apps set to Direct / Block still win.
     routeRules.push({ inbound: o.lanListen ? ['mixed-in', 'lan-in'] : ['mixed-in'], outbound: 'proxy' })
   }
@@ -401,7 +401,7 @@ function serverOutbounds(server: ServerProfile, alternates: ServerProfile[] = []
   const others = alternates.filter((s) => s.id !== server.id)
   // Through a free way: the server is dialed inside its local SOCKS port.
   const via = (s: ServerProfile) => (throughPort && s.engine !== 'xray' ? { detour: THROUGH_TAG } : {})
-  const through = throughPort ? [{ type: 'socks', tag: THROUGH_TAG, server: '127.0.0.1', server_port: throughPort, version: '5' }] : []
+  const through = throughPort ? [{ type: 'socks', tag: THROUGH_TAG, server: '127.0.0.1', server_port: throughPort, version: '5', tcp_keep_alive: '30s', tcp_keep_alive_interval: '15s' }] : []
   if (!others.length) return [{ ...normalizeOutbound(server.outbound), tag: 'proxy', ...via(server) }, ...through]
   const members = [server, ...others]
   return [
@@ -420,7 +420,7 @@ export function buildHelperConfig(server: ServerProfile, port: number, clashApi:
     // `through`: the local SOCKS port of another tunnel that carries this one.
     outbounds: [
       { ...normalizeOutbound(server.outbound), tag: 'proxy', ...(through ? { detour: 'outer' } : {}) },
-      ...(through ? [{ type: 'socks', tag: 'outer', server: '127.0.0.1', server_port: through, version: '5' }] : [])
+      ...(through ? [{ type: 'socks', tag: 'outer', server: '127.0.0.1', server_port: through, version: '5', tcp_keep_alive: '30s', tcp_keep_alive_interval: '15s' }] : [])
     ],
     route: { final: 'proxy', default_domain_resolver: 'dns-local', auto_detect_interface: true },
     experimental: { clash_api: { external_controller: `127.0.0.1:${clashApi.port}`, secret: clashApi.secret } }

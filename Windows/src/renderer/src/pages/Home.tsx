@@ -1,5 +1,5 @@
 import { toLocalizedDigits } from '../i18n'
-import { useEffect, useId, useState, type ReactNode } from 'react'
+import { useEffect, useId, useRef, useState, type ReactNode } from 'react'
 import { AppWindow, ArrowRight, ArrowDown, ArrowUp, Copy, Globe, LifeBuoy, MonitorCog, MonitorSmartphone, Plug, Plus, Power, RefreshCw, ShieldAlert, ShieldCheck, SlidersHorizontal, Sparkles, Split, TriangleAlert, Wifi, X, Zap } from 'lucide-react'
 import { AUTO_SERVER, HEALTH_INTERVAL_MS, usesTun, warpFullSpeedRegion, type AppRule, type AppState, type ConnectionMode, type CoreStatus, type HealthCheck, type ServerProfile, type TrafficStats, type WarpFirefox } from '../../../shared/types'
 import { api, connectionSummary, type PageProps } from '../App'
@@ -11,6 +11,7 @@ import { OryvexRouteMap } from '@/components/OryvexRouteMap'
 import { AppsTable, busiestApps } from '@/components/AppsTable'
 import { AppIcon, FirefoxMark, countryName, Flag, LatencyPill, RoundFlag, StatusDot, WarpMark, warpLocation } from '@/components/common'
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/misc'
+import { AnimatedCollapse } from '@/components/ui/collapse'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Card, CardAction, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
@@ -72,6 +73,14 @@ function tunnelsOf(status: CoreStatus, { servers, selectedServerId }: AppState):
 
 /** A connecting step from the core (English, sometimes with a number or a method name in it), translated. */
 function progressText(text: string): string {
+  const warpScanStart = text.match(/^Scanning WARP endpoints \((\d+) candidates\)…$/)
+  if (warpScanStart) return t('Scanning WARP endpoints ({n} candidates)…', { n: warpScanStart[1] })
+  const warpScanFound = text.match(/^Scanning WARP \((\d+) found · best (\d+)ms\)…$/)
+  if (warpScanFound) return t('Scanning WARP ({n} found · best {ms}ms)…', { n: warpScanFound[1], ms: warpScanFound[2] })
+  const warpEdge = text.match(/^Connecting to WARP edge (.+)…$/)
+  if (warpEdge) return t('Connecting to WARP edge {endpoint}…', { endpoint: warpEdge[1] })
+  const warpFast = text.match(/^Fast-connecting to WARP endpoint (.+) \((\d+)ms\)…$/)
+  if (warpFast) return t('Fast-connecting to WARP endpoint {endpoint} ({ms}ms)…', { endpoint: warpFast[1], ms: warpFast[2] })
   const trying = text.match(/^Finding a way through your network \(trying (\d+) at once\)$/)
   if (trying) return t('Finding a way through your network (trying {n} at once)', { n: trying[1] })
   const every = text.match(/^Trying every way: (.+)$/)
@@ -149,11 +158,14 @@ export function Home({ state, status, stats, run, go }: PageProps) {
   const needsAdmin = usesTun(state.settings.mode) && !admin
   const proxyAddress = `127.0.0.1:${status.proxyPort ?? state.settings.mixedPort}`
   const summary = connectionSummary(status)
+  const lastErrorRef = useRef<string | undefined>(undefined)
+  if (status.error) lastErrorRef.current = status.error
+  const shownError = status.error ?? lastErrorRef.current
 
   return (
     <>
       <div className="flex flex-col gap-4">
-        {needsAdmin && (
+        <AnimatedCollapse open={needsAdmin}>
           <Alert variant="primary">
             <ShieldAlert />
             <AlertTitle>{t('{mode} needs administrator rights', { mode: t(mode.label) })}</AlertTitle>
@@ -166,7 +178,7 @@ export function Home({ state, status, stats, run, go }: PageProps) {
               </div>
             </AlertDescription>
           </Alert>
-        )}
+        </AnimatedCollapse>
 
         {/* Connection hero, no box: the big power button with the status and key numbers under it
             on the left, the controls on the right. Columns follow the space the page really has (a
@@ -196,7 +208,7 @@ export function Home({ state, status, stats, run, go }: PageProps) {
                       // What connecting is doing now, and for how long: a WARP connect can take a while.
                       <span>
                         {status.progress ? progressText(status.progress) : t('Connecting')}
-                        {status.connectingAt && <span className="tabular text-muted-foreground/70"> · <Since from={status.connectingAt} seconds /> s</span>}
+                        {status.connectingAt && <span className="tabular text-muted-foreground/70"> · <Since from={status.connectingAt} seconds /> {t('sec_unit')}</span>}
                       </span>
                     ) : (
                       <span>{server ? t('Press the button to connect') : t('Choose a server')}</span>
@@ -299,17 +311,21 @@ export function Home({ state, status, stats, run, go }: PageProps) {
           isMultiHop={(status.hops?.length ?? 0) > 1}
         />
 
-        {status.state === 'stopped' && status.error && <ConnectError error={status.error} firefox={state.servers.some((s) => s.firefox)} onRetry={() => run(() => api.connect())} onEmergency={server?.protocol === 'emergency' ? undefined : () => run(startEmergency)} onLogs={() => go('logs')} onNames={() => go('tools')} />}
+        <AnimatedCollapse open={status.state === 'stopped' && !!status.error}>
+          {shownError && <ConnectError error={shownError} firefox={state.servers.some((s) => s.firefox)} onRetry={() => run(() => api.connect())} onEmergency={server?.protocol === 'emergency' ? undefined : () => run(startEmergency)} onLogs={() => go('logs')} onNames={() => go('tools')} />}
+        </AnimatedCollapse>
 
         {state.servers.length > 0 && <ConnectionPanel state={state} status={status} run={run} />}
 
-        {running && status.otherTunnels?.length ? (
-          <OtherTunnelsAlert
-            tunnels={status.otherTunnels}
-            compatible={state.settings.dnsMode === 'real' && !state.settings.strictRoute}
-            onCompatible={() => void run(() => api.updateSettings({ dnsMode: 'real', strictRoute: false }), () => t('Settings saved'))}
-          />
-        ) : null}
+        <AnimatedCollapse open={!!(running && status.otherTunnels?.length)}>
+          {status.otherTunnels?.length ? (
+            <OtherTunnelsAlert
+              tunnels={status.otherTunnels}
+              compatible={state.settings.dnsMode === 'real' && !state.settings.strictRoute}
+              onCompatible={() => void run(() => api.updateSettings({ dnsMode: 'real', strictRoute: false }), () => t('Settings saved'))}
+            />
+          ) : null}
+        </AnimatedCollapse>
 
         <HealthCard status={status} run={run} />
 
@@ -385,7 +401,7 @@ function ExitCard({ status, viaWarp, warpCode, down, up }: { status: CoreStatus;
 /**
  * Where the server in use leaves from, as a choice right in the drawing, without professional mode: a
  * free way's location, Firefox VPN's country, Free WARP's. Undefined for servers that leave from one place,
- * and while Bridge picks the server itself.
+ * and while OryvexVPN picks the server itself.
  */
 function exitChoice(state: AppState, status: CoreStatus, run: PageProps['run']): ReactNode {
   const { servers, settings } = state
@@ -418,7 +434,7 @@ function exitChoice(state: AppState, status: CoreStatus, run: PageProps['run']):
 
 /**
  * The way the connection takes, drawn across the page. While connecting that is the way being tried, which
- * changes as Bridge moves from relay to relay. In professional mode each part of it can be changed right
+ * changes as OryvexVPN moves from relay to relay. In professional mode each part of it can be changed right
  * here; choosing one makes the advanced connection the server in use.
  */
 function ConnectionPanel({ state, status, run }: { state: AppState; status: CoreStatus; run: PageProps['run'] }) {
@@ -438,9 +454,13 @@ function ConnectionPanel({ state, status, run }: { state: AppState; status: Core
   const on = status.state === 'running'
   const perApp = settings.mode === 'per-app'
   return (
-    <div className="bg-card rounded-xl border p-5 text-start shadow-[inset_0_1px_0_oklch(1_0_0/4%)]">
-      <div className="mb-4 flex items-center justify-between gap-4">
-        <span className="font-semibold tracking-[-0.01em]">{t('Connection path')}</span>
+    <div className="relative overflow-hidden rounded-2xl border border-border/90 bg-gradient-to-b from-[#121A2D] to-[#0D1322] p-5 text-start shadow-[0_14px_34px_rgba(0,0,0,0.35),inset_0_1px_0_rgba(255,255,255,0.04)]">
+      <div className="pointer-events-none absolute inset-x-0 top-0 h-px bg-gradient-to-r from-transparent via-primary/60 to-transparent" />
+      <div className="mb-5 flex items-center justify-between gap-4">
+        <div className="flex items-center gap-2.5">
+          <span className={cn('size-2 rounded-full transition-colors', on ? 'bg-emerald-400 shadow-[0_0_8px_rgba(52,211,153,0.8)]' : status.state === 'starting' ? 'bg-primary animate-pulse' : 'bg-slate-500')} />
+          <span className="font-semibold tracking-[-0.01em]">{t('Connection path')}</span>
+        </div>
         <label className={cn('text-muted-foreground flex cursor-pointer items-center gap-2.5 text-xs', whole && 'hidden')} title={t('Change each part of the way right here')}>
           {t('Professional')}
           <Switch
@@ -536,7 +556,7 @@ function errorText(error: string): string {
 }
 
 function ConnectError({ error, firefox, onRetry, onEmergency, onLogs, onNames }: { error: string; firefox: boolean; onRetry: () => void; /** Missing while emergency mode is what failed. */ onEmergency?: () => void; onLogs: () => void; onNames: () => void }) {
-  // No way through for Free WARP: Bridge runs the SNI finder by itself (see warpFailed in index.ts).
+  // No way through for Free WARP: OryvexVPN runs the SNI finder by itself (see warpFailed in index.ts).
   const noWay = error.startsWith('Free WARP could not connect on this network.')
   return (
     <Alert variant="destructive">
@@ -544,7 +564,7 @@ function ConnectError({ error, firefox, onRetry, onEmergency, onLogs, onNames }:
       <AlertTitle>{t('Couldn\'t connect')}</AlertTitle>
       <AlertDescription>
         <p className="line-clamp-3">{errorText(error)}</p>
-        {noWay && <p className="mt-1">{t('Bridge is now looking for server names that get through on your network, and connects again when it finds one.')}</p>}
+        {noWay && <p className="mt-1">{t('OryvexVPN is now looking for server names that get through on your network, and connects again when it finds one.')}</p>}
         {noWay && <p className="mt-1">{firefox ? t('Or pick Firefox VPN under Location on the Free WARP card.') : t('Or add Firefox VPN on the Free page and sign in, then pick it under Location in Free WARP.')}</p>}
         <div className="mt-2 flex flex-wrap gap-2">
           <Button size="sm" onClick={onRetry}>
@@ -574,7 +594,7 @@ const DISMISSED_TUNNELS_KEY = 'oryvex.dismissedTunnels'
 
 /**
  * The "another VPN is active" note. Closing it hides it until a different set of tools is active,
- * or until Bridge's settings stop being the compatible ones, which it then offers to bring back.
+ * or until OryvexVPN's settings stop being the compatible ones, which it then offers to bring back.
  */
 function OtherTunnelsAlert({ tunnels, compatible, onCompatible }: { tunnels: string[]; compatible: boolean; onCompatible: () => void }) {
   const key = tunnels.join(', ')
@@ -600,10 +620,10 @@ function OtherTunnelsAlert({ tunnels, compatible, onCompatible }: { tunnels: str
       <TriangleAlert />
       <AlertTitle>{t('Another VPN or game tool is active')}</AlertTitle>
       <AlertDescription>
-        {t('{tools}. Bridge keeps its own traffic on your real adapter. Set apps that tool should carry (e.g. Discord for EZConnect) to “Other VPN” on the Apps page.', { tools: key })}
+        {t('{tools}. OryvexVPN keeps its own traffic on your real adapter. Set apps that tool should carry (e.g. Discord for EZConnect) to “Other VPN” on the Apps page.', { tools: key })}
         {!compatible && (
           <div className="mt-2 flex flex-wrap items-center gap-3">
-            <span>{t('Bridge\'s defaults can break tools like this. If it misbehaves, switch to the compatible settings; Bridge reconnects.')}</span>
+            <span>{t('OryvexVPN\'s defaults can break tools like this. If it misbehaves, switch to the compatible settings; OryvexVPN reconnects.')}</span>
             <Button variant="outline" size="sm" onClick={onCompatible}>
               {t('Use compatible settings')}
             </Button>

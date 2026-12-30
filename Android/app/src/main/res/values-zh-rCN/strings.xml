@@ -673,4 +673,17 @@
     <string name="status_connecting_badge">正在连接</string>
     <string name="status_ready">就绪</string>
     <string name="alert_dismiss">关闭</string>
+    <string name="warp_scanner_title">WARP 端点扫描器</string>
+    <string name="warp_scanner_hint">为 Free WARP 扫描优选 UDP/WireGuard 端点</string>
+    <string name="warp_scanner_applied_one">已将 WARP 端点设为 %1$s</string>
+    <string name="cf_cdn_scanner_title">Cloudflare CDN IP 扫描器</string>
+    <string name="cf_cdn_scanner_hint">为 Cloudflare 代理节点扫描优选 CDN 边缘 IP</string>
+    <string name="scanner_active_value">当前生效</string>
+    <string name="scanner_clear_btn">清除</string>
+    <string name="scanner_cleared">已清除自定义值</string>
+    <string name="unit_ms">毫秒</string>
+    <string name="progress_warp_scanning_candidates">正在扫描 WARP 端点（%1$s 个候选）…</string>
+    <string name="progress_warp_found_candidates">正在扫描 WARP（已找到 %1$s 个 · 最快 %2$s）…</string>
+    <string name="progress_warp_edge">正在连接 WARP 边缘节点 %1$s…</string>
+    <string name="logs_auto_translate">自动翻译</string>
 </resources>

@@ -40,7 +40,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
         with:
           fetch-depth: 1
 
@@ -51,12 +51,21 @@ jobs:
       - name: Check candidate SNI hostnames
         run: node Scripts/sni/check.mjs
 
+      - name: Verify non-empty Mirror/sni.txt
+        run: |
+          if [ ! -s Mirror/sni.txt ] || [ "$(wc -l < Mirror/sni.txt)" -lt 10 ]; then
+            echo "::warning::Mirror/sni.txt has fewer than 10 hosts; skipping SNI overwrite"
+            rm -f Mirror/sni.txt
+          else
+            echo "Verified Mirror/sni.txt with $(wc -l < Mirror/sni.txt) hosts"
+          fi
+
       - name: Upload Mirror/sni.txt artifact
         uses: actions/upload-artifact@v4
         with:
           name: mirror-sni
           path: Mirror/sni.txt
-          if-no-files-found: warn
+          if-no-files-found: ignore
 
   update-configs-warp:
     name: 2. Collect Public Configs & WARP Starters
@@ -64,7 +73,7 @@ jobs:
     runs-on: windows-latest
     timeout-minutes: 45
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
         with:
           fetch-depth: 1
 
@@ -128,7 +137,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 25
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
         with:
           fetch-depth: 1
 
@@ -137,10 +146,15 @@ jobs:
         with:
           python-version: '3.11'
 
+      - name: Set up Node.js (for Lantern radiance patch)
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
       - name: Set up Go
         uses: actions/setup-go@v5
         with:
-          go-version: '1.26.12'
+          go-version: '1.26.x'
           cache: false
 
       - name: Cache Linux Mirror helper binaries (oryvex-lantern & oryvex-free)
@@ -148,15 +162,17 @@ jobs:
         uses: actions/cache@v4
         with:
           path: .mirror-bin
-          key: mirror-helpers-${{ env.RADIANCE_COMMIT }}-${{ hashFiles('Core/lantern/*.go', 'Core/free/*.go') }}-v3
+          key: mirror-helpers-${{ env.RADIANCE_COMMIT }}-${{ hashFiles('Core/lantern/**', 'Core/free/*.go') }}-v4
 
       - name: Build Linux helper binaries if not cached
         if: steps.helper-cache.outputs.cache-hit != 'true'
         run: |
           mkdir -p .mirror-bin
           (cd Core/free && CGO_ENABLED=0 GOOS=linux GOARCH=amd64 go build -trimpath -buildvcs=false -ldflags "-s -w -buildid=" -o ../../.mirror-bin/oryvex-free .)
+          rm -rf /tmp/radiance
           git clone -q https://github.com/getlantern/radiance.git /tmp/radiance
           git -C /tmp/radiance checkout -q --force "${RADIANCE_COMMIT}"
+          node Core/lantern/radiance/apply.mjs /tmp/radiance
           mkdir -p /tmp/radiance/cmd/oryvex-lantern
           cp Core/lantern/*.go /tmp/radiance/cmd/oryvex-lantern/
           (cd /tmp/radiance && CGO_ENABLED=1 GOOS=linux GOARCH=amd64 go build -tags "${RADIANCE_TAGS}" -trimpath -buildvcs=false -ldflags "-s -w -buildid=" -o "$GITHUB_WORKSPACE/.mirror-bin/oryvex-lantern" ./cmd/oryvex-lantern) || echo "::warning::oryvex-lantern build skipped"
@@ -166,7 +182,9 @@ jobs:
       - name: Probe live Lantern & Free VPN locations
         run: |
           mkdir -p /tmp/lantern-sync /tmp/free-sync
-          [ -x ./.mirror-bin/oryvex-lantern ] && timeout 100s ./.mirror-bin/oryvex-lantern --list --data /tmp/lantern-sync --timeout 90s > /tmp/lantern-sync/stdout.log 2>&1 || true
+          if [ -x ./.mirror-bin/oryvex-lantern ]; then
+            timeout 100s ./.mirror-bin/oryvex-lantern --list --data /tmp/lantern-sync --timeout 90s > /tmp/lantern-sync/stdout.log 2>&1 || true
+          fi
           for kind in opera veepn onevpn vpngate; do
             timeout 45s ./.mirror-bin/oryvex-free "$kind" --locations --dir /tmp/free-sync > "/tmp/free-sync/${kind}.log" 2>&1 || true
           done
@@ -176,20 +194,6 @@ jobs:
           LANTERN_SYNC_DIR: /tmp/lantern-sync
           FREE_SYNC_DIR: /tmp/free-sync
         run: python3 Scripts/sync_mirror.py
-
-      - name: Validate Mirror JSON files
-        run: |
-          python3 - << 'PY'
-          import glob, json
-          for p in sorted(glob.glob("Mirror/*.json")):
-              with open(p, encoding="utf-8") as f:
-                  json.load(f)
-              print("Valid JSON:", p)
-          with open("Mirror/psiphon-countries.json", encoding="utf-8") as pf:
-              pdata = json.load(pf)
-              assert len(pdata.get("places", [])) >= 40, f"Expected >=40 Psiphon countries, got {len(pdata.get('places', []))}"
-              print(f"Verified Psiphon catalog: {len(pdata['places'])} countries")
-          PY
 
       - name: Stage live-feed files (excluding SNI & configs handled by dedicated jobs)
         run: |
@@ -210,22 +214,27 @@ jobs:
           if-no-files-found: warn
 
   publish-mirror:
-    name: 4. Commit, Push & Purge CDN
+    name: 4. Merge, Validate, Commit, Push & Purge CDN
     needs: [update-sni, update-configs-warp, update-live-feeds]
     if: always() && (needs.update-sni.result == 'success' || needs.update-configs-warp.result == 'success' || needs.update-live-feeds.result == 'success')
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
         with:
-          fetch-depth: 1
+          fetch-depth: 0
+
+      - name: Set up Python 3.11
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
 
       - name: Download all updated Mirror artifacts
         uses: actions/download-artifact@v4
         with:
           path: /tmp/mirror_artifacts
 
-      - name: Merge artifacts into Mirror/ and push once
+      - name: Merge artifacts, finalize manifest & validate Mirror/
         run: |
           set -e
           git fetch origin main
@@ -235,19 +244,51 @@ jobs:
               cp -rf "/tmp/mirror_artifacts/$sub/." Mirror/
             fi
           done
+          python3 Scripts/sync_mirror.py --finalize-only
+          python3 - << 'PY'
+          import glob, json
+          for p in sorted(glob.glob("Mirror/*.json")):
+              with open(p, encoding="utf-8") as f:
+                  json.load(f)
+              print("Valid JSON:", p)
+          with open("Mirror/psiphon-countries.json", encoding="utf-8") as pf:
+              pdata = json.load(pf)
+              assert len(pdata.get("places", [])) >= 40, f"Expected >=40 Psiphon countries, got {len(pdata.get('places', []))}"
+          with open("Mirror/mirror-manifest.json", encoding="utf-8") as mf:
+              mdata = json.load(mf)
+              assert len(mdata.get("files", [])) >= 15, "Manifest missing files"
+              print("Manifest counts:", json.dumps(mdata.get("counts", {}), indent=2))
+          PY
+
+      - name: Commit and push once (with rebase retry)
+        run: |
+          set -e
           git config user.name "OryvexVPN Mirror Bot"
           git config user.email "bot@oryvexvpn.local"
           git add Mirror/
           if git diff --cached --quiet; then
             echo "No changes in Mirror/."
-          else
-            git commit -m "chore(mirror): unified update for SNI, configs, WARP & live feeds [skip ci]"
-            git push origin main
+            exit 0
           fi
+          git commit -m "chore(mirror): unified update for SNI, configs, WARP & live feeds [skip ci]"
+          for attempt in 1 2 3; do
+            if git push origin main; then
+              echo "Pushed Mirror/ successfully on attempt $attempt"
+              exit 0
+            fi
+            echo "Push conflict on attempt $attempt; rebasing on origin/main..."
+            git fetch origin main
+            git rebase -X theirs origin/main || { git rebase --abort; exit 1; }
+            sleep 2
+          done
+          exit 1
 
-      - name: Purge jsDelivr CDN cache for Mirror files
+      - name: Purge jsDelivr CDN cache for all Mirror files
         continue-on-error: true
         run: |
-          for f in clean.txt cloudflare.txt warp.txt stats.json sni.txt mirror-manifest.json psiphon-countries.json lantern-countries.json lantern-servers.json opera-servers.json veepn-servers.json onevpn-servers.json vpngate-places.json tor-bridges.json; do
-            [ -f "Mirror/$f" ] && curl -fsS "https://purge.jsdelivr.net/gh/${{ github.repository }}@main/Mirror/${f}" || true
+          for f in Mirror/*; do
+            [ -f "$f" ] || continue
+            base=$(basename "$f")
+            curl -fsS "https://purge.jsdelivr.net/gh/${{ github.repository }}@main/Mirror/${base}" >/dev/null || true
           done
+          echo "Purged jsDelivr CDN cache for all Mirror files."

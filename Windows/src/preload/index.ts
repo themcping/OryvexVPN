@@ -117,7 +117,7 @@ const api: OryvexApi = {
   winIsMaximized: () => ipcRenderer.invoke('win:isMaximized'),
   cfScanStart: (opts: { mode: 'cdn' | 'warp'; port?: number; maxIps?: number }) => ipcRenderer.invoke('cf:scanStart', opts),
   cfScanStop: () => ipcRenderer.invoke('cf:scanStop'),
-  cfApplyIp: (ip: string) => ipcRenderer.invoke('cf:applyIp', ip),
+  cfApplyIp: (ip: string, mode?: 'cdn' | 'warp', port?: number) => ipcRenderer.invoke('cf:applyIp', ip, mode, port),
   onCfScanProgress: (fn: (p: any) => void) => {
     const h = (_e: unknown, p: any) => fn(p)
     ipcRenderer.on('cf:progress', h)

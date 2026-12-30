@@ -5,8 +5,8 @@
 import { randomUUID } from 'node:crypto'
 import { connect, type Socket } from 'node:net'
 
-/** OryvexVPN application in the Discord developer portal (override via ORYVEX_DISCORD_CLIENT_ID). */
-export const DISCORD_CLIENT_ID = process.env.ORYVEX_DISCORD_CLIENT_ID || '1566522030793433279'
+/** OryvexVPN application in the Discord developer portal (set via Mirror/discord-rpc.json or ORYVEX_DISCORD_CLIENT_ID). */
+export const DISCORD_CLIENT_ID = (process.env.ORYVEX_DISCORD_CLIENT_ID || '').trim()
 
 /** How often to look for Discord again while it isn't running. */
 const RETRY_MS = 15_000
@@ -82,11 +82,25 @@ export class DiscordPresence {
     private pipe = discordPipe
   ) {}
 
+  setClientId(id: string): void {
+    const clean = id.trim()
+    if (!/^\d{17,20}$/.test(clean) && clean !== '') return
+    if (clean === this.clientId) return
+    this.clientId = clean
+    if (this.enabled) {
+      this.clearRetry()
+      if (this.ready) this.send(null)
+      this.close()
+      if (this.clientId) void this.connect()
+    }
+  }
+
   setEnabled(on: boolean): void {
     if (on === this.enabled) return
     this.enabled = on
-    if (on) void this.connect()
-    else {
+    if (on) {
+      if (this.clientId) void this.connect()
+    } else {
       this.clearRetry()
       if (this.ready) this.send(null)
       this.close()
@@ -111,7 +125,7 @@ export class DiscordPresence {
   }
 
   private async connect(): Promise<void> {
-    if (this.connecting || this.socket || !this.enabled) return
+    if (this.connecting || this.socket || !this.enabled || !this.clientId) return
     this.connecting = true
     let socket: Socket | undefined
     // Discord takes the first free pipe of discord-ipc-0..9 (more than one when Canary / PTB run too).

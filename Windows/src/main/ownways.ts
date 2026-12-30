@@ -1,9 +1,9 @@
 // Ways the user sets up once, for days when the free ones don't open: Psiphon through a friend abroad who
 // runs Conduit, the user's own script on Google, and a tunnel inside DNS questions to the user's own server.
-// What they need is kept in own-ways.json in Bridge's data folder and never leaves this computer, except
+// What they need is kept in own-ways.json in OryvexVPN's data folder and never leaves this computer, except
 // in a link or a kit file the user makes to share.
 //
-// Psiphon through a friend is Psiphon's own "personal pairing", so it runs in the Psiphon program Bridge
+// Psiphon through a friend is Psiphon's own "personal pairing", so it runs in the Psiphon program OryvexVPN
 // already has. The other two are programs of their own (see scripts/fetch-core.mjs, fetchOwnWays).
 import { createSocket } from 'node:dgram'
 import { execFile } from 'node:child_process'
@@ -362,7 +362,7 @@ export class OwnWays {
 
   // ---------- Google ----------
 
-  /** The script to paste at script.google.com, with a key of its own that only this Bridge knows. */
+  /** The script to paste at script.google.com, with a key of its own that only this OryvexVPN knows. */
   googleScript(): string {
     const key = this.read().google?.key ?? randomBytes(24).toString('base64url')
     this.save({ google: { ids: this.read().google?.ids ?? [], key } })
@@ -568,7 +568,7 @@ export class OwnWays {
 
 /**
  * What to paste on a fresh Linux server abroad: MasterDnsVPN's server from its own release (checked by its
- * hash), as a service on the DNS port. It prints the link for Bridge at the end.
+ * hash), as a service on the DNS port. It prints the link for OryvexVPN at the end.
  */
 export function dnsServerScript(domain: string): string {
   const d = dnsFrom({ domain, key: 'x'.repeat(32) }).domain
@@ -604,7 +604,7 @@ fi
 if ss -Hlun 'sport = :53' | grep -q .; then echo "Another program uses the DNS port (53) on this server:"; ss -lunp 'sport = :53'; exit 1; fi
 cat > /etc/systemd/system/oryvex-dns.service <<'EOF'
 [Unit]
-Description=Bridge DNS tunnel
+Description=OryvexVPN DNS tunnel
 After=network-online.target
 Wants=network-online.target
 [Service]

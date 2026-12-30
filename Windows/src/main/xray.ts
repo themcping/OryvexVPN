@@ -243,7 +243,7 @@ function keepHost(st: Record<string, any>, host: string): void {
 
 /**
  * Plain VLESS / Trojan: no TLS, no REALITY and no VLESS Encryption. Xray 26 only dials these
- * to a private address, so Bridge points them at a local relay inside the same Xray instead
+ * to a private address, so OryvexVPN points them at a local relay inside the same Xray instead
  * (see buildXrayConfig). The traffic is the same; only the hop to the server changes.
  */
 export function needsRelay(o: XrayOutbound): boolean {
@@ -255,7 +255,7 @@ export function needsRelay(o: XrayOutbound): boolean {
 /**
  * One local SOCKS port per outbound; each inbound is routed to its own outbound.
  * `bindInterface` (the real Wi-Fi / Ethernet adapter) makes Xray's connection to the VPN
- * server skip Bridge's TUN. Without it every packet went through TUN twice (app -> TUN ->
+ * server skip OryvexVPN's TUN. Without it every packet went through TUN twice (app -> TUN ->
  * sing-box -> Xray -> TUN again -> sing-box -> internet), which cost a lot of speed.
  * An entry with `relayPort` (see needsRelay) dials 127.0.0.1:relayPort, where a
  * dokodemo-door inbound forwards the bytes unchanged to the real server.

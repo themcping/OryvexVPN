@@ -24,6 +24,8 @@ object VpnState {
         val failed: List<Ways.Past> = emptyList(),
         val note: Int? = null,
         val since: Long = System.currentTimeMillis(),
+        val initialDelayMs: Int = 0,
+        val initialExitCountry: String? = null,
     ) {
         fun idOf(tag: String): String? =
             if (tag == AUTO) AUTO
@@ -55,6 +57,11 @@ object VpnState {
     var progressArgs: List<String> = emptyList()
         private set
 
+    /** Live dynamic scan stage text shown under the Connect button (e.g., WARP endpoint scan progress). */
+    @Volatile
+    var progressDetail: String? = null
+        private set
+
     @Volatile
     var trying: List<Hop>? = null
         private set
@@ -64,7 +71,16 @@ object VpnState {
         if (status != Status.Starting) return
         progress = res
         progressArgs = args
+        progressDetail = null
         if (hops != null) trying = hops
+        main.post {
+            listeners.forEach { runCatching { it() } }
+        }
+    }
+
+    fun progressDetail(detail: String?) {
+        if (status != Status.Starting) return
+        progressDetail = detail
         main.post {
             listeners.forEach { runCatching { it() } }
         }
@@ -85,6 +101,7 @@ object VpnState {
         if (status != Status.Starting) {
             progress = null
             progressArgs = emptyList()
+            progressDetail = null
             trying = null
         }
         main.post {

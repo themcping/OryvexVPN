@@ -1,6 +1,6 @@
 // Some subscriptions (BPB Panel's Normal and Fragment, many others) answer with whole client config
 // files instead of share links. This pulls the servers out of Xray, sing-box and Clash configs in
-// JSON and writes them as share links, which is what the rest of Bridge works with.
+// JSON and writes them as share links, which is what the rest of OryvexVPN works with.
 
 type Json = Record<string, any>
 

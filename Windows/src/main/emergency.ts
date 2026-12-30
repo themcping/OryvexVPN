@@ -1,4 +1,4 @@
-// Emergency mode: every way out Bridge knows, tried beside each other until one carries traffic, and the
+// Emergency mode: every way out OryvexVPN knows, tried beside each other until one carries traffic, and the
 // next one put in its place when that is blocked. sing-box is given one local port for all of them (see
 // SwitchPort in steady.ts), so moving to another way neither restarts the VPN nor lets apps out without it.
 import { hopsKey, type Hop, type WayKind } from '../shared/ways'
@@ -25,7 +25,7 @@ export const EMERGENCY_DEAD_MS = 10 * 60_000
  * Firefox VPN isn't here: it spends the user's monthly data, so it is only used when chosen.
  */
 const KIND_ORDER: WayKind[] = ['warp', 'server', 'friend', 'psiphon', 'opera', 'veepn', 'tor', 'google', 'dns', 'vpngate']
-/** Ways that are only good for messages and pages: while on one, Bridge keeps looking for a better one. */
+/** Ways that are only good for messages and pages: while on one, OryvexVPN keeps looking for a better one. */
 const SLOW_KINDS: WayKind[] = ['tor', 'google', 'dns', 'vpngate']
 
 export const isSlowWay = (hops: Hop[]): boolean => hops.some((h) => SLOW_KINDS.includes(h.kind))

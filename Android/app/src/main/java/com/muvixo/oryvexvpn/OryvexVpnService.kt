@@ -238,7 +238,8 @@ class OryvexVpnService : VpnService(), PlatformInterface, CommandServerHandler {
             }
             if (stopping) return@synchronized
             // Real Connectivity verification: verify actual end-to-end internet access through the tunnel
-            // (up to 5 automatic retries) before marking connected.
+            // (up to 5 automatic retries) before marking connected, and pass verified ping to the UI immediately.
+            var verifiedDelayMs = 0
             if (store.realConnectivity) {
                 var verified = false
                 for (attempt in 1..5) {
@@ -249,6 +250,7 @@ class OryvexVpnService : VpnService(), PlatformInterface, CommandServerHandler {
                     if (stopping) return@synchronized
                     if (delayMs > 0) {
                         verified = true
+                        verifiedDelayMs = delayMs
                         warpNote("Real connectivity verified on attempt $attempt/5 ($delayMs ms)")
                         break
                     }
@@ -266,7 +268,17 @@ class OryvexVpnService : VpnService(), PlatformInterface, CommandServerHandler {
                     return@synchronized
                 }
             }
-            VpnState.session = VpnState.Session(clash, proxy, built.tags, way?.hops.orEmpty(), way?.relayed == true, way?.failed.orEmpty(), way?.note)
+            VpnState.session = VpnState.Session(
+                clash = clash,
+                proxy = proxy,
+                tags = built.tags,
+                hops = way?.hops.orEmpty(),
+                relayed = way?.relayed == true,
+                failed = way?.failed.orEmpty(),
+                note = way?.note,
+                initialDelayMs = verifiedDelayMs,
+                initialExitCountry = warp?.exit,
+            )
             VpnState.set(VpnState.Status.Running)
             OryvexTileService.requestSync(this)
             runCatching { getSystemService(NotificationManager::class.java)?.notify(NOTIFICATION_ID, notification(getString(R.string.status_on))) }
@@ -452,7 +464,8 @@ class OryvexVpnService : VpnService(), PlatformInterface, CommandServerHandler {
                 // Just moved to another network: a tunnel that stops answering now won't come back, as after sleep.
                 val moved = SystemClock.elapsedRealtime() - (monitor?.movedAt ?: 0L) < WarpRecovery.MOVED_MS
                 val slept = asleep() - asleepAtOk >= WarpRecovery.ASLEEP_MS || moved
-                val ok = !gone && Clash.delay(clash, "proxy", if (slept) ASLEEP_TIMEOUT_MS else CHECK_TIMEOUT_MS) > 0
+                val probeTimeout = if (slept) ASLEEP_TIMEOUT_MS else CHECK_TIMEOUT_MS
+                val ok = !gone && (Clash.delay(clash, "proxy", probeTimeout) > 0 || Net.pingThroughSocks(inUse, 5_000))
                 if (!isLive(clash)) return@Thread
                 if (ok) asleepAtOk = asleep()
                 // Dead after the phone's sleep? Asked once more at once, not a few seconds later.

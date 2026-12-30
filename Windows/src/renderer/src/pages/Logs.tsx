@@ -1,9 +1,10 @@
 import { useEffect, useRef, useState } from 'react'
-import { Copy, ScrollText, Search } from 'lucide-react'
+import { Copy, Languages, ScrollText, Search } from 'lucide-react'
 import type { LogLine } from '../../../shared/types'
 import type { PageProps } from '../App'
 import { cn } from '@/lib/utils'
-import { t } from '@/i18n'
+import { language, t, toLocalizedDigits } from '@/i18n'
+import { needsRemoteTranslation, translateLogInstant, translateLogRemote } from '@/logTranslator'
 import { EmptyState, PageHeader } from '@/components/common'
 import { AppsTable, busiestApps } from '@/components/AppsTable'
 import { Button } from '@/components/ui/button'
@@ -56,20 +57,54 @@ export function Logs(props: PageProps) {
 }
 
 function LogView({ logs, run }: Pick<PageProps, 'logs' | 'run'>) {
+  const lang = language()
   const [errorsOnly, setErrorsOnly] = useState(false)
+  const [autoTranslate, setAutoTranslate] = useState(lang !== 'en')
+  const [translatedMap, setTranslatedMap] = useState<Record<string, string>>({})
   const [search, setSearch] = useState('')
   const endRef = useRef<HTMLDivElement>(null)
   const boxRef = useRef<HTMLDivElement>(null)
   const [follow, setFollow] = useState(true)
 
+  useEffect(() => {
+    setAutoTranslate(lang !== 'en')
+  }, [lang])
+
   const query = search.trim().toLowerCase()
   const ids = new Set(query ? logs.filter((l) => l.text.toLowerCase().includes(query)).map((l) => connId(l.text)).filter(Boolean) : [])
   const shown = logs.filter((l) => (!errorsOnly || l.level !== 'info') && (!query || l.text.toLowerCase().includes(query) || ids.has(connId(l.text))))
+
+  // Asynchronously translate recent unmatched English log lines via free multi-API fallback
+  useEffect(() => {
+    if (!autoTranslate || lang === 'en' || !shown.length) return
+    let cancelled = false
+    const recent = shown.slice(-80)
+    for (const l of recent) {
+      const key = `${lang}:${l.text}`
+      if (translatedMap[key]) continue
+      const instant = translateLogInstant(l.text, lang)
+      if (instant.matched || !needsRemoteTranslation(instant.text, lang)) continue
+      void translateLogRemote(instant.text, lang).then((res) => {
+        if (cancelled || res === instant.text) return
+        setTranslatedMap((prev) => (prev[key] === res ? prev : { ...prev, [key]: res }))
+      })
+    }
+    return () => {
+      cancelled = true
+    }
+  }, [shown.length, autoTranslate, lang])
 
   // Keep following new lines only while the view is scrolled to the bottom.
   useEffect(() => {
     if (follow) endRef.current?.scrollIntoView({ block: 'end' })
   }, [shown.length, follow])
+
+  const renderLogText = (raw: string): string => {
+    if (!autoTranslate || lang === 'en') return raw
+    const key = `${lang}:${raw}`
+    if (translatedMap[key]) return translatedMap[key]
+    return translateLogInstant(raw, lang).text
+  }
 
   const copy = () =>
     run(
@@ -88,6 +123,13 @@ function LogView({ logs, run }: Pick<PageProps, 'logs' | 'run'>) {
           <Switch checked={errorsOnly} onCheckedChange={setErrorsOnly} />
           {t('Warnings and errors only')}
         </Label>
+        {lang !== 'en' && (
+          <Label className="text-muted-foreground cursor-pointer font-normal">
+            <Switch checked={autoTranslate} onCheckedChange={setAutoTranslate} />
+            <Languages className="size-3.5 text-brand" />
+            {t('Auto-translate logs')}
+          </Label>
+        )}
         <span className="text-muted-foreground tabular ms-auto text-xs">
           {t('{shown} of {total} lines', { shown: shown.length, total: logs.length })}
         </span>
@@ -111,8 +153,8 @@ function LogView({ logs, run }: Pick<PageProps, 'logs' | 'run'>) {
           >
             {shown.map((l, i) => (
               <div key={i} className={cn('flex gap-3 border-s-2 border-transparent py-0.5 ps-2 break-all whitespace-pre-wrap', l.level === 'error' && 'border-destructive/60', l.level === 'warn' && 'border-warning/60')}>
-                <span className="text-muted-foreground/60 shrink-0">{new Date(l.time).toLocaleTimeString()}</span>
-                <span className={cn(l.level === 'info' ? 'text-foreground/85' : levelStyle[l.level])}>{l.text}</span>
+                <span dir="ltr" className="text-muted-foreground/60 shrink-0">{toLocalizedDigits(new Date(l.time).toLocaleTimeString())}</span>
+                <span dir="auto" className={cn(l.level === 'info' ? 'text-foreground/85' : levelStyle[l.level])}>{renderLogText(l.text)}</span>
               </div>
             ))}
             <div ref={endRef} />

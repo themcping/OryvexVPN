@@ -1,4 +1,3 @@
-import oryvexLogoMark from '../assets/oryvex-logo-mark.svg'
 // Small building blocks shared by the pages.
 import * as React from 'react'
 import { AppWindow, Globe, Zap } from 'lucide-react'
@@ -9,7 +8,7 @@ import veepn from '@assets/logos/veepn.svg'
 import tor from '@assets/logos/tor.svg'
 // Lantern's own round logo, from its app (github.com/getlantern/lantern, assets/images/lantern_logo_round.svg).
 import lantern from '@assets/logos/lantern.svg'
-// Not Proton's logo: Bridge's own simple mark in Proton's purple, as on Android.
+// Not Proton's logo: OryvexVPN's own simple mark in Proton's purple, as on Android.
 import proton from '@assets/logos/proton.svg'
 import { Badge } from '@/components/ui/badge'
 import { cn } from '@/lib/utils'
@@ -186,15 +185,27 @@ export function WarpMark({ code, large }: { code?: string; large?: boolean }) {
   )
 }
 
-/** Bridge's logo: the white bridge mark on the brand-blue tile (the app icon is drawn from the same geometry). */
+/** OryvexVPN's logo: the white bridge mark on the brand-blue tile (the app icon is drawn from the same geometry). */
 export function OryvexLogo({ className }: { className?: string }) {
+  const gradId = React.useId()
   return (
-    <img
-      src={oryvexLogoMark}
-      alt="OryvexVPN"
-      className={cn('shrink-0 rounded-xl object-contain', className)}
-      draggable={false}
-    />
+    <svg
+      viewBox="0 0 512 512"
+      role="img"
+      aria-label="OryvexVPN"
+      className={cn('shrink-0 rounded-xl select-none', className)}
+    >
+      <defs>
+        <linearGradient id={gradId} x1="0" y1="0" x2="0" y2="512" gradientUnits="userSpaceOnUse">
+          <stop offset="0" stopColor="var(--oryvex-hi, #60A5FA)" />
+          <stop offset="0.55" stopColor="var(--oryvex-primary, #2563EB)" />
+          <stop offset="1" stopColor="var(--oryvex-deep, #1D4ED8)" />
+        </linearGradient>
+      </defs>
+      <rect width="512" height="512" rx="114" fill={`url(#${gradId})`} />
+      <path d="M361.93,263.82 A118,118 0 1,1 248.18,150.07" fill="none" stroke="#FFFFFF" strokeWidth="78" strokeLinecap="round" />
+      <circle cx="368.45" cy="143.55" r="46" fill="#FFFFFF" />
+    </svg>
   )
 }
 

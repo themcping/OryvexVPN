@@ -47,7 +47,22 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.expandVertically
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.scaleIn
+import androidx.compose.animation.scaleOut
+import androidx.compose.animation.shrinkVertically
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.LinearProgressIndicator
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.rememberCoroutineScope
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
@@ -107,12 +122,17 @@ private fun OpenBox(content: @Composable ColumnScope.() -> Unit) = Column(
 /** A text key in the brand colour that shows or hides the part under it, its chevron turning. */
 @Composable
 internal fun FoldKey(label: String, open: Boolean, onClick: () -> Unit) {
+    val rot by animateFloatAsState(
+        targetValue = if (open) 180f else 0f,
+        animationSpec = tween(220, easing = FastOutSlowInEasing),
+        label = "fold_rot",
+    )
     Row(
         Modifier.fillMaxWidth().heightIn(min = 44.dp).clip(ItemShape).clickable(onClick = onClick).padding(horizontal = 4.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Text(label, style = MaterialTheme.typography.labelLarge, color = Oryvex.brand, modifier = Modifier.weight(1f))
-        Icon(Icons.ChevronDown, null, Modifier.size(16.dp).rotate(if (open) 180f else 0f), tint = Oryvex.brand)
+        Icon(Icons.ChevronDown, null, Modifier.size(16.dp).rotate(rot), tint = Oryvex.brand)
     }
 }
 
@@ -121,9 +141,15 @@ internal fun FoldKey(label: String, open: Boolean, onClick: () -> Unit) {
 private fun AdvancedPart(model: AppModel, kind: WayKind, onPick: (WayPick) -> Unit) {
     var open by rememberSaveable(kind) { mutableStateOf(false) }
     FoldKey(stringResource(R.string.advanced), open) { open = !open }
-    if (open) {
-        RelayRow(model, kind, onPick)
-        PathDiagram(wayPathNodes(model, kind))
+    AnimatedVisibility(
+        visible = open,
+        enter = expandVertically(tween(240, easing = FastOutSlowInEasing)) + fadeIn(tween(200)),
+        exit = shrinkVertically(tween(190, easing = FastOutSlowInEasing)) + fadeOut(tween(150)),
+    ) {
+        Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            RelayRow(model, kind, onPick)
+            PathDiagram(wayPathNodes(model, kind))
+        }
     }
 }
 
@@ -223,7 +249,13 @@ internal fun ChainDetails(model: AppModel, onPick: (WayPick) -> Unit) {
             }
             var path by rememberSaveable { mutableStateOf(false) }
             FoldKey(stringResource(R.string.show_path), path) { path = !path }
-            if (path) PathDiagram(chainPathNodes(model))
+            AnimatedVisibility(
+                visible = path,
+                enter = expandVertically(tween(240, easing = FastOutSlowInEasing)) + fadeIn(tween(200)),
+                exit = shrinkVertically(tween(190, easing = FastOutSlowInEasing)) + fadeOut(tween(150)),
+            ) {
+                PathDiagram(chainPathNodes(model))
+            }
             Text(stringResource(R.string.chain_good), style = MaterialTheme.typography.labelMedium, color = Oryvex.mutedForeground, modifier = Modifier.padding(start = 4.dp, top = 6.dp))
             Ways.PRESETS.forEachIndexed { i, (outer, inner) ->
                 if (usable(model, outer) && usable(model, inner) && outer in model.ways && inner in model.ways) {
@@ -425,142 +457,225 @@ private fun ProtonCheck(url: String, proxyPort: Int?, onDone: (String, String) -
     // The whole screen, as Proton's own app shows it: the check page sizes itself to the window.
     // Back or a tap outside asks first, so the sign-in isn't lost by mistake.
     var loading by remember { mutableStateOf(true) }
+    var progress by remember { mutableStateOf(0) }
+    var visible by remember { mutableStateOf(false) }
+    val scope = rememberCoroutineScope()
+    LaunchedEffect(Unit) { visible = true }
+    fun closeAnimated(after: () -> Unit) {
+        scope.launch {
+            visible = false
+            delay(175)
+            after()
+        }
+    }
     var webRef by remember { mutableStateOf<WebView?>(null) }
     val pageUrl = remember(url) { url + (if ('?' in url) "&" else "?") + "theme=1&vpn=true" }
     Dialog(
         onDismissRequest = { asking = true },
         properties = DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false),
     ) {
-        Column(
-            Modifier
-                .fillMaxSize()
-                .background(Oryvex.background)
-                .systemBarsPadding()
-                .imePadding()
-                .padding(horizontal = 12.dp, vertical = 10.dp),
-            verticalArrangement = Arrangement.spacedBy(8.dp),
+        AnimatedVisibility(
+            visible = visible,
+            enter = fadeIn(tween(220, easing = FastOutSlowInEasing)) + scaleIn(tween(220, easing = FastOutSlowInEasing), initialScale = 0.96f),
+            exit = fadeOut(tween(170, easing = FastOutSlowInEasing)) + scaleOut(tween(170, easing = FastOutSlowInEasing), targetScale = 0.96f),
         ) {
-            Row(
-                modifier = Modifier.fillMaxWidth().padding(top = 4.dp, bottom = 2.dp),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.SpaceBetween,
+            Column(
+                Modifier
+                    .fillMaxSize()
+                    .background(Oryvex.background)
+                    .systemBarsPadding()
+                    .imePadding()
+                    .padding(horizontal = 12.dp, vertical = 10.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp),
             ) {
-                Text(
-                    stringResource(R.string.proton_check),
-                    style = MaterialTheme.typography.titleSmall,
-                    color = Oryvex.foreground,
-                    modifier = Modifier.weight(1f).padding(end = 8.dp),
-                )
-                TextButton(onClick = {
-                    problem = null
-                    loading = true
-                    webRef?.loadUrl(pageUrl)
-                }) {
-                    Text(stringResource(R.string.retry), color = Oryvex.brand)
+                Row(
+                    modifier = Modifier.fillMaxWidth().padding(top = 4.dp, bottom = 2.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                ) {
+                    Text(
+                        stringResource(R.string.proton_check),
+                        style = MaterialTheme.typography.titleSmall,
+                        color = Oryvex.foreground,
+                        modifier = Modifier.weight(1f).padding(end = 8.dp),
+                    )
+                    TextButton(onClick = {
+                        problem = null
+                        loading = true
+                        progress = 0
+                        webRef?.loadUrl(pageUrl)
+                    }) {
+                        Text(stringResource(R.string.retry), color = Oryvex.brand)
+                    }
                 }
-            }
-            if (loading) {
-                LinearProgressIndicator(
-                    modifier = Modifier.fillMaxWidth().height(2.dp),
-                    color = Oryvex.brand,
-                    trackColor = Oryvex.border,
-                )
-            }
-            problem?.let {
-                Text(
-                    stringResource(R.string.proton_check_error, it),
-                    style = MaterialTheme.typography.bodySmall,
-                    color = Oryvex.warning,
-                    modifier = Modifier.padding(horizontal = 4.dp),
-                )
-            }
-            AndroidView(
-                factory = { context ->
-                    WebView(context).apply {
-                        webRef = this
-                        setBackgroundColor(android.graphics.Color.parseColor("#0B0F17"))
-                        settings.javaScriptEnabled = true
-                        settings.domStorageEnabled = true
-                        settings.databaseEnabled = true
-                        settings.loadsImagesAutomatically = true
-                        settings.mixedContentMode = android.webkit.WebSettings.MIXED_CONTENT_COMPATIBILITY_MODE
-                        // As Proton's own app (HV3DialogFragment): the page's own viewport, no zoomed-out wide one,
-                        // which drew the check small and made dragging its puzzle scroll the page instead.
-                        overScrollMode = android.view.View.OVER_SCROLL_NEVER
-                        layoutParams = android.view.ViewGroup.LayoutParams(android.view.ViewGroup.LayoutParams.MATCH_PARENT, android.view.ViewGroup.LayoutParams.MATCH_PARENT)
-                        webChromeClient = android.webkit.WebChromeClient()
-                        // The check's own parts (the captcha) come from other sites and need their cookies.
-                        CookieManager.getInstance().setAcceptThirdPartyCookies(this, true)
-                        val main = android.os.Handler(android.os.Looper.getMainLooper())
-                        // Proton's check page sends its answer to AndroidInterface.dispatch when the app has one,
-                        // as Proton's own Android apps do (protoncore_android, HV3DialogFragment).
-                        addJavascriptInterface(
-                            object {
-                                @JavascriptInterface
-                                fun dispatch(text: String) {
-                                    val o = runCatching { org.json.JSONObject(text) }.getOrNull() ?: return
-                                    when (o.optString("type")) {
-                                        "CLOSE" -> main.post { onCancel() }
-                                        "ERROR" -> {
-                                            val p = o.optJSONObject("payload")
-                                            val why = (p?.optString("message") ?: o.optString("message")).orEmpty().ifEmpty { "?" }.take(200)
-                                            main.post { loading = false; problem = why }
-                                        }
-                                        "HUMAN_VERIFICATION_SUCCESS" -> {
-                                            val p = o.optJSONObject("payload") ?: return
-                                            val token = p.optString("token")
-                                            if (token.isNotEmpty()) main.post { onDone(token, p.optString("type").ifEmpty { "captcha" }) }
+                AnimatedVisibility(
+                    visible = loading,
+                    enter = fadeIn(tween(160)),
+                    exit = fadeOut(tween(160)),
+                ) {
+                    LinearProgressIndicator(
+                        progress = { (progress / 100f).coerceIn(0.08f, 1f) },
+                        modifier = Modifier.fillMaxWidth().height(2.dp),
+                        color = Oryvex.brand,
+                        trackColor = Oryvex.border,
+                    )
+                }
+                Box(
+                    Modifier
+                        .fillMaxWidth()
+                        .weight(1f)
+                        .clip(CardShape)
+                        .background(Oryvex.background)
+                        .border(1.dp, Oryvex.border, CardShape),
+                ) {
+                    AndroidView(
+                        factory = { ctx ->
+                            WebView(ctx).apply {
+                                webRef = this
+                                setBackgroundColor(android.graphics.Color.parseColor("#0B0F17"))
+                                settings.javaScriptEnabled = true
+                                settings.domStorageEnabled = true
+                                settings.databaseEnabled = true
+                                settings.loadsImagesAutomatically = true
+                                settings.javaScriptCanOpenWindowsAutomatically = true
+                                settings.setSupportMultipleWindows(false)
+                                settings.useWideViewPort = false
+                                settings.loadWithOverviewMode = false
+                                settings.mixedContentMode = android.webkit.WebSettings.MIXED_CONTENT_COMPATIBILITY_MODE
+                                // Present standard mobile Chrome UA (strip '; wv)' marker) so Proton/hCaptcha never blocks WebView.
+                                val cleanUa = settings.userAgentString
+                                    .replace("; wv)", ")")
+                                    .replace("Version/4.0 ", "")
+                                settings.userAgentString = cleanUa
+                                overScrollMode = android.view.View.OVER_SCROLL_NEVER
+                                layoutParams = android.view.ViewGroup.LayoutParams(android.view.ViewGroup.LayoutParams.MATCH_PARENT, android.view.ViewGroup.LayoutParams.MATCH_PARENT)
+                                val main = android.os.Handler(android.os.Looper.getMainLooper())
+                                webChromeClient = object : android.webkit.WebChromeClient() {
+                                    override fun onProgressChanged(view: WebView?, newProgress: Int) {
+                                        main.post {
+                                            progress = newProgress
+                                            if (newProgress >= 95) loading = false
                                         }
                                     }
                                 }
-                            },
-                            "AndroidInterface",
-                        )
-                        webViewClient = object : WebViewClient() {
-                            override fun onPageStarted(view: WebView?, url: String?, favicon: android.graphics.Bitmap?) {
-                                main.post { loading = true }
-                            }
-                            override fun onPageFinished(view: WebView?, url: String?) {
-                                main.post { loading = false }
-                            }
-                            override fun onReceivedError(
-                                view: WebView?,
-                                request: android.webkit.WebResourceRequest?,
-                                error: android.webkit.WebResourceError?,
-                            ) {
-                                if (request?.isForMainFrame == true) {
-                                    val msg = error?.description?.toString().orEmpty().ifEmpty { "network error" }
-                                    main.post { loading = false; problem = msg }
+                                CookieManager.getInstance().setAcceptCookie(true)
+                                CookieManager.getInstance().setAcceptThirdPartyCookies(this, true)
+                                addJavascriptInterface(
+                                    object {
+                                        @JavascriptInterface
+                                        fun dispatch(text: String) {
+                                            val o = runCatching { org.json.JSONObject(text) }.getOrNull() ?: return
+                                            when (o.optString("type")) {
+                                                "CLOSE" -> main.post { closeAnimated(onCancel) }
+                                                "ERROR" -> {
+                                                    val p = o.optJSONObject("payload")
+                                                    val why = (p?.optString("message") ?: o.optString("message")).orEmpty().ifEmpty { "?" }.take(200)
+                                                    main.post { loading = false; problem = why }
+                                                }
+                                                "HUMAN_VERIFICATION_SUCCESS" -> {
+                                                    val p = o.optJSONObject("payload") ?: return
+                                                    val token = p.optString("token")
+                                                    if (token.isNotEmpty()) main.post { closeAnimated { onDone(token, p.optString("type").ifEmpty { "captcha" }) } }
+                                                }
+                                            }
+                                        }
+                                    },
+                                    "AndroidInterface",
+                                )
+                                webViewClient = object : WebViewClient() {
+                                    override fun onPageStarted(view: WebView?, url: String?, favicon: android.graphics.Bitmap?) {
+                                        main.post { loading = true; problem = null }
+                                    }
+                                    override fun onPageFinished(view: WebView?, url: String?) {
+                                        main.post { loading = false }
+                                    }
+                                    override fun onReceivedError(
+                                        view: WebView?,
+                                        request: android.webkit.WebResourceRequest?,
+                                        error: android.webkit.WebResourceError?,
+                                    ) {
+                                        if (request?.isForMainFrame == true) {
+                                            val msg = error?.description?.toString().orEmpty().ifEmpty { "network error" }
+                                            main.post { loading = false; problem = msg }
+                                        }
+                                    }
+                                }
+                                if (proxied) {
+                                    ProxyController.getInstance().setProxyOverride(
+                                        ProxyConfig.Builder().addProxyRule("socks5://127.0.0.1:$proxyPort").build(),
+                                        ContextCompat.getMainExecutor(ctx),
+                                    ) { loadUrl(pageUrl) }
+                                } else {
+                                    loadUrl(pageUrl)
                                 }
                             }
-                        }
-                        // Not embedded, as in Proton's own Linux app: solved as a full page, the check records its
-                        // answer on Proton's token, which the program then sends back. theme 1 is dark, like Oryvex.
-                        if (proxied) {
-                            // Loaded only once the override is in place, so nothing goes out straight.
-                            ProxyController.getInstance().setProxyOverride(
-                                ProxyConfig.Builder().addProxyRule("socks5://127.0.0.1:$proxyPort").build(),
-                                ContextCompat.getMainExecutor(context),
-                            ) { loadUrl(pageUrl) }
-                        } else {
-                            loadUrl(pageUrl)
+                        },
+                        onRelease = { web ->
+                            if (webRef === web) webRef = null
+                            web.stopLoading()
+                            web.destroy()
+                        },
+                        modifier = Modifier.fillMaxSize(),
+                    )
+                    // Branded loading overlay so the user never stares at a blank dark WebView box
+                    androidx.compose.animation.AnimatedVisibility(
+                        visible = loading && problem == null,
+                        enter = fadeIn(tween(180)),
+                        exit = fadeOut(tween(220)),
+                        modifier = Modifier.align(Alignment.Center),
+                    ) {
+                        Column(
+                            Modifier
+                                .clip(CardShape)
+                                .background(Oryvex.card.copy(alpha = 0.94f))
+                                .border(1.dp, Oryvex.border, CardShape)
+                                .padding(horizontal = 24.dp, vertical = 20.dp),
+                            horizontalAlignment = Alignment.CenterHorizontally,
+                            verticalArrangement = Arrangement.spacedBy(12.dp),
+                        ) {
+                            CircularProgressIndicator(Modifier.size(28.dp), color = Oryvex.brand, strokeWidth = 2.5.dp)
+                            Text(stringResource(R.string.proton_check), style = MaterialTheme.typography.bodySmall, color = Oryvex.mutedForeground)
                         }
                     }
-                },
-                onRelease = { web ->
-                    if (webRef === web) webRef = null
-                    web.stopLoading()
-                    web.destroy()
-                },
-                modifier = Modifier.fillMaxWidth().weight(1f),
-            )
-            OutlineButton(stringResource(R.string.cancel), { asking = true }, Modifier.fillMaxWidth())
+                    // Clean error overlay with Retry button
+                    androidx.compose.animation.AnimatedVisibility(
+                        visible = problem != null,
+                        enter = fadeIn(tween(200)) + scaleIn(tween(200), initialScale = 0.95f),
+                        exit = fadeOut(tween(160)) + scaleOut(tween(160), targetScale = 0.95f),
+                        modifier = Modifier.align(Alignment.Center).padding(20.dp),
+                    ) {
+                        Column(
+                            Modifier
+                                .fillMaxWidth()
+                                .clip(CardShape)
+                                .background(Oryvex.card)
+                                .border(1.dp, Oryvex.warning.copy(alpha = 0.45f), CardShape)
+                                .padding(18.dp),
+                            horizontalAlignment = Alignment.CenterHorizontally,
+                            verticalArrangement = Arrangement.spacedBy(10.dp),
+                        ) {
+                            Text(
+                                stringResource(R.string.proton_check_error, problem.orEmpty()),
+                                style = MaterialTheme.typography.bodySmall,
+                                color = Oryvex.warning,
+                            )
+                            OutlineButton(stringResource(R.string.retry), {
+                                problem = null
+                                loading = true
+                                progress = 0
+                                webRef?.loadUrl(pageUrl)
+                            }, Modifier.fillMaxWidth())
+                        }
+                    }
+                }
+                OutlineButton(stringResource(R.string.cancel), { asking = true }, Modifier.fillMaxWidth())
+            }
         }
         if (asking) {
             OryvexModalDialog(
                 onDismissRequest = { asking = false },
-                        text = { Text(stringResource(R.string.proton_stop_question), style = MaterialTheme.typography.bodyMedium) },
-                confirmButton = { TextButton({ asking = false; onCancel() }) { Text(stringResource(R.string.proton_stop), color = Oryvex.warning) } },
+                text = { Text(stringResource(R.string.proton_stop_question), style = MaterialTheme.typography.bodyMedium) },
+                confirmButton = { TextButton({ asking = false; closeAnimated(onCancel) }) { Text(stringResource(R.string.proton_stop), color = Oryvex.warning) } },
                 dismissButton = { TextButton({ asking = false }) { Text(stringResource(R.string.proton_keep_going), color = Oryvex.foreground) } },
             )
         }

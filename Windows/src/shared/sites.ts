@@ -1,7 +1,7 @@
 // Sites on the VPN in Per-App mode: every program reaches them through the VPN, even programs
 // that aren't in the app list. A site covers its subdomains (youtube.com covers www.youtube.com).
 
-/** The fake addresses Bridge's DNS gives sites on the VPN (sing-box's fakeip range). */
+/** The fake addresses OryvexVPN's DNS gives sites on the VPN (sing-box's fakeip range). */
 export const SITE_FAKE_RANGE = '198.18.0.0/15'
 
 /**

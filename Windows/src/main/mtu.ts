@@ -17,7 +17,7 @@ export const MTU_TARGETS = ['1.1.1.1', '8.8.8.8', '9.9.9.9']
 /** True if a packet with this much data got an answer. */
 export type Ping = (host: string, payload: number, source?: string) => Promise<boolean>
 
-/** `source` (the real adapter's IP) keeps the ping off Bridge's VPN adapter while connected. */
+/** `source` (the real adapter's IP) keeps the ping off OryvexVPN's VPN adapter while connected. */
 export const windowsPing: Ping = (host, payload, source) =>
   new Promise((resolve) => {
     const args = ['-n', '1', '-w', '1500', '-f', '-l', String(payload), ...(source ? ['-S', source] : []), host]

@@ -40,7 +40,7 @@ export interface ServerProfile {
   /**
    * Set on Psiphon, Opera, VeePN and Tor, and on the advanced connection (protocol "chain"); `outbound` is
    * only a placeholder. Two hops: the outer one first. One hop: `relay` says what carries it, 'auto' when missing.
-   * Emergency mode (protocol "emergency") has none: Bridge picks them as it goes.
+   * Emergency mode (protocol "emergency") has none: OryvexVPN picks them as it goes.
    */
   way?: { hops: Hop[]; relay?: Relay }
   /**
@@ -72,11 +72,11 @@ export interface FirefoxLocation {
 }
 
 export interface FirefoxInfo {
-  /** The core ships with Bridge; false only in a broken install. */
+  /** The core ships with OryvexVPN; false only in a broken install. */
   installed: boolean
   accounts: FirefoxAccount[]
   locations: FirefoxLocation[]
-  /** Bridge is measuring every location's ping right now (by itself or from the button). */
+  /** OryvexVPN is measuring every location's ping right now (by itself or from the button). */
   pinging?: boolean
 }
 
@@ -92,7 +92,7 @@ export interface FirefoxSignIn {
 }
 
 /**
- * Where signing in to Proton VPN stands. `routing`: Proton's site is blocked here, so Bridge opens another of its
+ * Where signing in to Proton VPN stands. `routing`: Proton's site is blocked here, so OryvexVPN opens another of its
  * ways to reach it (`via` is the one being tried). `code`: a code from an authenticator app is needed (`again`:
  * the last one didn't work). `check`: Proton's own check that a person is signing in, in a window of its own.
  * `failed`: `code` is Proton's number for the error, or -1 (Proton unreachable) or -2 (it took too long).
@@ -107,7 +107,7 @@ export type ProtonStep =
 
 /** Proton VPN with the user's own account: who is signed in (never the password), and where signing in stands. */
 export interface ProtonInfo {
-  /** oryvex-proton.exe ships with Bridge; false only in a broken install. */
+  /** oryvex-proton.exe ships with OryvexVPN; false only in a broken install. */
   installed: boolean
   user?: string
   step: ProtonStep
@@ -128,7 +128,7 @@ export interface WarpOptions {
   method: WarpMethod | 'auto' | 'auto-foreign'
   /**
    * Set on configs found by "Find configs": the Cloudflare gateway ("ip:port") this method got
-   * through on, so connecting skips the scan. Bridge scans again if it stops answering.
+   * through on, so connecting skips the scan. OryvexVPN scans again if it stops answering.
    */
   peer?: string
   /** Exit country Aether reported when the config was found, e.g. "DE". */
@@ -194,7 +194,7 @@ export interface WarpDiagnosis {
   error?: string
   /** The SNI finder: a quick TLS check of a long list first, then a real tunnel for the names that pass. */
   finder?: { total: number; checked: number; passed: number }
-  /** Bridge started it by itself while connected, because few clean names were left. */
+  /** OryvexVPN started it by itself while connected, because few clean names were left. */
   background?: boolean
   /** That search gave up: every name it tried was cut or did not connect. */
   hopeless?: boolean
@@ -202,7 +202,7 @@ export interface WarpDiagnosis {
 
 export interface WarpNames {
   current: string
-  /** The user picked it; otherwise Bridge chooses, and moves on when the firewall learns one. */
+  /** The user picked it; otherwise OryvexVPN chooses, and moves on when the firewall learns one. */
   chosen: boolean
   last?: WarpDiagnosis
   /** Clean names the last test or SNI finder kept, best first; Free WARP moves through these first. */
@@ -295,7 +295,7 @@ export function warpFullSpeedRegion(setting: string | undefined): string | undef
   return region && WARP_FULL_SPEED_REGIONS.includes(region) ? region : undefined
 }
 
-/** A config in a subscription that Bridge can't use, and why. */
+/** A config in a subscription that OryvexVPN can't use, and why. */
 export interface SkippedConfig {
   name: string
   /** Protocol and transport as far as they could be read, e.g. "vless / xhttp". */
@@ -334,14 +334,14 @@ export type ConnectionMode = 'system-proxy' | 'tun' | 'per-app' | 'proxy-only'
 
 /**
  * Modes that need administrator rights. Full VPN creates the TUN adapter; Per-App runs through
- * Bridge's Per-App driver when it is installed, and through the TUN adapter when it isn't.
+ * OryvexVPN's Per-App driver when it is installed, and through the TUN adapter when it isn't.
  */
 export function usesTun(mode: ConnectionMode): boolean {
   return mode === 'tun' || mode === 'per-app'
 }
 
 /**
- * proxy:  through Bridge's VPN server.
+ * proxy:  through OryvexVPN's VPN server.
  * direct: straight out of the real Wi-Fi / Ethernet adapter.
  * other:  handed to another VPN tool's adapter (e.g. EZConnect for Discord / games).
  * block:  no network.
@@ -395,7 +395,7 @@ export interface Settings {
   testUrl: string
   /**
    * sing-box strict_route: blocks DNS outside the TUN adapter (stops DNS leaks and censored
-   * answers) but also breaks other VPN / game tools running alongside Bridge. On by default.
+   * answers) but also breaks other VPN / game tools running alongside OryvexVPN. On by default.
    */
   strictRoute: boolean
   /**
@@ -474,7 +474,7 @@ export interface AppState {
   warpPlus?: { accountType: string; at: number }
   /** What finding public configs is doing right now, with how many it is looking at. Never saved. */
   publicStatus?: { step: 'download' | 'warp' | 'test' | 'measure' | 'speed'; n?: number }
-  /** When the user last had Bridge prepare for a shutdown. */
+  /** When the user last had OryvexVPN prepare for a shutdown. */
   preparedAt?: number
   /** What preparing, or writing the kit, is doing right now. Never saved. */
   preparing?: PrepareStep
@@ -508,7 +508,7 @@ export interface HealthCheck {
 }
 
 /**
- * How often Bridge checks the VPN server while connected: every second, so the card shows the line
+ * How often OryvexVPN checks the VPN server while connected: every second, so the card shows the line
  * as it is. A check still running is not started again; direct internet is checked less often (core.ts).
  */
 export const HEALTH_INTERVAL_MS = 1_000
@@ -527,7 +527,7 @@ export interface CoreStatus {
   startedAt?: number
   /** When the VPN last moved to another server without reconnecting (see Core.switchServer). */
   switchedAt?: number
-  /** While connecting: when it began, and what Bridge is doing right now ("Finding a way through your network"). */
+  /** While connecting: when it began, and what OryvexVPN is doing right now ("Finding a way through your network"). */
   connectingAt?: number
   progress?: string
   error?: string
@@ -551,7 +551,7 @@ export interface CoreStatus {
   hops?: Hop[]
   /** The relays (or the computer's own line, 'none') that didn't answer before the one in use did. */
   relaysFailed?: (WayKind | 'none')[]
-  /** In emergency mode: what each way did, in the order Bridge tried them. */
+  /** In emergency mode: what each way did, in the order OryvexVPN tried them. */
   emergency?: EmergencyTry[]
 }
 
@@ -650,7 +650,7 @@ export interface ImportResult {
 }
 
 /** The API the preload script exposes to the UI as `window.oryvex`. */
-/** Bridge's own updates, from GitHub Releases. */
+/** OryvexVPN's own updates, from GitHub Releases. */
 export interface UpdateStatus {
   state: 'idle' | 'checking' | 'latest' | 'available' | 'downloading' | 'installing' | 'error'
   /** This build's version. */
@@ -710,7 +710,7 @@ export interface OryvexApi {
   winIsMaximized: () => Promise<boolean>
   cfScanStart: (opts: { mode: 'cdn' | 'warp'; port?: number; maxIps?: number }) => Promise<CfScanResult[]>
   cfScanStop: () => Promise<boolean>
-  cfApplyIp: (ip: string) => Promise<Settings>
+  cfApplyIp: (ip: string, mode?: 'cdn' | 'warp', port?: number) => Promise<Settings>
   onCfScanProgress: (fn: (p: CfScanProgress) => void) => () => void
   mirrorManifest: () => Promise<{ updatedAt?: string; files?: string[] } | null>
   mirrorSync: (customUrl?: string) => Promise<{ ok: boolean; syncedFiles: number; totalFiles: number; syncedAt: number; sourceUsed?: string; manifestUpdatedAt?: string; error?: string }>
@@ -743,7 +743,7 @@ export interface OryvexApi {
   /** Makes Free WARP use this server name; empty goes back to choosing by itself. */
   setWarpName(name: string): Promise<WarpNames>
   onWarpDiagnosis(cb: (d: WarpDiagnosis) => void): () => void
-  /** Firefox VPN's locations, measured again by Bridge after connecting through it. */
+  /** Firefox VPN's locations, measured again by OryvexVPN after connecting through it. */
   onFirefoxInfo(cb: (info: FirefoxInfo) => void): () => void
   /** The SNI finder: checks a long list of names (and the user's own), keeps the clean ones for Free WARP. */
   findWarpNames(extra?: string[]): Promise<WarpDiagnosis>
@@ -751,7 +751,7 @@ export interface OryvexApi {
   forgetWarpName(name: string): Promise<WarpNames>
   /**
    * The WARP speed finder: measures the download of each transport with each clean name, keeps
-   * the fastest that holds for half a minute, and Free WARP connects with it. Bridge must be
+   * the fastest that holds for half a minute, and Free WARP connects with it. OryvexVPN must be
    * disconnected; stopped with stopWarpDiagnosis. Progress arrives through onWarpSpeed.
    */
   findWarpSpeed(): Promise<WarpSpeedFind>
@@ -801,7 +801,7 @@ export interface OryvexApi {
   getPrepareInfo(): Promise<PrepareInfo>
   /** Brings every way in up to date while the internet is open. */
   prepare(): Promise<PrepareInfo>
-  /** Asks for a folder and writes the kits and Bridge's installer there. The folder, or undefined when cancelled; `installer` false when that couldn't be downloaded. */
+  /** Asks for a folder and writes the kits and OryvexVPN's installer there. The folder, or undefined when cancelled; `installer` false when that couldn't be downloaded. */
   saveKit(): Promise<{ folder: string; installer: boolean } | undefined>
   /** Asks for a kit and takes it in. Undefined when cancelled. */
   openKit(): Promise<KitResult | undefined>
@@ -867,7 +867,7 @@ export interface OryvexApi {
   relaunchAsAdmin(): Promise<void>
   /** Whether the Per-App driver is installed, so Per-App leaves other apps alone. */
   perAppDriver(): Promise<boolean>
-  /** Installs the Per-App driver that comes with Bridge; resolves with perAppDriver() once done. */
+  /** Installs the Per-App driver that comes with OryvexVPN; resolves with perAppDriver() once done. */
   installPerAppDriver(): Promise<boolean>
 
   onState(cb: (state: AppState) => void): () => void
@@ -887,7 +887,7 @@ export interface OryvexApi {
   getUpdate(): Promise<UpdateStatus>
   /** Asks GitHub for a newer version now. */
   checkUpdate(): Promise<void>
-  /** Downloads the new installer, closes Bridge and installs it; Bridge starts again afterwards. */
+  /** Downloads the new installer, closes OryvexVPN and installs it; OryvexVPN starts again afterwards. */
   installUpdate(): Promise<void>
   openUpdatePage(): Promise<void>
   onUpdate(cb: (u: UpdateStatus) => void): () => void

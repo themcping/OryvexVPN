@@ -1,4 +1,4 @@
-// The program Bridge puts in the user's own Cloudflare account (see cloudflare.ts): VLESS over WebSocket, TCP
+// The program OryvexVPN puts in the user's own Cloudflare account (see cloudflare.ts): VLESS over WebSocket, TCP
 // only, because Workers have no UDP. Plain JavaScript in a string, uploaded as it is; no backticks in it.
 //
 // A Worker may not open connections to Cloudflare's own addresses, so sites behind Cloudflare go through a

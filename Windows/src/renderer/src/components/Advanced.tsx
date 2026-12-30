@@ -21,7 +21,7 @@ const plain = 'h-9 w-full min-w-0'
 /** Where the relay leaves from: small, beside the word "Relay". */
 const small = 'h-6 w-auto min-w-0 max-w-32 gap-0.5 rounded-md border-transparent bg-muted/50 ps-2 pe-1.5 text-xs font-normal shadow-none hover:bg-muted @max-[34rem]:ps-1.5 @max-[34rem]:pe-1'
 
-/** What carries the tunnel: chosen by Bridge, nothing, or a tunnel of its own. */
+/** What carries the tunnel: chosen by OryvexVPN, nothing, or a tunnel of its own. */
 type Carrier = Relay | Hop
 
 const valueOf = (c: Carrier) => (typeof c === 'string' ? c : c.kind === 'server' ? `server:${c.serverId}` : c.kind)
@@ -91,7 +91,7 @@ interface Parts {
   tunnel: Hop
 }
 
-/** The server Bridge uses, as the two parts of a way. */
+/** The server OryvexVPN uses, as the two parts of a way. */
 function partsOf(s: ServerProfile, status: CoreStatus): Parts {
   if (s.way) return { carrier: s.way.relay ?? 'auto', tunnel: s.way.hops[0] ?? { kind: 'warp' } }
   if (s.engine === 'aether' && !s.warp?.peer) return { carrier: status.serverId === s.id && status.warpFirefox === 'all' ? { kind: 'firefox' } : 'none', tunnel: { kind: 'warp' } }
@@ -104,7 +104,7 @@ const canBeInside = (s: ServerProfile) => s.engine !== 'xray' && s.engine !== 'a
 
 /**
  * What is chosen, saved or not yet, and what of it is really in use. `live`: on the Dashboard, where it
- * starts from the server Bridge uses, whichever it is, and a change is applied as it is made.
+ * starts from the server OryvexVPN uses, whichever it is, and a change is applied as it is made.
  */
 function useAdvanced({ state, status, run, live }: Props & { live?: boolean }) {
   const [draft, setDraft] = useState<Parts>()
@@ -318,7 +318,7 @@ export function AdvancedPath(props: Props) {
   return <Drawing a={useAdvanced({ ...props, live: true })} run={props.run} />
 }
 
-/** Out of the advanced connection: its tunnel by itself, as any other server, with Bridge choosing the relay. */
+/** Out of the advanced connection: its tunnel by itself, as any other server, with OryvexVPN choosing the relay. */
 export function leaveAdvanced(state: AppState): Promise<void> {
   const hops = state.servers.find((s) => s.protocol === 'chain')?.way?.hops
   const tunnel = hops?.[hops.length - 1]

@@ -1,11 +1,11 @@
-// Proton VPN with the user's own Proton account (the free plan is enough), through Bridge's own
+// Proton VPN with the user's own Proton account (the free plan is enough), through OryvexVPN's own
 // oryvex-proton.exe (native/proton, the same source as the Android app's libproton.so): it signs in,
-// keeps the session and this computer's WireGuard key in Bridge's data folder, and opens Proton's
-// WireGuard servers as a local SOCKS5 port, like the other free ways. Bridge never keeps the password:
+// keeps the session and this computer's WireGuard key in OryvexVPN's data folder, and opens Proton's
+// WireGuard servers as a local SOCKS5 port, like the other free ways. OryvexVPN never keeps the password:
 // it goes to the program once, on its input, and only the session stays.
 //
 // Proton's site is filtered in Iran, so signing in, the server list and this computer's key are asked
-// for through another of Bridge's ways (see protonRoute in core.ts); WireGuard itself goes straight,
+// for through another of OryvexVPN's ways (see protonRoute in core.ts); WireGuard itself goes straight,
 // since Proton's servers often answer where its site doesn't. Where WireGuard is blocked, it goes through
 // a relay whose local SOCKS carries UDP (WARP, Firefox VPN where it can, the user's own configs): the
 // program's --relay sends WireGuard (and the API) through SOCKS5 UDP ASSOCIATE, and fails at once with
@@ -19,7 +19,7 @@ import type { FreePlace, Opened, OpenOptions } from './ways'
 import { quickPing } from './speedtest'
 import { freePort } from './system'
 
-/** Every line meant for Bridge starts with this. */
+/** Every line meant for OryvexVPN starts with this. */
 const LINE = 'ORYVEX-PROTON '
 /** How long connecting gets: up to three servers on several ports each, and Proton's API through a way in first. */
 const PROTON_READY_MS = 130_000
@@ -30,7 +30,7 @@ const LOGIN_LIMIT_MS = 10 * 60_000
 /** Telling Proton to end a session after signing out is only a courtesy; it gets this long. */
 const SIGN_OUT_MS = 90_000
 
-/** Bridge's own codes for a failed sign-in, next to Proton's (8002, 2028, ...). */
+/** OryvexVPN's own codes for a failed sign-in, next to Proton's (8002, 2028, ...). */
 export const PROTON_UNREACHABLE = -1
 export const PROTON_TIMED_OUT = -2
 
@@ -128,7 +128,7 @@ export class ProtonVpn {
     if (!this.installed) throw new Error('Proton VPN (oryvex-proton.exe) is missing; reinstall OryvexVPN')
     mkdirSync(data, { recursive: true })
     const child = spawn(this.exe!, [...args, '--data', data], { windowsHide: true, cwd: data })
-    // Writing to a program that has just ended must not bring Bridge down.
+    // Writing to a program that has just ended must not bring OryvexVPN down.
     child.stdin?.on('error', () => undefined)
     child.on('error', (e) => this.log(`oryvex-proton.exe: ${e.message}`, 'error'))
     return child
@@ -220,7 +220,7 @@ export class ProtonVpn {
     }, LOGIN_LIMIT_MS)
     void (async () => {
       try {
-        // Proton's site is filtered in Iran: it is reached through another of Bridge's ways first, and
+        // Proton's site is filtered in Iran: it is reached through another of OryvexVPN's ways first, and
         // straight only when none of them opens.
         // A way that opens but whose line to Proton is cut (EOF) is dropped, and the next one is tried.
         const skip = new Set<string>()
@@ -408,7 +408,7 @@ export class ProtonVpn {
   /**
    * Proton's WireGuard servers in the program's own network stack, as a local SOCKS port. With this
    * computer's key and the saved server list Proton's site isn't needed; otherwise it is asked through
-   * another of Bridge's ways, and WireGuard still goes straight to the server. Inside another way
+   * another of OryvexVPN's ways, and WireGuard still goes straight to the server. Inside another way
    * (`o.through`), WireGuard and the API both go through that way's local SOCKS (--relay).
    */
   async open(location: string | undefined, o: OpenOptions): Promise<Opened> {

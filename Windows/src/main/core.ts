@@ -5,8 +5,8 @@ import { CloudflareScanner } from './cfscanner'
 import { execFile, spawn, type ChildProcess } from 'node:child_process'
 import { randomUUID } from 'node:crypto'
 import { EventEmitter } from 'node:events'
-import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
-import { dirname, join } from 'node:path'
+import { copyFileSync, existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { basename, dirname, join } from 'node:path'
 import { buildConfig, buildHelperConfig, NORMAL_MODE, TCP_ONLY_MODE, buildTestConfig, processPathRegex, serverTag, SPEED_TEST_PORTS, withServerIp, SITES_INBOUND, writeAppRuleSets, writeSiteRuleSet, type ClashApi } from './config'
 import { siteDomains } from '../shared/sites'
 import { allowLan, lanAddresses, portIsFree } from './lan'
@@ -23,7 +23,7 @@ import { clearSystemProxy, flushDns, freePort, hasInternetIpv6, internetIpv6, st
 import { handoffCandidates } from './handoff'
 import { findPathMtu, MTU_TARGETS } from './mtu'
 import { FIREFOX_SIGN_IN, FirefoxVpn, isFirefox } from './firefox'
-import { adapterDialer, answers, directPing, measure, provesItself, quickDown, quickExit, quickPing, quickSpeed, quickUp, runPath, socksDialer, tcpPing, tlsScreen } from './speedtest'
+import { adapterDialer, answers, directPing, measure, provesItself, quickDown, quickExit, quickExitInfo, quickPing, quickSpeed, quickUp, runPath, socksDialer, tcpPing, tlsScreen } from './speedtest'
 import { isPrivateAddress, middleOf, pickSample, PUBLIC_KEEP, PUBLIC_LOST_MAX, PUBLIC_MEASURE_BYTES, PUBLIC_MEASURE_MAX, PUBLIC_MEASURE_MS, PUBLIC_UP_BYTES, PUBLIC_UP_MS, PUBLIC_SAMPLE_BYTES, PUBLIC_SAMPLE_MAX, PUBLIC_SAMPLE_MS, PUBLIC_SAMPLE_WORKERS, PUBLIC_WATCH_MS, PUBLIC_WATCH_WORKERS, rankPublic, spreadOut } from './publicconfigs'
 import { getWarpAccount, isWarpKey, putWarpLicense, WarpApiError, warpCredentials, type WarpAccountInfo, type WarpCredentials } from './warpplus'
 import { checkSites, jitterOf, opensBlocked, refusesUdp, runWayTest, watchTunnel } from './waytest'
@@ -52,7 +52,7 @@ export interface CorePaths {
   psiphon?: string
   /** aether.exe, for the built-in free WARP server. */
   aether?: string
-  /** oryvex-perapp.exe, which hands the chosen apps to Bridge in Per-App mode (see perapp.ts). */
+  /** oryvex-perapp.exe, which hands the chosen apps to OryvexVPN in Per-App mode (see perapp.ts). */
   perApp?: string
   /** oryvex-fox.exe (Arman VPN's core, renamed), for Firefox VPN (see firefox.ts). */
   fox?: string
@@ -66,7 +66,7 @@ export interface CorePaths {
   tor?: string
   /** oryvex-lantern.exe, Lantern's own client core as a local proxy (see native/lantern). */
   lantern?: string
-  /** oryvex-proton.exe, Bridge's own client for Proton VPN with the user's own account (see proton.ts). */
+  /** oryvex-proton.exe, OryvexVPN's own client for Proton VPN with the user's own account (see proton.ts). */
   proton?: string
 }
 
@@ -102,7 +102,7 @@ function portOpen(port: number): Promise<boolean> {
 
 /**
  * How long opening a TCP connection takes: one round trip, the same thing ping measures.
- * localAddress (the real adapter's IP) keeps it off Bridge's TUN, so in Full VPN mode it
+ * localAddress (the real adapter's IP) keeps it off OryvexVPN's TUN, so in Full VPN mode it
  * still measures the normal internet and not the VPN.
  */
 function connectTime(ip: string, port: number, localAddress?: string, timeoutMs = 3000): Promise<number> {
@@ -129,7 +129,7 @@ function adapterIpv4(alias?: string): string | undefined {
 }
 
 /**
- * Stops one of Bridge's engines together with the programs it started: Windows doesn't end
+ * Stops one of OryvexVPN's engines together with the programs it started: Windows doesn't end
  * child programs with their parent, and a Psiphon left running by a stopped Aether keeps its
  * data file locked, so the next Psiphon can't start.
  */
@@ -137,7 +137,7 @@ export async function killProcess(child?: ChildProcess): Promise<void> {
   if (!child || child.exitCode !== null || child.signalCode !== null) return
   child.removeAllListeners('exit')
   await new Promise<void>((resolve) => {
-    // Looked at, not listened for: another part of Bridge ending the same program takes this one's listener
+    // Looked at, not listened for: another part of OryvexVPN ending the same program takes this one's listener
     // off, and then disconnecting (or the connect that was cancelled) would wait for ever.
     const until = Date.now() + KILL_WAIT_MS
     const look = setInterval(() => {
@@ -146,7 +146,7 @@ export async function killProcess(child?: ChildProcess): Promise<void> {
       resolve()
     }, 20)
     if (process.platform === 'win32' && child.pid) {
-      // /T: the whole tree under this process (only Bridge's own, by its PID).
+      // /T: the whole tree under this process (only OryvexVPN's own, by its PID).
       execFile('taskkill', ['/PID', String(child.pid), '/T', '/F'], { windowsHide: true }, (e) => e && child.kill())
     } else child.kill()
   })
@@ -189,17 +189,17 @@ export interface PublicFound extends PublicMeasured {
   exit: string
 }
 
-/** Thrown when the user disconnects while Bridge is still connecting. */
+/** Thrown when the user disconnects while OryvexVPN is still connecting. */
 class Cancelled extends Error {
   constructor() {
     super('Connecting was cancelled')
   }
 }
 
-const MAX_LOGS = 1000
+const MAX_LOGS = 50_000
 /** How long one WARP method may take to find a gateway and prove the tunnel works. */
 const WARP_ATTEMPT_MS = 75_000
-/** How long a saved config's gateway gets to answer before Bridge scans for another. */
+/** How long a saved config's gateway gets to answer before OryvexVPN scans for another. */
 const WARP_PEER_MS = 25_000
 /** Once another method works, how long Auto still waits for Gool (whose exit is outside Iran). */
 const WARP_PREFER_WAIT_MS = 60_000
@@ -253,7 +253,7 @@ const WARP_SPARE = '-spare'
 const EMERGENCY_NEXT_MS = 4_000
 /** How long after a search that found nothing the next one starts. */
 const EMERGENCY_AGAIN_MS = 20_000
-/** On a slow way Bridge looks this often whether a faster one opens again. */
+/** On a slow way OryvexVPN looks this often whether a faster one opens again. */
 const EMERGENCY_BETTER_MS = 10 * 60_000
 const WARP_EXTRA_SLOTS = 2
 /** How often the health check also asks the direct line (the VPN server is asked every HEALTH_INTERVAL_MS). */
@@ -264,7 +264,7 @@ const SNI_AFTER_FAILURE_MS = 5 * 60 * 1000
 const SNI_LIST_WAIT_MS = 17_000
 /** How Free WARP's error starts when no way got through; the window and index.ts look for it. */
 export const WARP_NO_WAY = 'Free WARP could not connect on this network.'
-/** How long after connecting through Firefox VPN Bridge measures its locations, so connecting gets the line first. */
+/** How long after connecting through Firefox VPN OryvexVPN measures its locations, so connecting gets the line first. */
 const FIREFOX_PING_AFTER_MS = 5_000
 /** With a full-speed exit abroad, Psiphon has to start in that country before the handshake. */
 const WARP_HANDOFF_MS = 180_000
@@ -543,9 +543,9 @@ export class Core extends EventEmitter {
   private slotPaths: string[] = []
   /** Sites on the VPN in Per-App mode, as the user listed them (see setSites). */
   private sites: string[] = []
-  /** Windows' DNS points at Bridge while this is set (see pointDnsHere). */
+  /** Windows' DNS points at OryvexVPN while this is set (see pointDnsHere). */
   private dnsPointed = false
-  /** Removes OryvexVPN's DNS rule if Bridge dies while connected (see startWatchdog). */
+  /** Removes OryvexVPN's DNS rule if OryvexVPN dies while connected (see startWatchdog). */
   private watchdog?: ChildProcess
   /** Servers in the running config's selector; switching between them needs no restart. */
   private selectable = new Set<string>()
@@ -736,7 +736,7 @@ export class Core extends EventEmitter {
   /**
    * Makes a share link for a WARP server or config. It gets a new WARP account of its own, so
    * the person receiving it needs no access to Cloudflare's sign-up service and the sender's own
-   * account stays private. The link is the only copy of that account Bridge keeps.
+   * account stays private. The link is the only copy of that account OryvexVPN keeps.
    */
   async shareWarpLink(server: ServerProfile): Promise<string> {
     if (!isWarp(server) || !server.warp) throw new Error('Not a WARP server')
@@ -746,7 +746,7 @@ export class Core extends EventEmitter {
     mkdirSync(dir, { recursive: true })
     try {
       await this.registerWarp(() => undefined, dir)
-      // The link's account is a MASQUE one, which WireGuard can't use: the receiver's Bridge finds its own way.
+      // The link's account is a MASQUE one, which WireGuard can't use: the receiver's OryvexVPN finds its own way.
       if (server.warp.method === 'wireguard') return warpShareLink({ method: 'auto' }, readFileSync(join(dir, WARP_IDENTITY_FILE), 'utf8'), 'Free WARP')
       return warpShareLink(server.warp, readFileSync(join(dir, WARP_IDENTITY_FILE), 'utf8'), server.name)
     } finally {
@@ -755,10 +755,10 @@ export class Core extends EventEmitter {
   }
 
   /** Starts aether.exe, logging its output under `tag`; `onLine` sees each message. */
-  private spawnAether(args: string[], tag: string, onLine?: (text: string) => void, quiet = false): ChildProcess {
+  private spawnAether(args: string[], tag: string, onLine?: (text: string) => void, quiet = false, cwd?: string): ChildProcess {
     // Its own 15 s between two signs of life and 20 s for the answer leave a cut tunnel up for over half a minute.
     const env = { ...process.env, AETHER_MASQUE_H2_KEEPALIVE_SECS: '8', AETHER_MASQUE_H2_KEEPALIVE_TIMEOUT_SECS: '10' }
-    const child = spawn(this.paths.aether!, args, { windowsHide: true, cwd: this.warpDir, env })
+    const child = spawn(this.paths.aether!, args, { windowsHide: true, cwd: cwd ?? this.warpDir, env })
     child.stdin?.end()
     this.warpChildren.add(child)
     child.once('exit', () => this.warpChildren.delete(child))
@@ -870,9 +870,76 @@ export class Core extends EventEmitter {
       const effectiveNoize = opts.noize ?? advNoize
       const effectiveEch = Boolean(adv?.warpEch)
       const effectiveIpStack = (adv?.warpIpStack ?? 'auto') as AetherIpStack
-      const effectivePeer = opts.peer || (adv?.warpCustomEndpoint?.trim() || undefined)
+      const effectivePeer = opts.peer || (adv?.warpCustomEndpoint?.trim() || adv?.advanced?.warpCustomEndpoint?.trim() || undefined)
       const effectiveSni = adv?.warpCustomSni?.trim() || name
-      const child = this.spawnAether(warpArgs(method, port, account.config, effectivePeer, opts.fresh, account.verify, psiphon, effectiveSni, handoff, opts.firefox?.use === 'all' ? opts.firefox.port : relay?.port, opts.scanMode, effectiveNoize, effectiveEch, effectiveIpStack), `warp ${method}`, (text) => {
+      // Isolate each Aether attempt into its own run directory with copied identity files so parallel
+      // MASQUE/WireGuard attempts never collide with Windows file locking ("Access is denied. (os error 5)").
+      const runDir = join(this.warpDir, 'runs', `${method}-${port}-${t0}`)
+      let attemptConfig = account.config
+      try {
+        mkdirSync(runDir, { recursive: true })
+        const srcDir = dirname(account.config)
+        for (const idFile of [basename(account.config), WARP_IDENTITY_FILE, WARP_WG_IDENTITY_FILE]) {
+          const src = join(srcDir, idFile)
+          const dst = join(runDir, idFile)
+          if (existsSync(src) && !existsSync(dst)) {
+            try {
+              writeFileSync(dst, readFileSync(src))
+            } catch {
+              // ignore transient read lock
+            }
+          }
+        }
+        if (existsSync(join(runDir, basename(account.config)))) {
+          attemptConfig = join(runDir, basename(account.config))
+        }
+      } catch {
+        attemptConfig = account.config
+      }
+      let foundCandidates = 0
+      let bestCandidate: { endpoint: string; rttMs: number } | undefined
+      let fastTrackStarted = false
+      let settled = false
+      const settleResolve = (w: WarpWinner) => {
+        if (settled) return
+        settled = true
+        won = w
+        clearTimeout(timer)
+        resolve(w)
+      }
+      const settleReject = (err: Error) => {
+        if (settled) return
+        settled = true
+        clearTimeout(timer)
+        reject(err)
+      }
+      const triggerFastTrack = (endpoint: string, rttMs: number) => {
+        if (fastTrackStarted || settled || won || opts.halt?.()) return
+        fastTrackStarted = true
+        this.log(`Free WARP: fast-tracking ${warpLabel(method)} on scanned endpoint ${endpoint} (${Math.round(rttMs)}ms)`)
+        this.progress(`Connecting to WARP endpoint ${endpoint} (${Math.round(rttMs)}ms)…`)
+        void freePort()
+          .then((fastPort) =>
+            this.launchWarp(method, fastPort, {
+              ...opts,
+              peer: endpoint,
+              scanMode: undefined,
+              timeoutMs: 22_000
+            })
+          )
+          .then((fastWon) => {
+            if (!settled) {
+              child.kill()
+              settleResolve(fastWon)
+            } else {
+              void killProcess(fastWon.child)
+            }
+          })
+          .catch(() => {
+            fastTrackStarted = false
+          })
+      }
+      const child = this.spawnAether(warpArgs(method, port, attemptConfig, effectivePeer, opts.fresh, account.verify, psiphon, effectiveSni, handoff, opts.firefox?.use === 'all' ? opts.firefox.port : relay?.port, opts.scanMode, effectiveNoize, effectiveEch, effectiveIpStack), `warp ${method}`, (text) => {
         if (won) {
           // Only Gool checks its exit before serving; the others print it just after.
           won.exit ??= warpExitCountry(text)
@@ -888,49 +955,74 @@ export class Core extends EventEmitter {
           }
           return
         }
+        // Stream live scan stages to the Connect button status subtitle
+        if (this.status.state === 'starting' && !opts.quiet) {
+          const scanStart = text.match(/scan mode=(\w+).*candidates=(\d+)/i)
+          if (scanStart) {
+            this.progress(`Scanning WARP endpoints (${scanStart[2]} candidates)…`)
+          }
+          const cand = text.match(/wg candidate ok\s+(?:endpoint=)?(\S+:\d+)(?:.*?rtt=([\d.]+)(ms|s))?/i)
+          if (cand) {
+            foundCandidates++
+            const ep = cand[1]
+            const rawRtt = cand[2] ? parseFloat(cand[2]) : 999
+            const rtt = cand[3]?.toLowerCase() === 's' ? rawRtt * 1000 : rawRtt
+            if (!bestCandidate || rtt < bestCandidate.rttMs) bestCandidate = { endpoint: ep, rttMs: rtt }
+            this.progress(`Scanning WARP (${foundCandidates} found · best ${Math.round(bestCandidate.rttMs)}ms)…`)
+            if (opts.scanMode === 'thorough' && !effectivePeer && !fastTrackStarted && (foundCandidates >= 3 || (foundCandidates >= 1 && Date.now() - t0 > 22_000))) {
+              triggerFastTrack(bestCandidate.endpoint, bestCandidate.rttMs)
+            }
+          }
+          const edgeMatch = text.match(/using cloudflare edge (\S+:\d+)/i)
+          if (edgeMatch) {
+            this.progress(`Connecting to WARP edge ${edgeMatch[1]}…`)
+          }
+        }
         exit = warpExitCountry(text) ?? exit
         // The first edge is Gool's outer hop, the one a saved config has to name.
         gateway ??= warpGateway(text)
         if (WARP_EXIT_REFUSED.test(text) && ++refused >= WARP_MAX_EXIT_REFUSED) {
-          clearTimeout(timer)
           child.kill()
-          return reject(new Error(`${warpLabel(method)}: works, but Cloudflare gave it an exit in ${exit ?? "the refused country"} ${refused} times, so it can't give a foreign exit on this network`))
+          return settleReject(new Error(`${warpLabel(method)}: works, but Cloudflare gave it an exit in ${exit ?? "the refused country"} ${refused} times, so it can't give a foreign exit on this network`))
         }
         if (WARP_NO_IPV6.test(text)) {
-          clearTimeout(timer)
           child.kill()
-          return reject(new Error(`${warpLabel(method)}: this network has no IPv6`))
+          return settleReject(new Error(`${warpLabel(method)}: this network has no IPv6`))
         }
         if (!warpReady(text, port)) return
-        clearTimeout(timer)
-        resolve(
-          (won = {
-            method,
-            port,
-            child,
-            exit,
-            peer: gateway,
-            readyMs: Date.now() - t0,
-            psiphonPort: psiphon?.port,
-            sni,
-            name,
-            style,
-            firefox: opts.firefox?.use,
-            account,
-            // With Psiphon inside, or a handshake made abroad, the tunnel can't simply be restarted.
-            swappable: !opts.fresh && !psiphon && !abroad,
-            wonAt: Date.now(),
-            indirect: !!psiphon || !!abroad
-          })
-        )
-      }, opts.quiet)
+        settleResolve({
+          method,
+          port,
+          child,
+          exit,
+          peer: gateway,
+          readyMs: Date.now() - t0,
+          psiphonPort: psiphon?.port,
+          sni,
+          name,
+          style,
+          firefox: opts.firefox?.use,
+          account,
+          // With Psiphon inside, or a handshake made abroad, the tunnel can't simply be restarted.
+          swappable: !opts.fresh && !psiphon && !abroad,
+          wonAt: Date.now(),
+          indirect: !!psiphon || !!abroad
+        })
+      }, opts.quiet, runDir)
       opts.onChild?.(child)
       if (method === 'wireguard') {
         this.wireguardChild = child
         child.once('close', () => this.wireguardChild === child && (this.wireguardChild = undefined))
       }
       // 'close' and not 'exit', whose listeners killProcess takes off.
-      child.once('close', () => relay?.stop())
+      child.once('close', () => {
+        relay?.stop()
+        try {
+          rmSync(runDir, { recursive: true, force: true })
+        } catch {
+          // ignore cleanup failure
+        }
+      })
       // A test's tunnel: Stop ends it at once, even while OryvexVPN is connected.
       if (opts.fresh) {
         this.testChildren.add(child)
@@ -945,8 +1037,7 @@ export class Core extends EventEmitter {
       // 'close' as well: killProcess takes the 'exit' listeners off, and then whoever waits for this tunnel (a
       // connect that was cancelled) would wait for ever; the window then said "reply was never sent".
       for (const event of ['exit', 'close'] as const) child.once(event, (code) => {
-        clearTimeout(timer)
-        if (!won) reject(new Error(`${warpLabel(method)}: ${late ? `no working gateway within ${timeoutMs / 1000} s` : `stopped (exit code ${code})`}`))
+        if (!won && !settled) settleReject(new Error(`${warpLabel(method)}: ${late ? `no working gateway within ${timeoutMs / 1000} s` : `stopped (exit code ${code})`}`))
       })
     })
   }
@@ -1014,7 +1105,7 @@ export class Core extends EventEmitter {
 
   /**
    * The last resort when Cloudflare's WARP sign-up is blocked and there is no server of the user's
-   * own to make the account through: one of the starter accounts in Bridge's daily list, picked at
+   * own to make the account through: one of the starter accounts in OryvexVPN's daily list, picked at
    * random. They are public, so one is only used until replaceStarterAccount makes the user's own
    * account through the tunnel it opens.
    */
@@ -1592,7 +1683,9 @@ export class Core extends EventEmitter {
       // The health check then finds nothing answering, and OryvexVPN connects again (see watchHealth in index.ts).
       opened.child?.once('exit', (code) => this.status.state === 'running' && gen === this.startGen && this.log(`${name} stopped unexpectedly (exit code ${code})`, 'error'))
     }
-    if (hops.length === 1 && relay !== 'none' && !pinned) {
+    const proMode = !!this.settings?.proMode
+    // When Pro mode is OFF, single free Ways connect directly without silently jumping into WARP or other relays.
+    if (proMode && hops.length === 1 && relay !== 'none' && !pinned) {
       const won = await this.openRelayed(hops[0], cancelled)
       this.checkCancelled(gen)
       if (won.outer) watch(this.hopName({ kind: won.relay as WayKind }), won.outer)
@@ -1613,7 +1706,7 @@ export class Core extends EventEmitter {
             : `Connecting to ${name}`,
         hops
       )
-      const opened = await this.openHop(hop, { through: outer?.opened.port, inside: outer?.hop.kind, cancelled, progress: (text) => this.progress(text) }, () => this.openWarpApart(cancelled))
+      const opened = await this.openHop(hop, { through: outer?.opened.port, inside: outer?.hop.kind, cancelled, progress: (text) => this.progress(text), noWarpFallback: !proMode }, () => this.openWarpApart(cancelled))
       this.checkCancelled(gen)
       this.log(`${name} connected (local SOCKS ${opened.port})`)
       watch(name, opened)
@@ -1626,7 +1719,7 @@ export class Core extends EventEmitter {
   /**
    * Opens `hop` through whichever relay gets it there: the computer's own line or another free way. The
    * next relay starts when one fails, or has been silent for a while; the first that carries a request
-   * wins and the others are stopped. Bridge starts with it next time.
+   * wins and the others are stopped. OryvexVPN starts with it next time.
    */
   private async openRelayed(hop: Hop, cancelled: () => boolean, skip: RelayKind[] = []): Promise<{ relay: RelayKind; outer?: Opened; opened: Opened }> {
     const name = this.hopName(hop)
@@ -1737,7 +1830,7 @@ export class Core extends EventEmitter {
     }
   }
 
-  /** Whether this copy of Bridge has the program a free way needs. */
+  /** Whether this copy of OryvexVPN has the program a free way needs. */
   private wayInstalled(kind: WayKind): boolean {
     const has = (p?: string) => !!p && existsSync(p)
     if (kind === 'warp') return has(this.paths.aether)
@@ -1750,7 +1843,7 @@ export class Core extends EventEmitter {
 
   /**
    * A tunnel only for Proton VPN's API (signing in, the server list, this computer's key), where Proton's site
-   * is blocked: Bridge's own connection while it is on, else one of the user's own servers, WARP, Psiphon,
+   * is blocked: OryvexVPN's own connection while it is on, else one of the user's own servers, WARP, Psiphon,
    * Lantern or Tor. WireGuard itself still goes straight. Undefined when none of them reached the internet.
    */
   private async protonRoute(halt: () => boolean, onVia?: (name: string) => void, skip: Set<string> = new Set(), only?: string): Promise<(Opened & { via?: string }) | undefined> {
@@ -1947,7 +2040,7 @@ export class Core extends EventEmitter {
   /** The relay that stopped carrying traffic while connected: the next connect leaves it for last. */
   private deadRelay?: { kind: WayKind; relay: RelayKind; at: number }
 
-  /** Told by the app shell when the way in use went silent and Bridge is about to connect it again. */
+  /** Told by the app shell when the way in use went silent and OryvexVPN is about to connect it again. */
   /** The way Auto connection connected through on this connection, and on which network: noted as failed there if it stops carrying traffic. */
   private autoConnected?: { kind: WayKind; net: string | undefined }
 
@@ -2066,7 +2159,7 @@ export class Core extends EventEmitter {
   }
   private wayTestStop = false
 
-  /** Ends a running full test together with the programs it started; before Bridge quits. */
+  /** Ends a running full test together with the programs it started; before OryvexVPN quits. */
   async endWayTest(): Promise<void> {
     this.stopWayTest()
     for (let i = 0; i < 80 && this.testingWays; i++) await new Promise((r) => setTimeout(r, 100))
@@ -2225,7 +2318,7 @@ export class Core extends EventEmitter {
         const deepNoize: AetherNoizeProfile = this.settings?.warpNoizeProfile && this.settings.warpNoizeProfile !== 'auto' ? (this.settings.warpNoizeProfile as AetherNoizeProfile) : 'gfw'
         this.log(`Free WARP (via-WARP chain): fast gateways did not answer; engaging Aether built-in thorough scanner (--scan thorough --no-quick-reconnect --noize ${deepNoize})`)
         const deepMethods: WarpMethod[] = [...new Set([...methods, 'h2', 'h2-fragment', 'h3', 'wireguard'])] as WarpMethod[]
-        const deepOpts: WarpLaunch = { ...opts, peer: undefined, fresh: true, scanMode: 'thorough', noize: deepNoize, timeoutMs: WARP_ATTEMPT_MS + 30_000 }
+        const deepOpts: WarpLaunch = { ...opts, peer: undefined, fresh: true, scanMode: 'thorough', noize: deepNoize, timeoutMs: 270_000 }
         try {
           const deepTries = this.readyMethods(deepMethods).map(async (m) => {
             const up = await this.launchWarp(m, await freePort(), deepOpts)
@@ -2394,13 +2487,20 @@ export class Core extends EventEmitter {
     while (Date.now() < deadline) {
       this.checkCancelled(gen)
       if (!alive()) return fastest('Psiphon could not start, and the WARP core stopped with it')
-      const exit = (await quickExit(port).catch(() => undefined))?.toUpperCase()
-      if (exit) {
+      const traced = await quickExitInfo(port).catch(() => undefined)
+      if (traced) {
+        // Reject Cloudflare WARP Anycast IP leaks (104.28.x.x) when Psiphon exit is required.
+        if (traced.ip?.startsWith('104.28.')) {
+          this.log(`Free WARP: Psiphon port ${port} leaked Cloudflare WARP IP (${traced.ip} / ${traced.country}); waiting for true Psiphon exit`, 'warn')
+          await new Promise((r) => setTimeout(r, 2000))
+          continue
+        }
+        const exit = traced.country.toUpperCase()
         if (wantedRegion && exit !== wantedRegion) {
           await this.dropWonWarp()
           throw new Error(`WARP/Psiphon has no active exit in ${wantedRegion} right now (routed via ${exit}). Pick another country or Fastest.`)
         }
-        this.log(`Free WARP: Psiphon connected, exit ${exit} (local SOCKS ${port})`)
+        this.log(`Free WARP: Psiphon connected, exit ${exit} (${traced.ip ?? 'unknown IP'}, local SOCKS ${port})`)
         if (this.wonWarp) this.wonWarp.exit = exit
         return { ...tunnel, outbound: socksOutbound(port) }
       }
@@ -2438,7 +2538,7 @@ export class Core extends EventEmitter {
 
   /**
    * Free WARP with no country: WARP alone, as long as a real request gets through it. WARP can connect and
-   * still carry nothing (the filter lets its handshake through and then chokes it), so then Bridge tries
+   * still carry nothing (the filter lets its handshake through and then chokes it), so then OryvexVPN tries
    * Germany at full speed (Fastest only), then WARP through the other free ways, as Psiphon or Opera picked
    * alone do (see openRelayed). When WARP alone went silent twice lately (see relayDied) Germany goes first,
    * but WARP alone still gets its turn before the other ways. Firefox VPN only when chosen under Location.
@@ -2501,6 +2601,9 @@ export class Core extends EventEmitter {
           this.log(`Free WARP: scanned edge ${scannedPeer} did not carry traffic (${e instanceof Error ? e.message : e})`, 'warn')
         }
       }
+    }
+    if (!this.settings?.proMode) {
+      throw new Error(`${WARP_NO_WAY} Direct WARP did not connect on this network`)
     }
     const won = await this.openRelayed({ kind: 'warp', location: fastest ? undefined : 'IR' }, cancelled, ['none'])
     this.checkCancelled(gen)
@@ -2825,7 +2928,7 @@ export class Core extends EventEmitter {
     if (await this.firefox.wantsPing().catch(() => false)) void this.pingFirefox(false).catch(() => undefined)
   }
 
-  /** When the tunnel in use goes away by itself (not one that another took over from), the spare takes over, or else Bridge disconnects. */
+  /** When the tunnel in use goes away by itself (not one that another took over from), the spare takes over, or else OryvexVPN disconnects. */
   private watchWarp(won: WarpWinner): void {
     won.child.once('exit', async (code) => {
       if (this.spareWarp === won) return this.dropSpare('its program stopped', false)
@@ -2840,7 +2943,7 @@ export class Core extends EventEmitter {
    * Moves Free WARP to another tunnel while staying connected: a new one, on another gateway and with
    * the server name `name` if it shows one, starts on a spare port the running config already has
    * (see WarpSlots). Only connections that went through the old tunnel are closed; the adapter and
-   * everything else stay as they are. If it doesn't work, Bridge's health check connects again.
+   * everything else stay as they are. If it doesn't work, OryvexVPN's health check connects again.
    */
   private async swapWarp(old: WarpWinner, name: string): Promise<void> {
     const slots = this.warpSlots
@@ -3177,7 +3280,7 @@ export class Core extends EventEmitter {
               peer: undefined,
               scanMode: 'thorough',
               noize: 'gfw',
-              timeoutMs: WARP_ATTEMPT_MS + 30_000,
+              timeoutMs: 270_000,
               halt
             })
           )
@@ -3195,7 +3298,7 @@ export class Core extends EventEmitter {
   }
 
   /**
-   * "Find configs": runs every method at once on the real network (Bridge must be disconnected)
+   * "Find configs": runs every method at once on the real network (OryvexVPN must be disconnected)
    * and keeps each one that carries traffic, with the gateway it used and its measured speed.
    * Then it looks for further gateways on the methods that work, so there are several to choose
    * from. Each tunnel is stopped as soon as it has been measured.
@@ -3490,9 +3593,9 @@ export class Core extends EventEmitter {
   }
 
   /**
-   * The tunnel in use stopped carrying traffic, and Bridge is about to connect again. When it died
+   * The tunnel in use stopped carrying traffic, and OryvexVPN is about to connect again. When it died
    * soon after connecting, its server name is to blame, so the new connection uses the next one
-   * (if Bridge has already moved on, that one stays).
+   * (if OryvexVPN has already moved on, that one stays).
    */
   markDeadWarpName(): void {
     const won = this.wonWarp
@@ -3501,13 +3604,13 @@ export class Core extends EventEmitter {
 
   /**
    * The tunnel keeps losing its traffic right after connecting, which is how Iran's firewall
-   * treats a MASQUE server name it has learned: the next connect uses the next name. Bridge's
+   * treats a MASQUE server name it has learned: the next connect uses the next name. OryvexVPN's
    * health check connects again by itself (see recoverWarp in index.ts).
    */
   private switchMasqueSni(sni: string): string | undefined {
     const state = this.readWarpState()
     const marked = { ...state, sniCut: markSnis(state, [sni]) }
-    // Bridge already moved on (another tunnel, or a test found better names): follow it.
+    // OryvexVPN already moved on (another tunnel, or a test found better names): follow it.
     if (masqueSni(state) !== sni) {
       this.writeWarpState(marked)
       return masqueSni(state)
@@ -3543,7 +3646,7 @@ export class Core extends EventEmitter {
   private speedAbort?: AbortController
 
   /**
-   * The WARP speed finder, on the real network (Bridge must be disconnected): for each of the best
+   * The WARP speed finder, on the real network (OryvexVPN must be disconnected): for each of the best
    * clean names, a WARP tunnel over HTTP/2, over HTTP/2 with a split ClientHello and (once) over
    * HTTP/3, each on the gateway a fresh scan finds; then a download through it, and pings until it
    * has held for half a minute. The best way of that round is tried on two more gateways. The
@@ -3598,7 +3701,7 @@ export class Core extends EventEmitter {
       if (!best) throw new Error('No way into WARP carried traffic for half a minute on this network. Run the SNI finder for other clean names, or try Firefox VPN.')
       f.best = { method: best.method, name: best.name, peer: best.peer!, mbps: best.mbps!, at: Date.now(), net: await currentNetwork(this.paths.hello) }
       const state = this.readWarpState()
-      // Its name becomes the one in use, as Bridge's own choice: the firewall may still learn it.
+      // Its name becomes the one in use, as OryvexVPN's own choice: the firewall may still learn it.
       this.writeWarpState({ ...state, fast: f.best, sni: best.name, sniChosen: undefined })
       this.log(`WARP speed finder: fastest is ${warpLabel(best.method)} with ${best.name} via ${best.peer} (${best.mbps} Mbps); Fastest connects with it from now on`)
     } catch (e) {
@@ -3653,7 +3756,7 @@ export class Core extends EventEmitter {
     }
   }
 
-  /** Drops a name from the clean ones; if Free WARP was using it, Bridge picks the next. */
+  /** Drops a name from the clean ones; if Free WARP was using it, OryvexVPN picks the next. */
   forgetWarpName(name: string): WarpNames {
     const n = name.trim().toLowerCase()
     const state = this.readWarpState()
@@ -3663,7 +3766,7 @@ export class Core extends EventEmitter {
     return this.warpNames()
   }
 
-  /** Makes Free WARP use `name`; empty goes back to Bridge choosing. Takes effect on the next connect. */
+  /** Makes Free WARP use `name`; empty goes back to OryvexVPN choosing. Takes effect on the next connect. */
   setWarpName(name: string): WarpNames {
     const n = name.trim().toLowerCase()
     if (n && !isHostName(n)) throw new Error(`"${name}" is not a server name. It looks like chatgpt.com`)
@@ -3675,7 +3778,7 @@ export class Core extends EventEmitter {
   }
 
   private lastDiagnosis?: WarpDiagnosis
-  /** The name test that runs now was started by Bridge itself, not by the user. */
+  /** The name test that runs now was started by OryvexVPN itself, not by the user. */
   private ownSearch = false
   private diagnosisStopped = false
 
@@ -3700,7 +3803,7 @@ export class Core extends EventEmitter {
   }
 
   /**
-   * Stopped by the user, or Bridge connected or disconnected since the test began: its tunnels and
+   * Stopped by the user, or OryvexVPN connected or disconnected since the test began: its tunnels and
    * checks were set up for the state it began in.
    */
   private get diagnosisHalted(): boolean {
@@ -3710,7 +3813,7 @@ export class Core extends EventEmitter {
   private diagnosisState: CoreStatus['state'] = 'stopped'
 
   /**
-   * The network test, on the real network (Bridge must be disconnected): the internet itself, a
+   * The network test, on the real network (OryvexVPN must be disconnected): the internet itself, a
    * WARP address, UDP (HTTP/3), then a real WARP tunnel over HTTP/2 (over IPv4, and over IPv6 where
    * the network has it, since the firewall treats them apart) with each server name, kept
    * busy for half a minute, since the firewall lets a tunnel with a name it has learned connect and
@@ -3719,13 +3822,13 @@ export class Core extends EventEmitter {
    *
    * With `find` it is the SNI finder: a quick TLS check of the online list plus `only` (the
    * user's own names), and a real tunnel for each name that passes, as soon as it passes (see
-   * sniFinderNames). The user's names and Bridge's own get a tunnel whatever the TLS check says: it
+   * sniFinderNames). The user's names and OryvexVPN's own get a tunnel whatever the TLS check says: it
    * asks a single WARP address, and Aether knows many more. The clean names are kept even when the
    * user stops it halfway.
    */
   async diagnoseWarp(only: string[] | undefined, onUpdate: (d: WarpDiagnosis) => void, find = false, background = false): Promise<WarpDiagnosis> {
     // While connected it still tests your own network: aether.exe is kept out of the VPN, and
-    // Bridge's own checks leave from the real adapter (directSource).
+    // OryvexVPN's own checks leave from the real adapter (directSource).
     const connected = this.status.state === 'running'
     if (!connected && this.status.state !== 'stopped') throw new Error('Wait until OryvexVPN has finished connecting or disconnecting, then test')
     if (this.scanningWarp) throw new Error('Already testing or finding WARP configs')
@@ -3892,7 +3995,7 @@ export class Core extends EventEmitter {
         screening = false
       }
       // The finder stops once it has enough clean names; the network test goes through its whole list.
-      // One Bridge started by itself also stops when a hidden name works: no clean one is needed then.
+      // One OryvexVPN started by itself also stops when a hidden name works: no clean one is needed then.
       const enough = () => find && (d.names.filter((n) => n.state === 'works').length >= SNI_FINDER_ENOUGH || (background && d.checks.some((c) => c.id === 'hidden' && c.state === 'ok')))
       const timeUp = () => find && Date.now() - d.startedAt > SNI_FINDER_MS
       /** While connected, names that all fail are not worth what the search costs the apps. */
@@ -4075,7 +4178,7 @@ export class Core extends EventEmitter {
     this.emit('status', s)
   }
 
-  /** While connecting, tells the window what Bridge is doing now, so a long connect isn't a mystery. */
+  /** While connecting, tells the window what OryvexVPN is doing now, so a long connect isn't a mystery. */
   /** `hops`: the tunnels being tried now, for the picture on the Dashboard. */
   private progress(text: string, hops = this.status.hops): void {
     if (this.status.state === 'starting') this.setStatus({ ...this.status, progress: text, hops })
@@ -4116,19 +4219,19 @@ export class Core extends EventEmitter {
     if (/starting tun interface take too much time|post-start inbound\/tun/i.test(text)) this.lastTunSlow = true
     const timedOut = text.match(DIRECT_TIMEOUT)?.[1]
     if (timedOut) this.onDirectTimeout(timedOut)
-    // 10.10.34.x is Iran's block page. Bridge's own DNS never answers with it, so an app
+    // 10.10.34.x is Iran's block page. OryvexVPN's own DNS never answers with it, so an app
     // connecting there took the answer from the ISP's DNS (Windows asks every adapter's DNS
     // server, and without Strict mode the ISP's reply can win). Such an app can't reach the
     // site even on VPN, because the address itself is wrong.
     if (/inbound connection (from \S+ )?to 10\.10\.34\.\d+:/.test(text)) {
-      // Clearing Windows' DNS cache makes the app ask again, now through Bridge (at most once a minute).
+      // Clearing Windows' DNS cache makes the app ask again, now through OryvexVPN (at most once a minute).
       if (Date.now() - this.censoredDnsFlushedAt > 60_000) {
         this.censoredDnsFlushedAt = Date.now()
         void flushDns()
       }
       if (!this.censoredDnsWarned) {
         this.censoredDnsWarned = true
-        this.log('An app got a censored DNS answer from your ISP (10.10.34.x) instead of OryvexVPN, so a blocked site may not open even on VPN. Bridge cleared Windows\' DNS cache so it asks again; if it keeps happening, turn on Strict mode in Settings.', 'warn')
+        this.log('An app got a censored DNS answer from your ISP (10.10.34.x) instead of OryvexVPN, so a blocked site may not open even on VPN. OryvexVPN cleared Windows\' DNS cache so it asks again; if it keeps happening, turn on Strict mode in Settings.', 'warn')
         this.emitAlert({
           code: 'censored_dns',
           tone: 'warning',
@@ -4151,7 +4254,7 @@ export class Core extends EventEmitter {
    */
   async start(server: ServerProfile, settings: Settings, appRules: AppRule[], alternates: ServerProfile[] = []): Promise<void> {
     this.showConnections = settings.logLevel === 'debug'
-    // A search of Bridge's own, or a test begun while connected, gives way; one the user started while
+    // A search of OryvexVPN's own, or a test begun while connected, gives way; one the user started while
     // disconnected is theirs to stop.
     let waited = false
     if (this.scanningWarp && (this.ownSearch || this.testingWays || this.diagnosisState === 'running')) {
@@ -4206,7 +4309,7 @@ export class Core extends EventEmitter {
       // Server names resolve while the network is read: neither waits for the other.
       const pinning = Promise.all([usesWarp || usesFirefox || usesWay ? Promise.resolve(server) : this.pinServer(server), this.pinAlternates(alternates)])
       pinning.catch(() => undefined)
-      // Per-App hands only the chosen apps to Bridge through its driver when that is installed,
+      // Per-App hands only the chosen apps to OryvexVPN through its driver when that is installed,
       // and falls back to the VPN adapter (which every app's traffic passes) when it isn't.
       const driverInstalled =
         settings.mode === 'per-app' &&
@@ -4221,7 +4324,7 @@ export class Core extends EventEmitter {
         this.log(`The Per-App driver can't work on this connection: ${routeProblem}. Per-App uses the VPN adapter this time, so connecting and disconnecting can interrupt apps that are not on the VPN. Turning off another VPN, or restarting Windows after installing the driver, may help.`, 'warn')
       }
       const tun = usesTun(settings.mode) && !redirect
-      // Both need Bridge's own clean DNS: TUN answers every app's lookups, and so does Per-App (see pointDnsHere).
+      // Both need OryvexVPN's own clean DNS: TUN answers every app's lookups, and so does Per-App (see pointDnsHere).
       const ownDns = tun || redirect
       // The tunnels of a way open on local ports and need nothing of what is read below, which takes about 2 s.
       const ways = usesWay ? timed('tunnels', isEmergency(server) ? this.viaEmergency(server, gen) : isAutoFree(server) ? this.viaAutoFree(server, gen) : this.viaWay(server, gen)) : undefined
@@ -4262,7 +4365,7 @@ export class Core extends EventEmitter {
       else if (ownDns) {
         // The check before connecting is one try of a few seconds, and on some networks in Iran it
         // fails now and then. The network's own DNS would then answer blocked sites (Discord) with
-        // the block page, so Bridge's clean DNS asks through the VPN instead.
+        // the block page, so OryvexVPN's clean DNS asks through the VPN instead.
         this.log(`DNS-over-HTTPS did not answer directly on this network, so OryvexVPN's DNS asks it through the VPN${localDns ? ` (your network's DNS ${localDns.server} only as a last resort)` : ''}`, 'warn')
       }
       if (ownDns) {
@@ -4295,7 +4398,7 @@ export class Core extends EventEmitter {
           ]
         }, 300_000)
       }
-      // With other tunnels up, pin Bridge's own traffic to the real adapter so it never
+      // With other tunnels up, pin OryvexVPN's own traffic to the real adapter so it never
       // leaves through (or fights with) another tool's tunnel.
       const defaultInterface = net.bindPhysical ? net.interfaceAlias : undefined
       if (net.otherTunnels.length) this.log(`Other tunnels are active: ${net.otherTunnels.join(', ')}. They may conflict with OryvexVPN.`, 'warn')
@@ -4319,8 +4422,8 @@ export class Core extends EventEmitter {
             exclude: this.ownPrograms()
           }
         : undefined
-      // Pointing Windows' DNS at Bridge only helps with clean answers (the DNS relay, which asks by
-      // address only, so Bridge's own lookups through Windows don't loop back). It can only be port 53.
+      // Pointing Windows' DNS at OryvexVPN only helps with clean answers (the DNS relay, which asks by
+      // address only, so OryvexVPN's own lookups through Windows don't loop back). It can only be port 53.
       const cleanDns = !!dnsRelayPort
       const dnsAddress = redirect && cleanDns ? await freeDnsAddress() : undefined
       const dnsListen = dnsAddress ? { address: dnsAddress, port: 53 } : undefined
@@ -4430,11 +4533,11 @@ export class Core extends EventEmitter {
       this.warpOptions = usesWarp ? server.warp : undefined
       this.child.once('exit', (code) => this.onUnexpectedExit(code))
       // Apps opened before connecting may have Iran's fake answer (10.10.34.x) for blocked
-      // sites in Windows' DNS cache; drop it so they ask again through Bridge's clean DNS.
+      // sites in Windows' DNS cache; drop it so they ask again through OryvexVPN's clean DNS.
       if (tun) await flushDns()
       if (redirectTo) {
         this.watchdog = startWatchdog(process.pid)
-        // Pointing Windows' DNS at Bridge and starting the driver don't depend on each other.
+        // Pointing Windows' DNS at OryvexVPN and starting the driver don't depend on each other.
         if (dnsListen) this.dnsPointed = true
         const pointing = dnsListen
           ? timed('Windows DNS', pointDnsHere(dnsListen.address, net.dnsServers)).catch((e) => this.log(`Could not point Windows DNS at OryvexVPN: ${e instanceof Error ? e.message : e}`, 'warn'))
@@ -4467,7 +4570,8 @@ export class Core extends EventEmitter {
       this.checkCancelled(gen)
 
       // Real Connectivity verification: verify actual end-to-end internet access through the tunnel
-      // (up to 5 automatic retries) before marking the connection as live.
+      // (up to 5 automatic retries) before marking the connection as live, and seed live ping immediately.
+      let verifiedLatency = 0
       if (settings.realConnectivity !== false) {
         const primaryUrl = settings.testUrl || 'https://www.gstatic.com/generate_204'
         const fallbackUrl = 'https://cp.cloudflare.com/generate_204'
@@ -4485,7 +4589,8 @@ export class Core extends EventEmitter {
           }
           if (res.ok) {
             verified = true
-            this.log(`Real connectivity verified on attempt ${attempt}/5 (${res.latency ?? 0} ms)`)
+            verifiedLatency = res.latency ?? 0
+            this.log(`Real connectivity verified on attempt ${attempt}/5 (${verifiedLatency} ms)`)
             break
           }
           lastErr = res.error || 'No response (timeout)'
@@ -4537,7 +4642,8 @@ export class Core extends EventEmitter {
         warpFirefox: usesWarp ? this.wonWarp?.firefox : undefined,
         firefoxPsiphon: usesFirefox ? this.foxPsiphon : undefined,
         ...(usesWay || this.warpRelayed ? this.wayStatus() : {}),
-        emergency: this.emergency ? this.status.emergency : undefined
+        emergency: this.emergency ? this.status.emergency : undefined,
+        ...(verifiedLatency > 0 ? { health: { server: { ok: true, latency: verifiedLatency, checkedAt: Date.now() }, internet: { ok: true, checkedAt: Date.now() } } } : {})
       })
       this.log(`Connected in ${((Date.now() - began) / 1000).toFixed(1)} s (${steps.join(', ')})`)
       void this.checkHealth()
@@ -4758,7 +4864,7 @@ ${msg}` : msg,
     const sure = Date.now() - (this.failingSince ?? Date.now()) >= SPARE_AFTER_FAILING_MS
     if (!sure && (await quickPing(won.port, 2500)) !== undefined) return
     if (this.wonWarp !== won || this.status.state !== 'running' || this.failingSince === undefined) return
-    // Apps come first: Bridge's own search for names leaves the line to the tunnels they need.
+    // Apps come first: OryvexVPN's own search for names leaves the line to the tunnels they need.
     if (this.scanningWarp && this.ownSearch) {
       this.log('SNI finder: stopped, because the tunnel in use is not answering')
       this.stopWarpDiagnosis()
@@ -4837,7 +4943,7 @@ ${msg}` : msg,
     this.log(sites.length ? `Sites on the VPN: ${sites.join(', ')}` : 'No sites on the VPN')
   }
 
-  /** Bridge's own programs, which the Per-App driver must never hand back to Bridge. */
+  /** OryvexVPN's own programs, which the Per-App driver must never hand back to OryvexVPN. */
   private ownPrograms(): string[] {
     return [process.execPath, this.paths.singBox, this.paths.xray, this.paths.aether, this.paths.psiphon, this.paths.perApp, this.paths.hello, this.paths.free, this.paths.tor, this.paths.lantern, this.paths.proton, this.paths.tor && join(dirname(this.paths.tor), 'lyrebird.exe')].filter((p): p is string => !!p)
   }
@@ -4992,7 +5098,7 @@ ${msg}` : msg,
     this.spareWarp = undefined
     this.spareFails = this.spareCuts = 0
     this.failingSince = undefined
-    // Apps stop being handed to Bridge before sing-box goes away, so none is left pointing at a closed port.
+    // Apps stop being handed to OryvexVPN before sing-box goes away, so none is left pointing at a closed port.
     if (this.redirect) {
       this.redirect = undefined
       this.slotPaths = []
@@ -5004,7 +5110,7 @@ ${msg}` : msg,
       this.dnsPointed = false
       await restoreDns().catch((e) => this.log(`Could not give Windows its own DNS back: ${e instanceof Error ? e.message : e}`, 'warn'))
     }
-    // Everything it would undo is undone; it is Bridge's own child, so ending it by handle is safe.
+    // Everything it would undo is undone; it is OryvexVPN's own child, so ending it by handle is safe.
     this.watchdog?.kill()
     this.watchdog = undefined
     if (this.proxyPort !== undefined) {

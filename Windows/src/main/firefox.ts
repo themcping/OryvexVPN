@@ -1,8 +1,8 @@
 // Firefox VPN: Mozilla's free proxies (the VPN built into Firefox), reached through Arman VPN's core
-// (github.com/armanlife/arman-vpn-client, GPL-3.0). Bridge ships arman-vpn-core.exe renamed to
+// (github.com/armanlife/arman-vpn-client, GPL-3.0). OryvexVPN ships arman-vpn-core.exe renamed to
 // oryvex-fox.exe, otherwise unmodified, runs it as a separate program, drives it through its local
 // control API (core/doc/DASHBOARD.md), and points sing-box at the SOCKS5 port it opens. The user signs in with their own Mozilla account; Arman keeps
-// the account in Bridge's own folder for it. Not made, owned, sponsored or endorsed by Mozilla.
+// the account in OryvexVPN's own folder for it. Not made, owned, sponsored or endorsed by Mozilla.
 import { spawn, type ChildProcess } from 'node:child_process'
 import { existsSync, mkdirSync, readdirSync, readFileSync, statSync, unlinkSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
@@ -26,7 +26,7 @@ export function newFirefoxServer(id: string): ServerProfile {
     server: 'Firefox VPN',
     port: 0,
     link: FIREFOX_LINK,
-    // Only a placeholder: Bridge connects through the core's local SOCKS port.
+    // Only a placeholder: OryvexVPN connects through the core's local SOCKS port.
     outbound: { type: 'firefox' },
     firefox: {}
   }
@@ -60,6 +60,10 @@ export class FirefoxVpn {
 
   get installed(): boolean {
     return !!this.exe && existsSync(this.exe)
+  }
+
+  hasSavedAccount(): boolean {
+    return existsSync(join(this.dataDir, 'config.json')) || existsSync(join(this.dataDir, 'local-api.token'))
   }
 
   private async tryAttachExisting(tokenFile: string): Promise<boolean> {
@@ -115,10 +119,20 @@ export class FirefoxVpn {
     mkdirSync(this.dataDir, { recursive: true })
     const tokenFile = join(this.dataDir, 'local-api.token')
     if (await this.tryAttachExisting(tokenFile)) return
+    // Port 10820 is not alive: proactively clear any stale lock/pid files before spawning to avoid exit code 3 loops.
+    try {
+      for (const f of readdirSync(this.dataDir)) {
+        if (f.endsWith('.lock') || f.endsWith('.pid') || f === 'instance.lock') {
+          unlinkSync(join(this.dataDir, f))
+        }
+      }
+    } catch {
+      // ignore cleanup errors
+    }
     const before = existsSync(tokenFile) ? statSync(tokenFile).mtimeMs : 0
     this.token = ''
     this.attachedExternal = false
-    // "-app": the core lives as long as its stdin stays open, so it ends with Bridge.
+    // "-app": the core lives as long as its stdin stays open, so it ends with OryvexVPN.
     const child = spawn(this.exe!, ['-app', '-data-dir', this.dataDir], { stdio: ['pipe', 'pipe', 'pipe'], windowsHide: true })
     this.child = child
     let failure = ''
@@ -231,7 +245,7 @@ export class FirefoxVpn {
       code: String(l.code ?? ''),
       name: String(l.name ?? l.code ?? ''),
       city: typeof l.city === 'string' ? l.city : undefined,
-      // -1 is a location that didn't answer, as Bridge shows a timeout everywhere.
+      // -1 is a location that didn't answer, as OryvexVPN shows a timeout everywhere.
       pingMs: typeof l.ping_ms === 'number' ? l.ping_ms : l.ping_error ? -1 : undefined,
       recommended: !!l.recommended
     }))
@@ -249,13 +263,13 @@ export class FirefoxVpn {
     }
   }
 
-  /** Each location's last measured ping, kept across restarts of the core and of Bridge (see withSavedPings). */
+  /** Each location's last measured ping, kept across restarts of the core and of OryvexVPN (see withSavedPings). */
   private savedPings?: Record<string, number>
   private get pingsFile(): string {
     return join(this.dataDir, 'oryvex-pings.json')
   }
 
-  /** The core forgets its pings when it restarts: a location it hasn't measured since shows the last one Bridge saw. */
+  /** The core forgets its pings when it restarts: a location it hasn't measured since shows the last one OryvexVPN saw. */
   private withSavedPings(locations: FirefoxLocation[]): FirefoxLocation[] {
     if (!this.savedPings) {
       try {
@@ -288,7 +302,7 @@ export class FirefoxVpn {
   }
 
   private pingRun?: Promise<FirefoxInfo>
-  /** When Bridge last started measuring the locations (this run). */
+  /** When OryvexVPN last started measuring the locations (this run). */
   private pingStartedAt = 0
 
   get pinging(): boolean {
@@ -389,7 +403,7 @@ export class FirefoxVpn {
     await this.setThrough(undefined).catch(() => undefined)
   }
 
-  /** Ends the core when Bridge quits. */
+  /** Ends the core when OryvexVPN quits. */
   async quit(): Promise<void> {
     if (!this.child) return
     await this.call('POST', '/api/app/exit', {}).catch(() => undefined)

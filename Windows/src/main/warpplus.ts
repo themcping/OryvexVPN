@@ -1,4 +1,4 @@
-// Binding the user's own WARP+ key to Bridge's WARP account, through the same Cloudflare API the
+// Binding the user's own WARP+ key to OryvexVPN's WARP account, through the same Cloudflare API the
 // 1.1.1.1 app uses. Aether has no option for this. The key goes to Cloudflare only and is never
 // saved or logged: afterwards it belongs to the account.
 import { request } from 'node:https'

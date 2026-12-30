@@ -529,25 +529,30 @@ export async function quickUp(port: number, bytes = QUICK_UP_BYTES, deadlineMs =
  * The country traffic leaves from, asked over HTTPS with the certificate checked. Undefined when
  * neither source answers, so also when the server tampers with HTTPS or doesn't really carry traffic.
  */
-export async function quickExit(port: number): Promise<string | undefined> {
-  const ask = async (host: string, path: string, read: (body: string) => string | undefined) => {
+export async function quickExitInfo(port: number): Promise<{ ip?: string; country: string } | undefined> {
+  const ask = async (host: string, path: string, read: (body: string) => { ip?: string; country?: string } | undefined) => {
     let text = ''
-    await quickSocket(port, host, (s) => s.write(`GET ${path} HTTP/1.1\r\nHost: ${host}\r\nUser-Agent: OryvexVPN\r\nAccept: */*\r\nConnection: close\r\n\r\n`), (d) => (text += d.toString('latin1')), 8000)
+    await quickSocket(port, host, (s) => s.write(`GET ${path} HTTP/1.1\r\nHost: ${host}\r\nUser-Agent: OryvexVPN\r\nAccept: */*\r\nConnection: close\r\n\r\n`), (d) => (text += d.toString('latin1')), 4500)
     const body = text.includes('\r\n\r\n') ? text.slice(text.indexOf('\r\n\r\n') + 4) : text
-    const code = read(body)?.trim().toUpperCase()
-    return code && /^[A-Z]{2}$/.test(code) && code !== 'XX' && code !== 'T1' ? code : undefined
+    const parsed = read(body)
+    const code = parsed?.country?.trim().toUpperCase()
+    if (!code || !/^[A-Z]{2}$/.test(code) || code === 'XX' || code === 'T1') throw new Error('no country')
+    return { ip: parsed?.ip?.trim(), country: code }
   }
-  const trace = () => ask('www.cloudflare.com', '/cdn-cgi/trace', (b) => b.match(/^loc=(\w+)/m)?.[1])
-  const country = () => ask('api.country.is', '/', (b) => b.match(/"country"\s*:\s*"(\w+)"/)?.[1])
-  // For Tor, whose exits Cloudflare calls "T1" and the second one often refuses.
-  const who = () => ask('ipwho.is', '/', (b) => b.match(/"country_code"\s*:\s*"(\w+)"/)?.[1])
-  const ipinfo = () => ask('ipinfo.io', '/country', (b) => b.trim().match(/^([A-Za-z]{2})$/m)?.[1])
-  return (
-    (await withDeadline(trace(), 10000).catch(() => undefined)) ??
-    (await withDeadline(country(), 10000).catch(() => undefined)) ??
-    (await withDeadline(who(), 10000).catch(() => undefined)) ??
-    (await withDeadline(ipinfo(), 10000).catch(() => undefined))
-  )
+  try {
+    return await Promise.any([
+      withDeadline(ask('www.cloudflare.com', '/cdn-cgi/trace', (b) => ({ ip: b.match(/^ip=(\S+)/m)?.[1], country: b.match(/^loc=(\w+)/m)?.[1] })), 4500),
+      withDeadline(ask('api.country.is', '/', (b) => ({ ip: b.match(/"ip"\s*:\s*"([^"]+)"/)?.[1], country: b.match(/"country"\s*:\s*"(\w+)"/)?.[1] })), 4500),
+      withDeadline(ask('ipwho.is', '/', (b) => ({ ip: b.match(/"ip"\s*:\s*"([^"]+)"/)?.[1], country: b.match(/"country_code"\s*:\s*"(\w+)"/)?.[1] })), 4500),
+      withDeadline(ask('ipinfo.io', '/json', (b) => ({ ip: b.match(/"ip"\s*:\s*"([^"]+)"/)?.[1], country: b.match(/"country"\s*:\s*"(\w+)"/)?.[1] })), 4500)
+    ])
+  } catch {
+    return undefined
+  }
+}
+
+export async function quickExit(port: number): Promise<string | undefined> {
+  return (await quickExitInfo(port))?.country
 }
 
 /** A server that accepts the local connection and then says nothing must not hold up the test. */

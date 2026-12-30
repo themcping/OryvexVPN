@@ -64,7 +64,7 @@ export function Servers({ state, status, run }: PageProps) {
         title={t('Nodes')}
         description={
           state.settings.autoServer
-            ? t('Auto is on: Bridge uses the server with the best ping (highlighted). Picking a server here turns Auto off.')
+            ? t('Auto is on: OryvexVPN uses the server with the best ping (highlighted). Picking a server here turns Auto off.')
             : t('Your own configs and subscriptions. The free ways to connect are on the Free page.')
         }
         actions={
@@ -168,7 +168,7 @@ export function Servers({ state, status, run }: PageProps) {
                 <FoldButton folded={manualFolded} onToggle={() => foldManual()} />
               </CardAction>
             </CardHeader>
-            {!manualFolded && <CardContent className="flex flex-col gap-1.5">{manual.map(row)}</CardContent>}
+            <AnimatedCollapse open={!manualFolded}><CardContent className="flex flex-col gap-1.5 pt-2">{manual.map(row)}</CardContent></AnimatedCollapse>
           </Card>
         )}
       </div>
@@ -182,7 +182,7 @@ export function Servers({ state, status, run }: PageProps) {
   )
 }
 
-/** Auto: Bridge uses whichever of the user's own configs answers fastest (Settings.autoServer). */
+/** Auto: OryvexVPN uses whichever of the user's own configs answers fastest (Settings.autoServer). */
 function AutoCard({ on, count, run }: { on: boolean; count: number; run: PageProps['run'] }) {
   return (
     <Card className={cn('h-full justify-center gap-0 py-0', on && 'border-brand/50')}>
@@ -193,7 +193,7 @@ function AutoCard({ on, count, run }: { on: boolean; count: number; run: PagePro
           </span>
           <div className="min-w-0">
             <div className="font-semibold tracking-[-0.01em]">{t('Auto')}</div>
-            <p className="text-muted-foreground mt-0.5 text-xs leading-relaxed">{t('Bridge uses whichever of your configs answers fastest, and moves when it stops.')}</p>
+            <p className="text-muted-foreground mt-0.5 text-xs leading-relaxed">{t('OryvexVPN uses whichever of your configs answers fastest, and moves when it stops.')}</p>
           </div>
         </div>
         {on ? (
@@ -376,7 +376,7 @@ function SubscriptionCard(props: {
         {sub.lastError && (
           <Alert variant="destructive">
             <TriangleAlert />
-            <AlertDescription>{t('Last update failed: {error}', { error: sub.lastError })}</AlertDescription>
+            <AlertDescription>{t('Last update failed: {error}', { error: errorMessage(sub.lastError) })}</AlertDescription>
           </Alert>
         )}
 
@@ -753,7 +753,7 @@ function SubscriptionDialog({ open, onOpenChange, run }: { open: boolean; onOpen
       <DialogContent>
         <DialogHeader>
           <DialogTitle>{t('Add subscription')}</DialogTitle>
-          <DialogDescription>{t('Bridge downloads it now and keeps it up to date automatically.')}</DialogDescription>
+          <DialogDescription>{t('OryvexVPN downloads it now and keeps it up to date automatically.')}</DialogDescription>
         </DialogHeader>
         <div className="grid gap-4">
           <div className="grid gap-2">
@@ -923,7 +923,7 @@ function PublicConfigsCard(props: {
           {sub?.lastError && !status && (
             <Alert variant="destructive">
               <TriangleAlert />
-              <AlertDescription>{t('Last update failed: {error}', { error: t(sub.lastError) })}</AlertDescription>
+              <AlertDescription>{t('Last update failed: {error}', { error: errorMessage(sub.lastError) })}</AlertDescription>
             </Alert>
           )}
           {detectedCountries.length > 0 && (
@@ -1012,7 +1012,7 @@ function PublicConfigsDialog({ open, onOpenChange, run }: { open: boolean; onOpe
       <DialogContent>
         <DialogHeader>
           <DialogTitle>{t('Use free public configs?')}</DialogTitle>
-          <DialogDescription>{t('Bridge downloads public lists from GitHub, tests about 400 configs on your network and keeps the {n} best: fast, steady, and able to open blocked sites. This takes up to 5 minutes and uses up to 125 MB.', { n: 12 })}</DialogDescription>
+          <DialogDescription>{t('OryvexVPN downloads public lists from GitHub, tests about 400 configs on your network and keeps the {n} best: fast, steady, and able to open blocked sites. This takes up to 5 minutes and uses up to 125 MB.', { n: 12 })}</DialogDescription>
         </DialogHeader>
         <Alert>
           <TriangleAlert />

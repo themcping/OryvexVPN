@@ -53,8 +53,8 @@ object Warp {
     fun fullSpeedRegion(location: String): String? =
         location.takeIf { it.startsWith(FULL_SPEED) }?.removePrefix(FULL_SPEED)?.takeIf { it in FULL_SPEED_REGIONS }
 
-    /** Every location in the order offered: the two that pick for you, then Iran, Germany at full speed, then Psiphon's countries. */
-    val LOCATIONS = listOf(FASTEST, ANY, IRAN) + FULL_SPEED_REGIONS.map { FULL_SPEED + it } + PSIPHON_REGIONS
+    /** Every location in the order offered: Fastest, Any country, Germany at full speed, then Psiphon's countries. */
+    val LOCATIONS = listOf(FASTEST, ANY) + FULL_SPEED_REGIONS.map { FULL_SPEED + it } + PSIPHON_REGIONS
 
     /** Whether this location leaves through Psiphon carried inside WARP. */
     fun usesPsiphon(location: String): Boolean = location != FASTEST && location != IRAN && fullSpeedRegion(location) == null

@@ -24,8 +24,8 @@ class BoxConfigTest {
         val selector = outbounds.getValue("proxy")
         assertEquals("selector", selector.getString("type"))
         assertEquals("s1", selector.getString("default"))
-        assertEquals(listOf(AUTO, "s0", "s1", "s2"), (0 until selector.getJSONArray("outbounds").length()).map { selector.getJSONArray("outbounds").getString(it) })
-        assertEquals("urltest", outbounds.getValue(AUTO).getString("type"))
+        assertEquals(listOf("s0", "s1", "s2"), (0 until selector.getJSONArray("outbounds").length()).map { selector.getJSONArray("outbounds").getString(it) })
+        assertNull(outbounds[AUTO])
         assertEquals("proxy", c.getJSONObject("route").getString("final"))
         assertEquals("proxy", c.getJSONObject("dns").getJSONArray("servers").getJSONObject(0).getString("detour"))
     }

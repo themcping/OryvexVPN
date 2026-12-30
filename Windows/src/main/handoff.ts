@@ -1,11 +1,11 @@
 // Hands the UDP traffic of "Other VPN" apps (Discord voice, games) straight to the other tool.
 //
-// Windows routes by destination, not by app, so Bridge's TUN catches every app first. For an
+// Windows routes by destination, not by app, so OryvexVPN's TUN catches every app first. For an
 // app set to "Other VPN", sing-box then re-sends its traffic from the other tool's adapter, but
 // the socket belongs to sing-box.exe, and tools that pick traffic by app name (EZConnect /
-// WireSock) don't carry it. Once Bridge sees such an app talk UDP to an address, it adds a
-// host route for that address on the other tool's adapter: more specific than Bridge's half
-// routes, so the app's next packets skip Bridge and reach the other tool from the app itself.
+// WireSock) don't carry it. Once OryvexVPN sees such an app talk UDP to an address, it adds a
+// host route for that address on the other tool's adapter: more specific than OryvexVPN's half
+// routes, so the app's next packets skip OryvexVPN and reach the other tool from the app itself.
 // Only UDP: voice and game servers have their own addresses, while TCP (chat, uploads) often
 // goes to shared CDN addresses that other apps use too.
 

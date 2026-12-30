@@ -89,20 +89,20 @@ function Toaster(props: React.ComponentProps<typeof Sonner>) {
       gap={10}
       duration={3200}
       icons={{
-        success: <SweetAlertBadge tone="success" size={30} />,
-        error: <SweetAlertBadge tone="error" size={30} />,
-        warning: <SweetAlertBadge tone="warning" size={30} />,
-        info: <SweetAlertBadge tone="info" size={30} />
+        success: <SweetAlertBadge tone="success" size={26} />,
+        error: <SweetAlertBadge tone="error" size={26} />,
+        warning: <SweetAlertBadge tone="warning" size={26} />,
+        info: <SweetAlertBadge tone="info" size={26} />
       }}
       toastOptions={{
         unstyled: true,
         classNames: {
           toast:
-            'group/toast bg-[#131B2E] text-foreground flex w-auto min-w-[240px] max-w-[390px] items-center gap-3 rounded-2xl border border-[#1E293B] px-4 py-3 shadow-[0_16px_40px_-8px_rgba(0,0,0,0.7)]',
-          success: 'border-[#22C55E]/35',
-          error: 'border-destructive/40',
-          warning: 'border-warning/40',
-          info: 'border-primary/40',
+            'group/toast bg-[#131B2E] text-foreground flex w-auto min-w-[200px] max-w-[360px] items-center gap-2.5 rounded-[14px] border border-[#1E293B] px-3.5 py-2.5 shadow-[0_12px_30px_-8px_rgba(0,0,0,0.65)]',
+          success: 'border-[#1E293B]',
+          error: 'border-[#1E293B]',
+          warning: 'border-[#1E293B]',
+          info: 'border-[#1E293B]',
           icon: 'shrink-0 flex items-center justify-center',
           content: 'min-w-0 flex-1 gap-0.5',
           title: 'text-[13.5px] font-semibold leading-snug line-clamp-3 break-words',

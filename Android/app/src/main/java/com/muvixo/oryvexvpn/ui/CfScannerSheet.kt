@@ -20,35 +20,53 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import com.muvixo.oryvexvpn.CfScanProgress
 import com.muvixo.oryvexvpn.CfScanner
 import com.muvixo.oryvexvpn.PersianDigits
 import com.muvixo.oryvexvpn.R
-import kotlinx.coroutines.launch
 
 @Composable
 fun CfScannerSheet(
     onApplyIp: (String) -> Unit,
     onDismiss: () -> Unit,
     autoStartWarp: Boolean = false,
+    fixedMode: String? = null,
 ) {
     val ctx = LocalContext.current
     val theme = OryvexThemes.byId(OryvexPrefs.currentThemeId)
-    var mode by remember { mutableStateOf(CfScanner.liveMode) }
+    var mode by remember(fixedMode) { mutableStateOf(fixedMode ?: CfScanner.liveMode) }
+    val isWarp = mode == "warp"
+    val prefKey = if (isWarp) "warp_custom_endpoint" else "custom_cf_ip"
     val progress = CfScanner.liveProgress
-    var appliedIp by remember { mutableStateOf(CfScanner.liveAppliedIp) }
+    val isThisModeRunning = progress.running && CfScanner.liveMode == mode
+    val visibleResults = if (CfScanner.liveMode == mode) progress.results else emptyList()
+    var activeValue by remember(mode) { mutableStateOf(OryvexPrefs.getStr(ctx, prefKey, "")) }
+
+    fun applyValue(value: String, showToast: Boolean = true) {
+        OryvexPrefs.setStr(ctx, prefKey, value)
+        CfScanner.liveAppliedIp = value
+        activeValue = value
+        onApplyIp(value)
+        if (showToast && value.isNotEmpty()) {
+            OryvexToast.show(
+                ctx.getString(
+                    if (isWarp) R.string.warp_scanner_applied_one else R.string.cf_scanner_applied_one,
+                    value,
+                ),
+                OryvexToastKind.Success,
+            )
+        }
+    }
 
     fun startScan(targetMode: String) {
         CfScanner.liveMode = targetMode
-        appliedIp = ""
+        CfScanner.liveAppliedIp = ""
         CfScanner.startBackground(mode = targetMode) { p ->
             if (!p.running && p.results.isNotEmpty() && CfScanner.liveAppliedIp.isEmpty()) {
                 val best = p.results.first()
-                CfScanner.liveAppliedIp = best.ip
-                appliedIp = best.ip
-                onApplyIp(best.ip)
+                val formatted = if (targetMode == "warp") "${best.ip}:${best.port}" else best.ip
+                applyValue(formatted, showToast = false)
                 OryvexToast.show(
-                    ctx.getString(R.string.cf_scanner_applied_best, best.ip, PersianDigits.format(best.rttMs)),
+                    ctx.getString(R.string.cf_scanner_applied_best, formatted, PersianDigits.format(best.rttMs)),
                     OryvexToastKind.Success,
                 )
             }
@@ -77,15 +95,29 @@ fun CfScannerSheet(
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                Text(
-                    text = stringResource(R.string.cf_scanner_title),
-                    color = Color.White,
-                    fontWeight = FontWeight.Bold,
-                    fontSize = 16.sp,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                    modifier = Modifier.weight(1f),
-                )
+                Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                    Text(
+                        text = stringResource(
+                            when (fixedMode) {
+                                "warp" -> R.string.warp_scanner_title
+                                "cdn" -> R.string.cf_cdn_scanner_title
+                                else -> R.string.cf_scanner_title
+                            }
+                        ),
+                        color = Color.White,
+                        fontWeight = FontWeight.Bold,
+                        fontSize = 16.sp,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                    Text(
+                        text = stringResource(if (isWarp) R.string.warp_scanner_hint else R.string.cf_cdn_scanner_hint),
+                        color = Color(0xFF94A3B8),
+                        fontSize = 12.sp,
+                        maxLines = 2,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                }
                 TextButton(onClick = { onDismiss() }) {
                     Text(
                         stringResource(R.string.close),
@@ -96,30 +128,75 @@ fun CfScannerSheet(
                 }
             }
 
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                listOf(
-                    "warp" to stringResource(R.string.cf_mode_warp),
-                    "cdn" to stringResource(R.string.cf_mode_cdn),
-                ).forEach { (id, label) ->
-                    val selected = mode == id
-                    Box(
-                        modifier = Modifier
-                            .weight(1f)
-                            .clip(RoundedCornerShape(12.dp))
-                            .background(if (selected) theme.primary else OryvexThemes.canvas)
-                            .border(1.dp, if (selected) theme.hi else OryvexThemes.border, RoundedCornerShape(12.dp))
-                            .clickable(enabled = !progress.running) { mode = id }
-                            .padding(vertical = 10.dp, horizontal = 8.dp),
-                        contentAlignment = Alignment.Center,
-                    ) {
+            if (activeValue.isNotEmpty()) {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clip(RoundedCornerShape(12.dp))
+                        .background(theme.primary.copy(alpha = 0.14f))
+                        .border(1.dp, theme.hi.copy(alpha = 0.4f), RoundedCornerShape(12.dp))
+                        .padding(horizontal = 12.dp, vertical = 8.dp),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Column(modifier = Modifier.weight(1f)) {
                         Text(
-                            label,
-                            color = if (selected) Color.White else Color(0xFFCBD5E1),
-                            fontSize = 12.5.sp,
+                            text = stringResource(R.string.scanner_active_value),
+                            color = theme.hi,
+                            fontSize = 11.sp,
                             fontWeight = FontWeight.SemiBold,
+                        )
+                        Text(
+                            text = activeValue,
+                            color = Color.White,
+                            fontFamily = OryvexMonoFont(),
+                            fontSize = 12.5.sp,
+                            fontWeight = FontWeight.Bold,
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis,
                         )
+                    }
+                    TextButton(onClick = {
+                        applyValue("", showToast = false)
+                        OryvexToast.show(ctx.getString(R.string.scanner_cleared), OryvexToastKind.Info)
+                    }) {
+                        Text(
+                            text = stringResource(R.string.scanner_clear_btn),
+                            color = Color(0xFFFCA5A5),
+                            fontSize = 12.sp,
+                            maxLines = 1,
+                            softWrap = false,
+                        )
+                    }
+                }
+            }
+
+            if (fixedMode == null) {
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    listOf(
+                        "warp" to stringResource(R.string.cf_mode_warp),
+                        "cdn" to stringResource(R.string.cf_mode_cdn),
+                    ).forEach { (id, label) ->
+                        val selected = mode == id
+                        Box(
+                            modifier = Modifier
+                                .weight(1f)
+                                .clip(RoundedCornerShape(12.dp))
+                                .background(if (selected) theme.primary else OryvexThemes.canvas)
+                                .border(1.dp, if (selected) theme.hi else OryvexThemes.border, RoundedCornerShape(12.dp))
+                                .clickable(enabled = !progress.running) { mode = id }
+                                .padding(vertical = 10.dp, horizontal = 8.dp),
+                            contentAlignment = Alignment.Center,
+                        ) {
+                            Text(
+                                label,
+                                color = if (selected) Color.White else Color(0xFFCBD5E1),
+                                fontSize = 12.5.sp,
+                                fontWeight = FontWeight.SemiBold,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                            )
+                        }
                     }
                 }
             }
@@ -127,7 +204,7 @@ fun CfScannerSheet(
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
                 Button(
                     onClick = {
-                        if (progress.running) {
+                        if (isThisModeRunning) {
                             CfScanner.stop()
                         } else {
                             startScan(mode)
@@ -136,19 +213,19 @@ fun CfScannerSheet(
                     modifier = Modifier.weight(1f).height(46.dp),
                     shape = RoundedCornerShape(12.dp),
                     colors = ButtonDefaults.buttonColors(
-                        containerColor = if (progress.running) Color(0xFFDC2626) else theme.primary,
+                        containerColor = if (isThisModeRunning) Color(0xFFDC2626) else theme.primary,
                         contentColor = Color.White,
                     ),
                 ) {
                     Text(
-                        if (progress.running) stringResource(R.string.cf_scanner_stop) else stringResource(R.string.cf_scanner_start),
+                        if (isThisModeRunning) stringResource(R.string.cf_scanner_stop) else stringResource(R.string.cf_scanner_start),
                         fontWeight = FontWeight.SemiBold,
                         maxLines = 1,
                     )
                 }
             }
 
-            if (progress.total > 0) {
+            if (CfScanner.liveMode == mode && progress.total > 0) {
                 val frac = (progress.tested.toFloat() / progress.total.coerceAtLeast(1)).coerceIn(0f, 1f)
                 LinearProgressIndicator(
                     progress = { frac },
@@ -161,7 +238,7 @@ fun CfScannerSheet(
                         R.string.cf_scanner_progress,
                         PersianDigits.format(progress.tested),
                         PersianDigits.format(progress.total),
-                        PersianDigits.format(progress.results.size),
+                        PersianDigits.format(visibleResults.size),
                     ),
                     color = Color(0xFF94A3B8),
                     fontSize = 12.sp,
@@ -169,37 +246,31 @@ fun CfScannerSheet(
             }
 
             LazyColumn(modifier = Modifier.heightIn(max = 260.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                items(progress.results) { item ->
+                items(visibleResults) { item ->
+                    val candidateValue = if (isWarp) "${item.ip}:${item.port}" else item.ip
+                    val isApplied = activeValue == candidateValue
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
                             .clip(RoundedCornerShape(12.dp))
                             .background(OryvexThemes.canvas)
-                            .border(1.dp, if (appliedIp == item.ip) theme.hi else OryvexThemes.border, RoundedCornerShape(12.dp))
+                            .border(1.dp, if (isApplied) theme.hi else OryvexThemes.border, RoundedCornerShape(12.dp))
                             .padding(horizontal = 12.dp, vertical = 8.dp),
                         horizontalArrangement = Arrangement.SpaceBetween,
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
                         Column(modifier = Modifier.weight(1f)) {
-                            Text("${item.ip}:${item.port}", color = Color.White, fontFamily = OryvexMonoFont(), fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
+                            Text(candidateValue, color = Color.White, fontFamily = OryvexMonoFont(), fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
                             Text(
                                 "${PersianDigits.formatMs(item.rttMs)} • ±${PersianDigits.format(item.jitterMs)} • ${PersianDigits.format(item.lossPct)}%",
                                 color = Color(0xFF34D399),
                                 fontSize = 11.sp,
                             )
                         }
-                        TextButton(onClick = {
-                            CfScanner.liveAppliedIp = item.ip
-                            appliedIp = item.ip
-                            onApplyIp(item.ip)
-                            OryvexToast.show(
-                                ctx.getString(R.string.cf_scanner_applied_one, item.ip),
-                                OryvexToastKind.Success,
-                            )
-                        }) {
+                        TextButton(onClick = { applyValue(candidateValue) }) {
                             Text(
-                                if (appliedIp == item.ip) stringResource(R.string.cf_scanner_applied_btn) else stringResource(R.string.cf_scanner_apply_btn),
-                                color = if (appliedIp == item.ip) Color(0xFF34D399) else theme.hi,
+                                if (isApplied) stringResource(R.string.cf_scanner_applied_btn) else stringResource(R.string.cf_scanner_apply_btn),
+                                color = if (isApplied) Color(0xFF34D399) else theme.hi,
                                 maxLines = 1,
                                 softWrap = false,
                             )

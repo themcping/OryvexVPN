@@ -67,8 +67,8 @@ class WarpTest {
         assertEquals(41000, warp.getInt("server_port"))
         assertEquals(BoxConfig.WARP_TAG, built.tags[Warp.ID])
         assertEquals(BoxConfig.WARP_TAG, outbounds.getValue("proxy").getString("default"))
-        val auto = outbounds.getValue(AUTO).getJSONArray("outbounds")
-        assertFalse((0 until auto.length()).any { auto.getString(it) == BoxConfig.WARP_TAG })
+        assertNull(outbounds[AUTO])
+        assertEquals("127.0.0.1", warp.getString("inet4_bind_address"))
     }
 
     @Test

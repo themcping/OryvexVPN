@@ -33,11 +33,11 @@ export async function relaunchAsAdmin(exe: string, args: string[]): Promise<void
 }
 
 /**
- * Ends copies of Bridge's own engines (sing-box, Xray, Aether, Psiphon) still running from an
+ * Ends copies of OryvexVPN's own engines (sing-box, Xray, Aether, Psiphon) still running from an
  * earlier run, e.g. one closed by an update or a crash while connected: Windows doesn't end child
  * programs with their parent, and a sing-box left on in a TUN mode keeps every app's traffic going
  * through it. Matched by exact path, so other copies of these programs are never touched. Returns
- * how many it ended (it can't see elevated ones when Bridge itself isn't elevated).
+ * how many it ended (it can't see elevated ones when OryvexVPN itself isn't elevated).
  */
 export async function stopLeftoverEngines(paths: string[]): Promise<number> {
   const list = paths.map(psQuote).join(',')
@@ -48,7 +48,7 @@ export async function stopLeftoverEngines(paths: string[]): Promise<number> {
   return Number(stdout.trim()) || 0
 }
 
-/** The same for one engine that works in `folder` and whose own parent is gone, while Bridge runs. */
+/** The same for one engine that works in `folder` and whose own parent is gone, while OryvexVPN runs. */
 export async function stopOrphans(exe: string, folder: string): Promise<number> {
   const { stdout } = await powershell(
     `$p = @(Get-CimInstance Win32_Process | Where-Object { $_.ExecutablePath -eq ${psQuote(exe)} -and "$($_.CommandLine)".Contains(${psQuote(folder)}) -and -not (Get-Process -Id $_.ParentProcessId -ErrorAction SilentlyContinue) }); ` +
@@ -81,9 +81,9 @@ const RUN_ONCE = 'HKCU:\\Software\\Microsoft\\Windows\\CurrentVersion\\RunOnce'
 const PROXY_CLEANUP_VALUE = 'OryvexClearProxy'
 
 /**
- * Command Windows runs at the next sign-in if Bridge never got to turn its proxy off (shutdown
+ * Command Windows runs at the next sign-in if OryvexVPN never got to turn its proxy off (shutdown
  * or power loss while connected). Otherwise every browser keeps using a port nothing listens on
- * and looks offline until Bridge is opened. Windows limits RunOnce commands to 260 characters.
+ * and looks offline until OryvexVPN is opened. Windows limits RunOnce commands to 260 characters.
  */
 export function proxyCleanupCommand(port: number, settingsPath = INTERNET_SETTINGS): string {
   return `powershell -w hidden -nop -c "$p='${settingsPath}';if((gp $p).ProxyServer -eq '127.0.0.1:${port}'){sp $p ProxyEnable 0}"`
@@ -112,7 +112,7 @@ if ($s.ProxyServer -eq '127.0.0.1:${port}') {
 }
 
 /**
- * True if the real adapter (or, when it isn't known, any adapter except Bridge's) has a real
+ * True if the real adapter (or, when it isn't known, any adapter except OryvexVPN's) has a real
  * internet IPv6 address (2000::/3). Link-local (fe80), private (fc00/fd00), Teredo (2001:0) and
  * 6to4 (2002) addresses don't count: Windows has those on networks without IPv6 too. Other
  * tools' adapters don't count either: WARP's or another VPN's tunnel can have a public IPv6
@@ -125,7 +125,7 @@ export function hasInternetIpv6(realAdapter?: string, interfaces: ReturnType<typ
 /** That address itself (see hasInternetIpv6), if there is one. */
 export function internetIpv6(realAdapter?: string, interfaces: ReturnType<typeof networkInterfaces> = networkInterfaces()): string | undefined {
   return Object.entries(interfaces)
-    .filter(([name]) => (realAdapter ? name === realAdapter : name !== 'OryvexVPN' && name !== 'Bridge'))
+    .filter(([name]) => (realAdapter ? name === realAdapter : name !== 'OryvexVPN' && name !== 'OryvexVPN'))
     .flatMap(([, addresses]) => addresses ?? [])
     .find((a) => a.family === 'IPv6' && !a.internal && /^[23]/.test(a.address) && !/^(2001:0:|2002:)/i.test(a.address))?.address
 }
@@ -137,10 +137,10 @@ export interface NetworkInfo {
   dnsServers: string[]
   /** Other virtual adapters that are up: tunnels of other VPN / game tools that may conflict. */
   otherTunnels: string[]
-  /** Every IPv4 default route except Bridge's, best first, e.g. "Wi-Fi (metric 25)". For the log. */
+  /** Every IPv4 default route except OryvexVPN's, best first, e.g. "Wi-Fi (metric 25)". For the log. */
   defaultRoutes: string[]
   /**
-   * Bind Bridge's own traffic to the physical adapter: true when another tunnel is up or
+   * Bind OryvexVPN's own traffic to the physical adapter: true when another tunnel is up or
    * any virtual adapter holds a default route, so traffic can't wander into it.
    */
   bindPhysical: boolean
@@ -157,19 +157,19 @@ export async function networkInfo(): Promise<NetworkInfo> {
     const { stdout } = await powershell(`
 $phys = @(Get-NetAdapter -Physical -ErrorAction SilentlyContinue | Where-Object Status -eq 'Up')
 $metric = { $_.RouteMetric + (Get-NetIPInterface -InterfaceIndex $_.ifIndex -AddressFamily IPv4 -ErrorAction SilentlyContinue).InterfaceMetric }
-$routes = @(Get-NetRoute -DestinationPrefix '0.0.0.0/0' -ErrorAction SilentlyContinue | Where-Object { $_.InterfaceAlias -ne 'OryvexVPN' -and $_.InterfaceAlias -ne 'Bridge' })
+$routes = @(Get-NetRoute -DestinationPrefix '0.0.0.0/0' -ErrorAction SilentlyContinue | Where-Object { $_.InterfaceAlias -ne 'OryvexVPN' -and $_.InterfaceAlias -ne 'OryvexVPN' })
 $best = $routes | Where-Object { $phys.ifIndex -contains $_.ifIndex } | Sort-Object $metric | Select-Object -First 1
 if (-not $best) { $best = $routes | Sort-Object $metric | Select-Object -First 1 }
 $dns = @()
 if ($best) { $dns = @((Get-DnsClientServerAddress -InterfaceIndex $best.ifIndex -AddressFamily IPv4).ServerAddresses) }
-$virtual = @(Get-NetAdapter -ErrorAction SilentlyContinue | Where-Object { $_.Name -ne 'OryvexVPN' -and $_.Name -ne 'Bridge' -and ($phys.ifIndex -notcontains $_.ifIndex) -and $_.InterfaceDescription -notmatch 'Hyper-V|Loopback|Bluetooth|VirtualBox|VMware' })
+$virtual = @(Get-NetAdapter -ErrorAction SilentlyContinue | Where-Object { $_.Name -ne 'OryvexVPN' -and $_.Name -ne 'OryvexVPN' -and ($phys.ifIndex -notcontains $_.ifIndex) -and $_.InterfaceDescription -notmatch 'Hyper-V|Loopback|Bluetooth|VirtualBox|VMware' })
 # Only adapters that are up carry traffic; others may keep a stale default route
 # (EZConnect's WireSock adapter does, even with EZConnect closed).
 $others = @($virtual | Where-Object { $_.Status -eq 'Up' } | ForEach-Object { "$($_.Name) ($($_.InterfaceDescription))" })
 $tunnelRoutes = @($routes | Where-Object { $virtual.ifIndex -contains $_.ifIndex } | Sort-Object $metric)
 $virtualRoute = $tunnelRoutes.Count -gt 0
 # The other tool's adapter for "Other VPN" apps: prefer one that is up, else one holding a
-# default route (it comes up when that tool connects, even after Bridge started).
+# default route (it comes up when that tool connects, even after OryvexVPN started).
 $upTunnel = $tunnelRoutes | Where-Object { $i = $_.ifIndex; ($virtual | Where-Object ifIndex -eq $i).Status -eq 'Up' } | Select-Object -First 1
 $otherIf = if ($upTunnel) { $upTunnel.InterfaceAlias } elseif ($tunnelRoutes.Count) { $tunnelRoutes[0].InterfaceAlias } else { ($virtual | Where-Object Status -eq 'Up' | Select-Object -First 1).Name }
 $defaults = @($routes | Sort-Object $metric | ForEach-Object { "$($_.InterfaceAlias) (metric $(& $metric))" })

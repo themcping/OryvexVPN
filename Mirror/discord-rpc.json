@@ -1,11 +1,11 @@
 {
   "enabled": true,
-  "clientId": "1348572940284928000",
+  "clientId": "1583062078174789664",
   "appName": "OryvexVPN",
   "detailsConnected": "Protected by OryvexVPN",
   "detailsIdle": "Ready to connect",
   "stateTemplate": "{country} • {protocol}",
-  "largeImageKey": "oryvex_logo",
+  "largeImageKey": "https://raw.githubusercontent.com/TheMcPing/OryvexVPN/main/Windows/resources/icon.png",
   "largeImageText": "OryvexVPN by Muvixo",
   "buttons": [
     {

@@ -8,7 +8,7 @@ import { Switch } from '@/components/ui/switch'
 import { Badge } from '@/components/ui/badge'
 import { cn } from '@/lib/utils'
 import { api } from '../App'
-import { t } from '../i18n'
+import { t, toLocalizedDigits } from '../i18n'
 import { QrCodeSvg } from './QrCodeSvg'
 
 interface RemoteShareCardProps {
@@ -171,7 +171,7 @@ export function RemoteShareCard({ status, mixedPort }: RemoteShareCardProps) {
                       )}
                       dir="ltr"
                     >
-                      {ip}:{activePort}
+                      {toLocalizedDigits(`${ip}:${activePort}`)}
                     </button>
                   )
                 })}
@@ -239,7 +239,7 @@ export function RemoteShareCard({ status, mixedPort }: RemoteShareCardProps) {
                       qrProto === 'socks5' ? 'bg-primary text-primary-foreground' : 'text-muted-foreground hover:text-foreground'
                     )}
                   >
-                    SOCKS5 QR
+                    {t('SOCKS5 QR')}
                   </button>
                   <button
                     type="button"
@@ -249,7 +249,7 @@ export function RemoteShareCard({ status, mixedPort }: RemoteShareCardProps) {
                       qrProto === 'http' ? 'bg-primary text-primary-foreground' : 'text-muted-foreground hover:text-foreground'
                     )}
                   >
-                    HTTP QR
+                    {t('HTTP QR')}
                   </button>
                 </div>
               </div>
@@ -261,21 +261,21 @@ export function RemoteShareCard({ status, mixedPort }: RemoteShareCardProps) {
                     <span>{t('LAN / Hotspot Ready')}</span>
                   </div>
                   <code dir="ltr" className="text-brand font-mono text-xs font-semibold">
-                    {computedLinks.endpoint}
+                    {toLocalizedDigits(computedLinks.endpoint)}
                   </code>
                 </div>
 
                 <div className="grid gap-2 sm:grid-cols-3">
                   <Button type="button" size="sm" variant="secondary" className="justify-between text-xs" onClick={() => void copyText('host', computedLinks.endpoint)}>
-                    <span>IP : Port</span>
+                    <span>{t('IP : Port')}</span>
                     {copied === 'host' ? <Check className="size-3.5 text-success" /> : <Copy className="size-3.5" />}
                   </Button>
                   <Button type="button" size="sm" variant="secondary" className="justify-between text-xs" onClick={() => void copyText('socks', computedLinks.socksLink)}>
-                    <span>SOCKS5</span>
+                    <span>{t('SOCKS5')}</span>
                     {copied === 'socks' ? <Check className="size-3.5 text-success" /> : <Copy className="size-3.5" />}
                   </Button>
                   <Button type="button" size="sm" variant="secondary" className="justify-between text-xs" onClick={() => void copyText('http', computedLinks.httpLink)}>
-                    <span>HTTP Proxy</span>
+                    <span>{t('HTTP Proxy')}</span>
                     {copied === 'http' ? <Check className="size-3.5 text-success" /> : <Copy className="size-3.5" />}
                   </Button>
                 </div>

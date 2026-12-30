@@ -55,6 +55,22 @@ nsis:
   perMachine: false
   allowToChangeInstallationDirectory: true
   createDesktopShortcut: true
+  createStartMenuShortcut: true
+  runAfterFinish: true
+  deleteAppDataOnUninstall: false
+  displayLanguageSelector: true
+  installerLanguages:
+    - en_US
+    - fa_IR
+    - ru_RU
+    - zh_CN
+  installerIcon: ../Assets/icons/windows/app_icon.ico
+  uninstallerIcon: ../Assets/icons/windows/app_icon.ico
+  installerHeaderIcon: ../Assets/icons/windows/app_icon.ico
+  installerSidebar: build/installerSidebar.bmp
+  uninstallerSidebar: build/installerSidebar.bmp
+  installerHeader: build/installerHeader.bmp
   include: build/installer.nsh
   shortcutName: OryvexVPN
+  uninstallDisplayName: OryvexVPN
   artifactName: OryvexVPN-Update-${version}.${ext}

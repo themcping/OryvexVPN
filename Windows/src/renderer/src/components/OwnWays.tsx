@@ -17,11 +17,11 @@ import { Progress } from '@/components/ui/progress'
 
 export const EMERGENCY_COLOR = '#F0B429'
 
-/** What each way did in emergency mode, in the order Bridge tried them. */
+/** What each way did in emergency mode, in the order OryvexVPN tried them. */
 export function EmergencyTries({ status, className }: { status: CoreStatus; className?: string }) {
   if (!status.emergency?.length || status.state === 'stopped') return null
   return (
-    <ul aria-label={t('What Bridge tried')} className={cn('flex flex-wrap gap-x-5 gap-y-2 text-xs', className)}>
+    <ul aria-label={t('What OryvexVPN tried')} className={cn('flex flex-wrap gap-x-5 gap-y-2 text-xs', className)}>
       {status.emergency.map((x, i) => (
         <li key={i} className={cn('flex items-center gap-1.5', x.state === 'failed' ? 'text-muted-foreground' : 'font-medium')}>
           {x.state === 'trying' ? <LoaderCircle className="text-brand size-3.5 animate-spin" /> : x.state === 'on' ? <Check className="text-success size-3.5" /> : <X className="size-3.5" />}
@@ -93,7 +93,7 @@ export function EmergencyRow({ server, selected, status, open, run }: { server?:
       {!!server && status.serverId === server.id && <EmergencyTries status={status} className="text-sm" />}
       <Note>
         {t(
-          'Bridge starts with what worked on this network before, then tries the free ways, your own servers, the best public configs and the ways you set up below. When the one in use stops carrying traffic, Bridge looks for another while your apps stay connected. On a slow way it checks every few minutes whether a faster one opens again. The exit, and with it your IP address, can change at any moment: some sites may ask you to sign in again.'
+          'OryvexVPN starts with what worked on this network before, then tries the free ways, your own servers, the best public configs and the ways you set up below. When the one in use stops carrying traffic, OryvexVPN looks for another while your apps stay connected. On a slow way it checks every few minutes whether a faster one opens again. The exit, and with it your IP address, can change at any moment: some sites may ask you to sign in again.'
         )}
       </Note>
     </WayRow>
@@ -106,7 +106,7 @@ const STEPS: Record<PrepareStep, string> = {
   bridges: 'Testing Tor bridges…',
   dns: 'Looking for DNS servers that reach yours…',
   ping: 'Testing your servers…',
-  installer: 'Downloading the Bridge installer…'
+  installer: 'Downloading the OryvexVPN installer…'
 }
 
 function kitText(r: KitResult): string {
@@ -121,7 +121,7 @@ export function PrepareRow({ state, open, run, onOwnWays }: { state: AppState; o
   useEffect(() => {
     void api.getPrepareInfo().then(setInfo, () => undefined)
   }, [preparing, preparedAt, state.servers])
-  const prepare = () => run(() => api.prepare(), () => t('Bridge is ready for a shutdown'))
+  const prepare = () => run(() => api.prepare(), () => t('OryvexVPN is ready for a shutdown'))
   const line = (ok: boolean, text: string) => (
     <li key={text} className={cn('flex items-center gap-2', !ok && 'text-muted-foreground')}>
       {ok ? <Check className="text-success size-4 shrink-0" /> : <X className="size-4 shrink-0" />}
@@ -162,10 +162,10 @@ export function PrepareRow({ state, open, run, onOwnWays }: { state: AppState; o
       <div className="flex flex-col gap-2 border-t pt-4">
         <div className="text-sm font-medium">{t('A kit to take along')}</div>
         <p className="text-muted-foreground max-w-[75ch] text-sm">
-          {t('Bridge writes two files and its installer to a folder you choose, such as a USB stick: one file for yourself with your servers and the ways you set up, and one for friends with nothing of yours in it. On another computer, open the file here.')}
+          {t('OryvexVPN writes two files and its installer to a folder you choose, such as a USB stick: one file for yourself with your servers and the ways you set up, and one for friends with nothing of yours in it. On another computer, open the file here.')}
         </p>
         <div className="flex flex-wrap gap-2">
-          <Button size="sm" variant="outline" disabled={!!preparing} onClick={() => run(() => api.saveKit(), (r) => (r ? (r.installer ? t('The kit is saved') : t("The kit is saved, but Bridge's installer couldn't be downloaded")) : undefined))}>
+          <Button size="sm" variant="outline" disabled={!!preparing} onClick={() => run(() => api.saveKit(), (r) => (r ? (r.installer ? t('The kit is saved') : t("The kit is saved, but OryvexVPN's installer couldn't be downloaded")) : undefined))}>
             <Luggage />
             {t('Save the kit…')}
           </Button>
@@ -218,7 +218,7 @@ export function CloudRow({ open, run }: { open: OpenWay; run: PageProps['run'] }
       color="#F6821F"
       icon={<Cloud className="size-5" />}
       title={t('Your own server on Cloudflare')}
-      description={t('Free, made by Bridge in a few clicks. Works as long as Cloudflare opens.')}
+      description={t('Free, made by OryvexVPN in a few clicks. Works as long as Cloudflare opens.')}
       selected={false}
       onUse={isOpen ? undefined : () => open.toggle('cloud')}
       useLabel={t('Make one')}
@@ -236,7 +236,7 @@ export function CloudRow({ open, run }: { open: OpenWay; run: PageProps['run'] }
               void make()
             }}
           >
-            <span>{t('Paste the token. Bridge uses it once and does not keep it; afterwards you can delete it on that page.')}</span>
+            <span>{t('Paste the token. OryvexVPN uses it once and does not keep it; afterwards you can delete it on that page.')}</span>
             <Input dir="ltr" type="password" autoComplete="off" aria-label={t('Cloudflare token')} placeholder={t('Cloudflare token')} value={token} onChange={(e) => setToken(e.target.value)} className="font-mono text-xs" />
             <Input dir="ltr" aria-label={t('Your own domain (optional)')} placeholder="vpn.example.com" spellCheck={false} value={domain} onChange={(e) => setDomain(e.target.value)} className="font-mono text-xs" />
             <span className="text-muted-foreground text-xs">
@@ -332,7 +332,7 @@ function Friend({ save }: SetupProps) {
           <span key="1">{t('Someone you trust outside Iran installs Conduit, made by Psiphon, on a phone or computer that stays on (conduit.psiphon.ca).')}</span>,
           <span key="2">{t('In Conduit they share their personal pairing link and send it to you.')}</span>,
           <div key="3" className="flex w-full flex-col gap-2">
-            <span>{t('Paste the link here. Bridge then goes only through that person, not through strangers.')}</span>
+            <span>{t('Paste the link here. OryvexVPN then goes only through that person, not through strangers.')}</span>
             <Paste label={t('Pairing link')} placeholder="psiphon://pair/…" button={t('Save')} onSave={(text) => save(() => api.setFriend(text), t('Saved'))} />
           </div>
         ]}
@@ -358,7 +358,7 @@ function Google({ info, run, save }: SetupProps) {
           <span key="2">{t('Open script.google.com, start a new project, delete what is in it and paste the script. A Google account you use for nothing else is wiser.')}</span>,
           <span key="3">{t('Press Deploy, then New deployment, and choose Web app. Set “Execute as” to Me and “Who has access” to Anyone. Google asks you to allow it.')}</span>,
           <div key="4" className="flex w-full flex-col gap-2">
-            <span>{t('Paste the address Google shows. With several deployments, paste them all: Bridge shares the work between them.')}</span>
+            <span>{t('Paste the address Google shows. With several deployments, paste them all: OryvexVPN shares the work between them.')}</span>
             <Paste label={t('Address from Google')} placeholder="https://script.google.com/macros/s/…/exec" button={t('Save')} onSave={(text) => save(() => api.setGoogle(text), t('Saved'))} />
             {info?.google && (
               <span className="text-success flex items-center gap-1.5 text-xs">
@@ -368,12 +368,12 @@ function Google({ info, run, save }: SetupProps) {
             )}
           </div>,
           <div key="5" className="flex w-full flex-col items-start gap-2">
-            <span>{t('Let Windows trust the certificate that Bridge makes on this computer. Without it, browsers refuse the pages.')}</span>
+            <span>{t('Let Windows trust the certificate that OryvexVPN makes on this computer. Without it, browsers refuse the pages.')}</span>
             <Alert variant="warning">
               <ShieldAlert />
               <AlertDescription>
                 {t(
-                  "With this certificate, Bridge's relay opens the encryption of every page on this computer, and Google sees the pages too. Its key never leaves this computer, but a program that steals it could read your traffic. Use this only when nothing else works, not for banking or important passwords, and remove the certificate afterwards."
+                  "With this certificate, OryvexVPN's relay opens the encryption of every page on this computer, and Google sees the pages too. Its key never leaves this computer, but a program that steals it could read your traffic. Use this only when nothing else works, not for banking or important passwords, and remove the certificate afterwards."
                 )}
               </AlertDescription>
             </Alert>
@@ -419,7 +419,7 @@ function Dns({ info, run, save, inUse }: SetupProps) {
         <div className="flex flex-col gap-2">
           <div className="text-sm font-medium">{t('DNS servers that reach yours')}</div>
           <p className="text-muted-foreground max-w-[75ch] text-sm">
-            {t('Bridge asks the DNS servers of Iranian providers which of them still pass questions on to your server. Do this on the network you use, and again when the tunnel stops.')}
+            {t('OryvexVPN asks the DNS servers of Iranian providers which of them still pass questions on to your server. Do this on the network you use, and again when the tunnel stops.')}
           </p>
           <div className="flex flex-wrap items-center gap-2">
             <Button size="sm" variant="outline" disabled={busy || inUse} onClick={() => void find(false)}>

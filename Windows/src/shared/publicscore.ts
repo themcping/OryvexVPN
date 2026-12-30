@@ -1,7 +1,7 @@
-// How good a config from a public list is for everyday use, from what Bridge measured when it found it and
+// How good a config from a public list is for everyday use, from what OryvexVPN measured when it found it and
 // from its last ping. The Servers page sorts by it and Auto picks by it, so both agree.
 
-/** What was measured through a public config when Bridge found it. */
+/** What was measured through a public config when OryvexVPN found it. */
 export interface PublicMeasured {
   downMbps?: number
   /** 0 when a small upload didn't get through in time. */

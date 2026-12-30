@@ -426,7 +426,7 @@ export class DnsRelay {
   }
 
   /**
-   * Bridge's log says this address timed out on the direct network. Answers stop offering it for a
+   * OryvexVPN's log says this address timed out on the direct network. Answers stop offering it for a
    * while. Returns whether DNS gave it out, so looking it up again can lead somewhere else; an
    * address an app dialled by itself isn't helped by that.
    * Only addresses that Direct traffic already failed on count: testing every answer ahead of

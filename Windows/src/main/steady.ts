@@ -84,12 +84,12 @@ export const STEADY = {
   /**
    * Silent for this long it counts as dead. On Iranian lines a good tunnel holds everything for 5 to 13 seconds
    * every half a minute and then goes on with nothing lost (a log of 2026-12-17); 0.9.8 moved after 8, and each
-   * move cut every open connection. Below the 15 s after which Bridge connects all over (FAILOVER_AFTER_MS).
+   * move cut every open connection. Below the 15 s after which OryvexVPN connects all over (FAILOVER_AFTER_MS).
    */
   deadMs: 14_000,
   /** How long a spare gets to answer. */
   answerMs: 5_000,
-  /** How long finding another tunnel may keep Bridge from connecting all over. */
+  /** How long finding another tunnel may keep OryvexVPN from connecting all over. */
   rescueMs: 25_000
 }
 

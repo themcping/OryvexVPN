@@ -673,4 +673,17 @@
     <string name="status_connecting_badge">Подключение</string>
     <string name="status_ready">Готово</string>
     <string name="alert_dismiss">Закрыть</string>
+    <string name="warp_scanner_title">Сканер эндпоинтов WARP</string>
+    <string name="warp_scanner_hint">Поиск чистых UDP/WireGuard-эндпоинтов для Free WARP</string>
+    <string name="warp_scanner_applied_one">Активный эндпоинт WARP: %1$s</string>
+    <string name="cf_cdn_scanner_title">Сканер IP Cloudflare CDN</string>
+    <string name="cf_cdn_scanner_hint">Поиск чистых IP CDN для серверов за Cloudflare</string>
+    <string name="scanner_active_value">Активно</string>
+    <string name="scanner_clear_btn">Очистить</string>
+    <string name="scanner_cleared">Пользовательское значение очищено</string>
+    <string name="unit_ms">мс</string>
+    <string name="progress_warp_scanning_candidates">Сканирование эндпоинтов WARP (%1$s кандидатов)…</string>
+    <string name="progress_warp_found_candidates">Сканирование WARP (найдено %1$s · лучший %2$s)…</string>
+    <string name="progress_warp_edge">Подключение к узлу WARP %1$s…</string>
+    <string name="logs_auto_translate">Автоперевод</string>
 </resources>

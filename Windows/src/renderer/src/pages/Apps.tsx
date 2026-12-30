@@ -26,16 +26,16 @@ const ACTION_TONE: Record<AppAction, { bar: string; text: string }> = {
 
 /** Each action has its own color, so a list of rules can be read at a glance. */
 const ACTIONS: { id: AppAction; label: string; icon: typeof Shield; tip: string; on: string }[] = [
-  { id: 'proxy', label: 'VPN', icon: Shield, tip: 'Through Bridge’s VPN server', on: 'data-[state=on]:bg-primary data-[state=on]:text-primary-foreground' },
+  { id: 'proxy', label: 'VPN', icon: Shield, tip: 'Through OryvexVPN’s VPN server', on: 'data-[state=on]:bg-primary data-[state=on]:text-primary-foreground' },
   { id: 'direct', label: 'Direct', icon: Globe, tip: 'Your normal internet (Wi-Fi / Ethernet)', on: 'data-[state=on]:bg-foreground/90 data-[state=on]:text-background' },
-  { id: 'other', label: 'Other VPN', icon: Waypoints, tip: 'Handed to another VPN / game tool running next to Bridge (e.g. EZConnect)', on: 'data-[state=on]:bg-warning data-[state=on]:text-black' },
+  { id: 'other', label: 'Other VPN', icon: Waypoints, tip: 'Handed to another VPN / game tool running next to OryvexVPN (e.g. EZConnect)', on: 'data-[state=on]:bg-warning data-[state=on]:text-black' },
   { id: 'block', label: 'Block', icon: Ban, tip: 'No network at all', on: 'data-[state=on]:bg-destructive data-[state=on]:text-white' }
 ]
 
 const MODE_HELP: Record<string, { title: string; text: string } | undefined> = {
   tun: { title: 'Full VPN mode', text: 'Every app uses the VPN, except the ones set to Direct, Other VPN or Block here.' },
   'system-proxy': { title: 'System Proxy mode', text: 'Rules apply to apps that use the Windows proxy. Switch to Per-App on the Dashboard for full per-app control.' },
-  'proxy-only': { title: 'Proxy only mode', text: 'Rules apply to apps you point at Bridge’s local proxy. Switch to Per-App for full per-app control.' }
+  'proxy-only': { title: 'Proxy only mode', text: 'Rules apply to apps you point at OryvexVPN’s local proxy. Switch to Per-App for full per-app control.' }
 }
 
 function newRule(p: RunningProcess, action: AppAction): AppRule {
@@ -162,7 +162,7 @@ export function Apps({ state, run }: PageProps) {
 }
 
 /**
- * Per-App leaves other apps alone only with Bridge's Per-App driver; without it, it runs through the
+ * Per-App leaves other apps alone only with OryvexVPN's Per-App driver; without it, it runs through the
  * VPN adapter, and connecting or disconnecting can interrupt games and other apps. Shown only then.
  */
 function DriverCard({ run }: { run: PageProps['run'] }) {
@@ -178,7 +178,7 @@ function DriverCard({ run }: { run: PageProps['run'] }) {
       <AlertTitle>{t('Install the Per-App driver')}</AlertTitle>
       <AlertDescription className="flex flex-col items-start gap-3">
         <span>
-          {t('Without it, Per-App passes every app through the VPN adapter, so connecting or disconnecting can cut games and other apps that are not on the VPN. The driver (Windows Packet Filter) comes with Bridge, so nothing is downloaded and no other app is installed; Windows asks for permission once.')}
+          {t('Without it, Per-App passes every app through the VPN adapter, so connecting or disconnecting can cut games and other apps that are not on the VPN. The driver (Windows Packet Filter) comes with OryvexVPN, so nothing is downloaded and no other app is installed; Windows asks for permission once.')}
         </span>
         <Button
           size="sm"

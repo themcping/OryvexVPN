@@ -24,7 +24,7 @@ class ErrorBoundary extends Component<{ children: ReactNode }, { error?: Error }
           <button
             type="button"
             onClick={() => window.location.reload()}
-            className="rounded-md bg-[#2563EB] px-4 py-2 text-xs font-medium text-white hover:bg-[#1D4ED8]"
+            className="rounded-md bg-primary px-4 py-2 text-xs font-medium text-primary-foreground hover:bg-primary/90"
           >
             Reload
           </button>

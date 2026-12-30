@@ -43,7 +43,7 @@ function StopButton({ running, small }: { running: boolean; small?: boolean }) {
 /** Aether's own default: a name the test tries to show whether this network blocks it. */
 const AETHER_DEFAULT = 'www.cloudflare.com'
 
-/** The same check Bridge's main process makes (isHostName in warp.ts) before it uses a name. */
+/** The same check OryvexVPN's main process makes (isHostName in warp.ts) before it uses a name. */
 const HOST_NAME = /^(?=.{4,253}$)([a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z]{2,63}$/i
 
 const CHECK_LABELS: Record<WarpCheck['id'], string> = {
@@ -61,7 +61,7 @@ function checkText(c: WarpCheck): string {
   if (c.id === 'address' && c.state === 'ok' && c.ipv6) return t('Reachable only over IPv6 ({ms} ms)', { ms: c.ms ?? 0 })
   if (c.id === 'address') return c.state === 'ok' ? t('Reachable ({ms} ms)', { ms: c.ms ?? 0 }) : t('Blocked')
   if (c.id === 'hidden') return c.state === 'ok' ? t('Gets through: no clean name is needed here') : t("Doesn't get through here")
-  return c.state === 'ok' ? t('Gets through') : t('Blocked: Bridge uses HTTP/2, which is slower')
+  return c.state === 'ok' ? t('Gets through') : t('Blocked: OryvexVPN uses HTTP/2, which is slower')
 }
 
 function StateIcon({ state }: { state: WarpCheck['state'] | WarpNameResult['state'] }) {
@@ -106,9 +106,9 @@ function verdict(d: WarpDiagnosis): string | undefined {
   return parts.join(' ')
 }
 
-/** Plain text of the result, to send to whoever helps with Bridge. */
+/** Plain text of the result, to send to whoever helps with OryvexVPN. */
 function report(d: WarpDiagnosis): string {
-  const lines = [`Bridge WARP network test, ${new Date(d.startedAt).toISOString()}`]
+  const lines = [`OryvexVPN WARP network test, ${new Date(d.startedAt).toISOString()}`]
   for (const c of d.checks) lines.push(`${c.id}: ${c.state}${c.ipv6 ? ' over IPv6 only' : ''}${c.ms !== undefined ? ` ${c.ms} ms` : ''}`)
   for (const n of d.names) {
     const extra = [n.readyMs !== undefined && `ready ${(n.readyMs / 1000).toFixed(1)} s`, n.probes !== undefined && `${n.okProbes}/${n.probes} answered`, n.cutAfterS !== undefined && `cut after ${n.cutAfterS} s`].filter(Boolean)
@@ -138,7 +138,7 @@ export function WarpTestButton({ connected, run }: { connected: boolean; run: Pa
   }, [])
 
   const running = !!d?.running
-  // The test runs on the user's own network, even while Bridge stays connected.
+  // The test runs on the user's own network, even while OryvexVPN stays connected.
   const start = (only?: string[]) => {
     setOpen(true)
     void run(() => api.diagnoseWarp(only)).then(() => api.getWarpNames().then(setNames))
@@ -146,7 +146,7 @@ export function WarpTestButton({ connected, run }: { connected: boolean; run: Pa
   const choose = (name: string) =>
     run(
       async () => setNames(await api.setWarpName(name)),
-      () => (name ? t('Free WARP now uses {name}', { name }) : t('Bridge chooses the server name again'))
+      () => (name ? t('Free WARP now uses {name}', { name }) : t('OryvexVPN chooses the server name again'))
     )
   const typed = custom.trim().toLowerCase()
   const typedOk = HOST_NAME.test(typed)
@@ -177,7 +177,7 @@ export function WarpTestButton({ connected, run }: { connected: boolean; run: Pa
           </div>
           {current && (
             <div className="mt-1">
-              {t('Server name:')} <span dir="ltr" className="font-mono">{current}</span> · {names?.chosen ? t('chosen by you') : t('chosen by Bridge')}
+              {t('Server name:')} <span dir="ltr" className="font-mono">{current}</span> · {names?.chosen ? t('chosen by you') : t('chosen by OryvexVPN')}
             </div>
           )}
         </TooltipContent>
@@ -251,7 +251,7 @@ export function WarpTestButton({ connected, run }: { connected: boolean; run: Pa
           <div className="flex flex-col gap-1.5 border-t pt-3">
             <div className="text-sm font-medium">{t('Your own server name')}</div>
             <p className="text-muted-foreground text-xs">
-              {t('A site on Cloudflare that the firewall keeps open. Test it first, or use it straight away; Bridge keeps it until you choose another.')}
+              {t('A site on Cloudflare that the firewall keeps open. Test it first, or use it straight away; OryvexVPN keeps it until you choose another.')}
             </p>
             <div className="flex gap-2">
               <Input
@@ -276,14 +276,14 @@ export function WarpTestButton({ connected, run }: { connected: boolean; run: Pa
             </div>
             {!!typed && !typedOk && <p className="text-destructive text-xs">{t('Type a site name, like example.com')}</p>}
             {typedOk && typed === current && <p className="text-muted-foreground text-xs">{t('Free WARP already uses this name.')}</p>}
-            {connected && !running && <p className="text-muted-foreground text-xs">{t('Bridge stays connected: the test runs past the VPN, on your own network.')}</p>}
+            {connected && !running && <p className="text-muted-foreground text-xs">{t('OryvexVPN stays connected: the test runs past the VPN, on your own network.')}</p>}
           </div>
 
           <DialogFooter className="flex-wrap gap-2">
             {names?.chosen && (
               <Button variant="ghost" onClick={() => choose('')}>
                 <RotateCcw />
-                {t('Let Bridge choose')}
+                {t('Let OryvexVPN choose')}
               </Button>
             )}
             {d && !running && (
@@ -367,8 +367,8 @@ export function SniFinder({ connected, run }: { connected: boolean; run: PagePro
         </div>
       </CardHeader>
       <CardContent className="flex flex-col gap-4">
-        {connected && !running && <p className="text-muted-foreground text-xs">{t('Bridge stays connected: the finder runs past the VPN, on your own network.')}</p>}
-        {running && d?.background && <p className="text-muted-foreground text-xs">{t('Bridge started this by itself: few of its server names still get through, so it looks for new ones while you stay connected.')}</p>}
+        {connected && !running && <p className="text-muted-foreground text-xs">{t('OryvexVPN stays connected: the finder runs past the VPN, on your own network.')}</p>}
+        {running && d?.background && <p className="text-muted-foreground text-xs">{t('OryvexVPN started this by itself: few of its server names still get through, so it looks for new ones while you stay connected.')}</p>}
 
         <div className="flex flex-col gap-1.5">
           <label className="text-xs font-medium" htmlFor="sni-extra">
@@ -539,7 +539,7 @@ export function WarpSpeedFinder({ connected, run }: { connected: boolean; run: P
         </div>
       </CardHeader>
       <CardContent className="flex flex-col gap-4">
-        {connected && !running && <p className="text-warning text-xs">{t('Bridge is connected. The finder disconnects first, because it tests WARP on your own network.')}</p>}
+        {connected && !running && <p className="text-warning text-xs">{t('OryvexVPN is connected. The finder disconnects first, because it tests WARP on your own network.')}</p>}
 
         {f && (
           <div className="flex flex-col gap-2">

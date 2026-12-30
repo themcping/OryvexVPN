@@ -200,25 +200,32 @@ class WarpRunner(private val context: Context, private val log: File) {
             // Fast/cached gateways failed ("no gateway to connect"): engage Aether's native built-in thorough scanner + GFW obfuscation.
             note("Free WARP: no fast gateway responded; engaging Aether built-in thorough scanner (--scan thorough --no-quick-reconnect --noize ${userNoize ?: "gfw"})")
             val deepMethods = (activeMethods + listOf(Warp.Method.H2, Warp.Method.H2_FRAGMENT, Warp.Method.H3, Warp.Method.WIREGUARD)).distinct()
-            race(deepMethods, psiphon, region, progress, sni, peer = null, timeoutMs = ATTEMPT_MS + 30_000L, fresh = true, scanMode = "thorough", noize = userNoize ?: "gfw", skipHardcodedGateways = true)
+            race(deepMethods, psiphon, region, progress, sni, peer = null, timeoutMs = 265_000L, fresh = true, scanMode = "thorough", noize = userNoize ?: "gfw", skipHardcodedGateways = true)
         }
         val port = keep(won, onDied, sni)
-        if (won.psiphonPort == null) return port
+        val psiphonPort = won.psiphonPort ?: return port
         progress(R.string.progress_psiphon)
         note("Free WARP: connecting Psiphon through WARP${region?.let { ", asking for an exit in $it" } ?: ""}")
         val deadline = System.currentTimeMillis() + PSIPHON_READY_MS
         while (System.currentTimeMillis() < deadline) {
             checkCancelled()
-            val country = runCatching { traceCountry(port) }.getOrNull()?.uppercase()
-            if (country != null) {
-                if (region != null && country != region.uppercase()) {
-                    note("Free WARP: Psiphon exited in $country instead of requested $region; rejecting mismatched exit")
+            val traced = runCatching { traceInfo(psiphonPort) }.getOrNull()
+            if (traced != null) {
+                val (ip, country) = traced
+                // Reject Cloudflare WARP Anycast IP leaks (104.28.x.x) when Psiphon exit is required.
+                if (ip.startsWith("104.28.")) {
+                    note("Free WARP: Psiphon port $psiphonPort leaked Cloudflare WARP IP ($ip / $country); waiting for true Psiphon exit")
+                    Thread.sleep(2_000)
+                    continue
+                }
+                if (region != null && !country.equals(region, ignoreCase = true)) {
+                    note("Free WARP: Psiphon exited in $country ($ip) instead of requested $region; rejecting mismatched exit")
                     stop()
                     throw WarpException(R.string.warp_no_way, "No active exit in $region right now (routed via $country). Pick another country or Fastest.")
                 }
-                exit = country
-                note("Free WARP: Psiphon connected, exit $country (local SOCKS $port)")
-                return port
+                exit = country.uppercase()
+                note("Free WARP: Psiphon connected, exit ${country.uppercase()} ($ip, local SOCKS $psiphonPort)")
+                return psiphonPort
             }
             Thread.sleep(2_000)
         }
@@ -371,7 +378,7 @@ class WarpRunner(private val context: Context, private val log: File) {
             // 3. Fallback to Aether's native built-in thorough endpoint scanner + GFW obfuscation.
             note("Free WARP (via-WARP chain): engaging Aether built-in thorough scanner (--scan thorough --no-quick-reconnect --noize ${userNoize ?: "gfw"})")
             val deepMethods = (selectedMethods + listOf(Warp.Method.H2, Warp.Method.H2_FRAGMENT, Warp.Method.H3, Warp.Method.WIREGUARD)).distinct()
-            race(deepMethods, false, null, {}, sni, peer = null, timeoutMs = APART_MS + 30_000L, fresh = true, scanMode = "thorough", noize = userNoize ?: "gfw", skipHardcodedGateways = true)
+            race(deepMethods, false, null, {}, sni, peer = null, timeoutMs = 265_000L, fresh = true, scanMode = "thorough", noize = userNoize ?: "gfw", skipHardcodedGateways = true)
         }
         saveWay(Warp.Way(won.method, won.gateway, won.style))
         note("Free WARP (via-WARP chain): ready via ${won.method.label}${won.gateway?.let { " on $it" } ?: ""} (local SOCKS ${won.port})")
@@ -1022,10 +1029,14 @@ class WarpRunner(private val context: Context, private val log: File) {
         val said = LinkedBlockingQueue<String>()
         var won = false
         var gateway: String? = null
+        val startedAt = System.currentTimeMillis()
+        var foundCandidates = 0
+        var bestCandidateEndpoint: String? = null
+        var bestCandidateRtt = Int.MAX_VALUE
         val stalls = ArrayDeque<Long>()
         val process = launch(args, "warp ${method.name.lowercase()}", quiet = fresh && through != null) { _, text ->
             if (won) {
-                if (exit == null) exit = Warp.exitCountry(text)
+                if (!psiphon && exit == null) exit = Warp.exitCountry(text)
                 // The tunnel keeps losing its traffic: what Iran's firewall does to a name it has learned.
                 if (Warp.STALLED.containsMatchIn(text)) {
                     stalled = true
@@ -1039,7 +1050,32 @@ class WarpRunner(private val context: Context, private val log: File) {
                 }
                 return@launch
             }
-            Warp.exitCountry(text)?.let { exit = it }
+            if (!psiphon) Warp.exitCountry(text)?.let { exit = it }
+            // Stream live scan stages under the Connect button
+            if (through == null) {
+                Regex("scan mode=\\w+.*candidates=(\\d+)", RegexOption.IGNORE_CASE).find(text)?.let { m ->
+                    VpnState.progressDetail(context.getString(R.string.progress_warp_scanning_candidates, PersianDigits.format(m.groupValues[1])))
+                }
+                Regex("wg candidate ok\\s+(?:endpoint=)?(\\S+:\\d+)(?:.*?rtt=([\\d.]+)(ms|s))?", RegexOption.IGNORE_CASE).find(text)?.let { m ->
+                    val ep = m.groupValues[1]
+                    val raw = m.groupValues[2].toDoubleOrNull() ?: 999.0
+                    val rttMs = if (m.groupValues[3].equals("s", ignoreCase = true)) (raw * 1000.0).toInt() else raw.toInt()
+                    foundCandidates++
+                    if (bestCandidateRtt > rttMs) {
+                        bestCandidateRtt = rttMs
+                        bestCandidateEndpoint = ep
+                    }
+                    VpnState.progressDetail(context.getString(R.string.progress_warp_found_candidates, PersianDigits.format(foundCandidates), PersianDigits.format(bestCandidateRtt)))
+                    if (scanMode == "thorough" && peer == null && (foundCandidates >= 3 || (foundCandidates >= 1 && System.currentTimeMillis() - startedAt > 22_000L))) {
+                        bestCandidateEndpoint?.let { fastEp ->
+                            said.offer("FAST:$fastEp")
+                        }
+                    }
+                }
+                Regex("using cloudflare edge (\\S+:\\d+)", RegexOption.IGNORE_CASE).find(text)?.let { m ->
+                    VpnState.progressDetail(context.getString(R.string.progress_warp_edge, m.groupValues[1]))
+                }
+            }
             // The gateway, to try first next time.
             if (gateway == null) gateway = Warp.gateway(text)
             if (Warp.NO_IPV6.containsMatchIn(text)) {
@@ -1061,6 +1097,14 @@ class WarpRunner(private val context: Context, private val log: File) {
         while (true) {
             val text = said.poll(200, TimeUnit.MILLISECONDS)
             if (text == "") return Won(method, port, process, psiphonPort, gateway ?: peer, style, relay?.second)
+            if (text != null && text.startsWith("FAST:")) {
+                val fastEp = text.removePrefix("FAST:")
+                note("Free WARP: fast-tracking ${method.label} on scanned endpoint $fastEp (${bestCandidateRtt}ms)")
+                VpnState.progressDetail(context.getString(R.string.progress_warp_edge, fastEp))
+                end(process)
+                Programs.pause(500) { exitCode(process) != null }
+                return attempt(method, psiphon, region, sni, fastEp, 22_000L, handoff, style, fixedPort, through, true, "turbo", noize, mine, over)
+            }
             val reason = text ?: when {
                 over() || cancelled -> "stopped"
                 exitCode(process) != null -> "stopped"
@@ -1144,19 +1188,25 @@ class WarpRunner(private val context: Context, private val log: File) {
         if (cancelled) throw IOException("cancelled")
     }
 
-    /** Cloudflare's view of a request through `port`: its country, or null if nothing came through. */
-    private fun traceCountry(port: Int): String? {
+    /** Cloudflare's view of a request through `port`: (ip, country), or null if nothing came through. */
+    private fun traceInfo(port: Int): Pair<String, String>? {
         val connection = URL(TRACE_URL).openConnection(Proxy(Proxy.Type.SOCKS, InetSocketAddress("127.0.0.1", port))) as HttpsURLConnection
         try {
             connection.connectTimeout = 8_000
             connection.readTimeout = 8_000
             if (connection.responseCode != 200) return null
             val body = connection.inputStream.use { it.readBytes().toString(Charsets.UTF_8) }
-            return body.lines().firstOrNull { it.startsWith("loc=") }?.removePrefix("loc=")?.takeIf { it.isNotBlank() }
+            val fields = body.lines().associate { it.substringBefore('=') to it.substringAfter('=', "") }
+            val ip = fields["ip"]?.takeIf { it.isNotBlank() } ?: return null
+            val loc = fields["loc"]?.takeIf { it.length == 2 && it != "XX" } ?: return null
+            return ip to loc.uppercase()
         } finally {
             connection.disconnect()
         }
     }
+
+    /** Cloudflare's view of a request through `port`: its country, or null if nothing came through. */
+    private fun traceCountry(port: Int): String? = traceInfo(port)?.second
 
     private fun note(text: String) = append(text)
 

@@ -41,7 +41,7 @@ export function isAutoFree(s: ServerProfile): boolean {
   return s.protocol === 'autofree'
 }
 
-/** Bridge tries every way itself and moves on when one is blocked (see emergency.ts). */
+/** OryvexVPN tries every way itself and moves on when one is blocked (see emergency.ts). */
 export function isEmergency(s: ServerProfile): boolean {
   return s.protocol === 'emergency'
 }
@@ -115,7 +115,7 @@ type TorWay = 'direct' | 'bridges' | 'snowflake' | 'meek'
 interface TorState {
   last?: TorWay
   fetchedAt?: number
-  /** Bridge lines from BRIDGES_URL. */
+  /** OryvexVPN lines from BRIDGES_URL. */
   fetched?: string[]
   /** The ones that answered their last test, fastest first. */
   answered?: string[]
@@ -184,7 +184,7 @@ export class FreeWays {
         for (const l of lines) if (l.trim()) onLine(l.trim())
       })
     }
-    // Writing to a program that has just ended must not bring Bridge down.
+    // Writing to a program that has just ended must not bring OryvexVPN down.
     child.stdin?.on('error', () => undefined)
     child.on('error', (e) => this.log(`${exe}: ${e.message}`, 'error'))
     return child
@@ -281,17 +281,34 @@ export class FreeWays {
     return this.places[kind] ?? []
   }
 
+  private isOperaRegionUnavailable(kind: PlacesKind, err: unknown): boolean {
+    if (kind !== 'opera') return false
+    const msg = err instanceof Error ? err.message : String(err)
+    return msg.includes('801') || /no available proxies for region/i.test(msg)
+  }
+
   async openNetwork(kind: PlacesKind, location: string | undefined, o: OpenOptions, warpBootstrap?: () => Promise<Opened | undefined>): Promise<Opened> {
     const loc = normalizeLocationCode(kind, location)
     const canBootstrap = !o.through && (!!warpBootstrap || this.installed('tor'))
     try {
       return await this.startNetwork(kind, loc, o, undefined, !canBootstrap)
     } catch (e) {
-      if (o.through || o.cancelled() || !canBootstrap) throw e
+      if (o.cancelled()) throw e
+      // Opera 801 (No Available Proxies for Region): retry once with automatic/nearest region before failing.
+      if (loc && this.isOperaRegionUnavailable(kind, e)) {
+        this.log(`Opera VPN: region ${loc} returned 801 (no proxies); retrying with automatic region`, 'warn')
+        try {
+          return await this.startNetwork(kind, undefined, o, undefined, true)
+        } catch (autoErr) {
+          if (o.cancelled() || o.through || !canBootstrap) throw autoErr
+        }
+      }
+      if (o.through || !canBootstrap) throw e
       const isSignIn = e instanceof SignInError
-      // 1. Prefer fast local WARP bootstrap first (Opera's API rejects Iranian IPs; WARP connects in seconds even where Tor is blocked).
-      if (warpBootstrap) {
-        this.log(`${WAY_NAMES[kind]}: direct ${isSignIn ? 'sign-in' : 'connection'} failed (${e instanceof Error ? e.message : e}); bootstrapping via local WARP`, 'warn')
+      const targetLoc = loc && this.isOperaRegionUnavailable(kind, e) ? undefined : loc
+      // 1. Lightweight API sign-in bootstrap via local WARP (--api-proxy only; never tunnel through WARP when o.noWarpFallback is set).
+      if ((isSignIn || !o.noWarpFallback) && warpBootstrap) {
+        this.log(`${WAY_NAMES[kind]}: direct ${isSignIn ? 'sign-in' : 'connection'} failed (${e instanceof Error ? e.message : e}); bootstrapping API via local WARP`, 'warn')
         if (!o.cancelled()) o.progress?.(`Signing in to ${WAY_NAMES[kind]} through WARP`)
         const warp = await warpBootstrap().catch((why: Error) => {
           if (o.cancelled()) throw why
@@ -301,35 +318,39 @@ export class FreeWays {
         if (warp) {
           if (isSignIn) {
             try {
-              const direct = await this.startNetwork(kind, loc, o, warp.port, true)
+              const direct = await this.startNetwork(kind, targetLoc, o, warp.port, true)
               await warp.stop().catch(() => undefined)
               return direct
             } catch (directErr) {
-              if (o.cancelled()) {
+              if (o.cancelled() || o.noWarpFallback) {
                 await warp.stop().catch(() => undefined)
                 throw directErr
               }
               this.log(`${WAY_NAMES[kind]}: direct servers unreachable after WARP sign-in; tunneling ${WAY_NAMES[kind]} through WARP`, 'warn')
             }
           }
-          try {
-            const inner = await this.startNetwork(kind, loc, { ...o, through: warp.port, inside: 'warp-fallback' }, undefined, true)
-            return {
-              port: inner.port,
-              child: inner.child,
-              via: `${WAY_NAMES[kind]} via WARP`,
-              stop: async () => {
-                await inner.stop().catch(() => undefined)
-                await warp.stop().catch(() => undefined)
+          if (!o.noWarpFallback) {
+            try {
+              const inner = await this.startNetwork(kind, targetLoc, { ...o, through: warp.port, inside: 'warp-fallback' }, undefined, true)
+              return {
+                port: inner.port,
+                child: inner.child,
+                via: `${WAY_NAMES[kind]} via WARP`,
+                stop: async () => {
+                  await inner.stop().catch(() => undefined)
+                  await warp.stop().catch(() => undefined)
+                }
               }
+            } catch (innerErr) {
+              await warp.stop().catch(() => undefined)
+              if (o.cancelled() || !isSignIn || !this.installed('tor')) throw innerErr
             }
-          } catch (innerErr) {
+          } else {
             await warp.stop().catch(() => undefined)
-            if (o.cancelled() || !isSignIn || !this.installed('tor')) throw innerErr
           }
         }
       }
-      // 2. Fallback to Tor sign-in if WARP wasn't available.
+      // 2. Fallback to Tor API sign-in (--api-proxy only) if WARP wasn't available.
       if (!isSignIn || !this.installed('tor')) throw e
       this.log(`${WAY_NAMES[kind]}: signing in from this network gives no server (${e.message}), so OryvexVPN signs in through Tor`, 'warn')
       if (!o.cancelled()) o.progress?.(`Signing in to ${WAY_NAMES[kind]} through Tor`)
@@ -337,9 +358,9 @@ export class FreeWays {
         if (o.cancelled()) throw why
         this.log(`${WAY_NAMES[kind]}: Tor didn't open either (${why.message}), so OryvexVPN goes on asking from here`, 'warn')
       })
-      if (!tor) return await this.startNetwork(kind, loc, o, undefined, true)
+      if (!tor) return await this.startNetwork(kind, targetLoc, o, undefined, true)
       try {
-        return await this.startNetwork(kind, loc, o, tor.port, true)
+        return await this.startNetwork(kind, targetLoc, o, tor.port, true)
       } finally {
         await tor.stop()
       }
@@ -497,7 +518,7 @@ export class FreeWays {
   /**
    * Lantern's own core, running as a local proxy: it fetches Lantern's servers (through its own ways
    * past filtering) and picks one itself. Without a relay it runs exactly as since 0.9.14. Inside a relay
-   * (`o.through`) it gets --through: its servers are dialled through the relay's local SOCKS (Bridge's
+   * (`o.through`) it gets --through: its servers are dialled through the relay's local SOCKS (OryvexVPN's
    * small hook inside its core), and that run keeps its files in lantern-relay, copied from lantern at
    * each start and never copied back, so a relay can't change how Lantern runs without one.
    */

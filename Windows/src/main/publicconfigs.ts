@@ -42,18 +42,18 @@ const where = ({ repo, branch = 'main', path }: { repo: string; branch?: string;
 
 /** Where each list can be downloaded: GitHub, then a CDN for networks where GitHub's file host is filtered. */
 export const PUBLIC_SOURCE_LISTS = SOURCES.map(where)
-/** Bridge's own daily lists, already tested by the Bridge-configs repo. They still get tested on the user's network. */
+/** OryvexVPN's own daily lists, already tested by the OryvexVPN-configs repo. They still get tested on the user's network. */
 export const PUBLIC_CLEAN_LIST = where({ repo: 'TheMcPing/OryvexVPN', path: 'Mirror/clean.txt' })
 /** Its configs behind Cloudflare's CDN, moved onto a Cloudflare address that answers from Iran (see cloudflarecdn.ts). */
 export const PUBLIC_CLOUDFLARE_LIST = where({ repo: 'TheMcPing/OryvexVPN', path: 'Mirror/cloudflare.txt' })
 /**
  * The "Anonymous" list, which Hiddify offers too. It is tested several times over every few hours, but never for
- * speed, and it holds configs Bridge refuses, so it goes through the same filters and tests as the rest.
+ * speed, and it holds configs OryvexVPN refuses, so it goes through the same filters and tests as the rest.
  */
 export const PUBLIC_ANONYMOUS_LIST = where({ repo: '4n0nymou3/multi-proxy-config-fetcher', path: 'configs/proxy_configs_tested.txt' })
 
 /**
- * More lists, only for the daily run in Bridge-configs: they are big, and Bridge itself shouldn't
+ * More lists, only for the daily run in OryvexVPN-configs: they are big, and OryvexVPN itself shouldn't
  * download them all on a user's line. Most come from patterniha/Free-Configs' sources.
  */
 export const COLLECTOR_EXTRA_LISTS = [
@@ -136,7 +136,7 @@ export function pickSample(answering: ServerProfile[], latency: Map<string, numb
 
 /**
  * Downloads every list it can. A list that fails is skipped; no links at all means nothing got
- * through. `first` is what came from Bridge's own daily lists and from Anonymous, which get tested first.
+ * through. `first` is what came from OryvexVPN's own daily lists and from Anonymous, which get tested first.
  */
 export async function fetchPublicLinks(get: (url: string) => Promise<string>, log: (text: string) => void, sources = [PUBLIC_CLEAN_LIST, PUBLIC_CLOUDFLARE_LIST, PUBLIC_ANONYMOUS_LIST, ...PUBLIC_SOURCE_LISTS]): Promise<{ links: string[]; first: string[][] }> {
   const lists = await Promise.all(

@@ -93,6 +93,7 @@ export function App() {
   const [stats, setStats] = useState<TrafficStats>()
   const [logs, setLogs] = useState<LogLine[]>([])
   const [alertQueue, setAlertQueue] = useState<DiagnosticAlert[]>([])
+  const lastAlertAtRef = useRef(0)
   const [update, setUpdate] = useState<UpdateStatus>({
     state: 'idle',
     current: ''
@@ -111,7 +112,7 @@ export function App() {
         if (s.error && pageRef.current !== 'home') toast.error(t(s.error), errorToast(() => setPage('logs')))
       }),
       api.onStats(setStats),
-      api.onLogs((lines) => setLogs((prev) => [...prev, ...lines].slice(-1000))),
+      api.onLogs((lines) => setLogs((prev) => [...prev, ...lines])),
       api.onResync(() => {
         void api.getStatus().then((s) => {
           setStatus(s)
@@ -121,6 +122,8 @@ export function App() {
       }),
       api.onUpdate(setUpdate),
       api.onDiagnosticAlert((alert) => {
+        lastAlertAtRef.current = Date.now()
+        toast.dismiss()
         setAlertQueue((prev) => {
           if (prev.length && prev[prev.length - 1].code === alert.code) return [...prev.slice(0, -1), alert]
           return [...prev, alert].slice(-5)
@@ -169,6 +172,8 @@ export function App() {
       const msg = success?.(r)
       if (msg) toast.success(msg)
     } catch (e) {
+      // Suppress duplicate toast when a SweetAlert diagnostic modal is already presenting this failure
+      if (Date.now() - lastAlertAtRef.current < 1500) return
       toast.error(errorMessage(e), errorToast(() => setPage('logs')))
     }
   }, [])

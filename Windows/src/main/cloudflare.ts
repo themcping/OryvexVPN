@@ -22,7 +22,7 @@ export function hostName(text: string): string | undefined {
   return /^(?=.{4,253}$)([a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z][a-z0-9-]*[a-z0-9]$/.test(host) ? host : undefined
 }
 
-/** `tcpOnly` is Bridge's own (see parser.ts); other programs skip what they don't know. */
+/** `tcpOnly` is OryvexVPN's own (see parser.ts); other programs skip what they don't know. */
 export function cloudLink(id: string, host: string): string {
   const q = new URLSearchParams({ encryption: 'none', security: 'tls', sni: host, fp: 'chrome', type: 'ws', host, path: '/?ed=2048', tcpOnly: '1' })
   return `vless://${id}@${host}:443?${q}#${encodeURIComponent('Cloudflare')}`

@@ -173,6 +173,9 @@ class FoxCore private constructor(private val context: Context) {
 
     val installed get() = exe.exists()
 
+    /** True only when Firefox VPN already has a local config or token (avoid auto-spawning libfox.so for users who never use it). */
+    fun hasSavedAccount(): Boolean = File(dir, "config.json").exists() || File(dir, "local-api.token").exists()
+
     @Synchronized
     private fun ensure() {
         val running = process?.let { p -> runCatching { p.exitValue() }.isFailure } == true
@@ -313,10 +316,15 @@ class FoxCore private constructor(private val context: Context) {
         addPhoneDns()
         val tokenFile = File(dir, "local-api.token")
         if (tryAttachExisting(tokenFile)) return
+        // If port 10820 is not alive, proactively clear any orphan process and stale locks before starting to avoid exit code 3 loops.
+        killOrphanFoxProcesses()
+        runCatching {
+            dir.listFiles { f -> f.name.contains("lock", ignoreCase = true) || f.name.endsWith(".pid") }?.forEach { it.delete() }
+        }
         val before = if (tokenFile.exists()) tokenFile.lastModified() else 0L
         token = ""
         attachedExternal = false
-        if (log.length() > MAX_LOG) log.delete()
+        trimLog()
         val builder = ProcessBuilder(exe.path, "-app", "-data-dir", dir.path).directory(dir).redirectErrorStream(true)
         CaCerts.apply(context, builder.environment())
         note("certificates: ${builder.environment()["SSL_CERT_FILE"] ?: "none written"}; folders ${builder.environment()["SSL_CERT_DIR"]}")
@@ -605,8 +613,19 @@ class FoxCore private constructor(private val context: Context) {
 
     private fun enc(s: String) = URLEncoder.encode(s, "UTF-8")
 
+    private fun trimLog() {
+        runCatching {
+            if (!log.exists() || log.length() <= MAX_LOG) return
+            val tail = log.readLines().takeLast(200).joinToString("\n")
+            log.writeText(if (tail.isNotEmpty()) "$tail\n" else "")
+        }
+    }
+
     private fun note(text: String) {
-        runCatching { log.appendText("[firefox] $text\n") }
+        runCatching {
+            if (log.exists() && log.length() > MAX_LOG) trimLog()
+            log.appendText("[firefox] $text\n")
+        }
         Log.i(TAG, text)
     }
 
@@ -616,7 +635,7 @@ class FoxCore private constructor(private val context: Context) {
         private const val TAG = "OryvexVPN"
         private const val START_MS = 20_000L
         private const val CONNECT_MS = 60_000L
-        private const val MAX_LOG = 256 * 1024L
+        private const val MAX_LOG = 96 * 1024L
 
         @Volatile
         private var instance: FoxCore? = null

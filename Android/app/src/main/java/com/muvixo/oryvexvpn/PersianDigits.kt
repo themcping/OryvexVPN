@@ -2,7 +2,7 @@ package com.muvixo.oryvexvpn
 
 import java.util.Locale
 
-/** Localized Persian digit formatter for Android UI (pings, timers, speeds, counters). */
+/** Localized digit & unit formatter for Android UI (pings, timers, speeds, counters). */
 object PersianDigits {
     private val FA_DIGITS = charArrayOf('۰', '۱', '۲', '۳', '۴', '۵', '۶', '۷', '۸', '۹')
 
@@ -18,6 +18,13 @@ object PersianDigits {
         return sb.toString()
     }
 
-    fun formatMs(ms: Int, forceFa: Boolean = isPersian()): String =
-        if (forceFa) "${format(ms, true)} میلی‌ثانیه" else "${ms}ms"
+    fun formatMs(ms: Int, forceFa: Boolean = isPersian()): String {
+        val lang = Locale.getDefault().language.lowercase(Locale.US)
+        return when {
+            forceFa || lang == "fa" -> "${format(ms, true)} میلی‌ثانیه"
+            lang == "ru" -> "$ms мс"
+            lang == "zh" -> "$ms 毫秒"
+            else -> "${ms}ms"
+        }
+    }
 }

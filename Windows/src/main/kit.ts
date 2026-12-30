@@ -1,4 +1,4 @@
-// What a user takes along for a shutdown: a file with the ways in, to open in Bridge on another computer.
+// What a user takes along for a shutdown: a file with the ways in, to open in OryvexVPN on another computer.
 // "me" holds everything of the user's own, secrets included; "friends" only what is public anyway.
 import { bridgeLines } from './ways'
 

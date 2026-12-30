@@ -102,9 +102,18 @@ object BoxConfig {
         input.servers.forEachIndexed { i, (id, parsed) ->
             val outbound = if (parsed.usesXray) {
                 val port = input.xrayPorts[id] ?: return@forEachIndexed
-                JSONObject().put("type", "socks").put("server", "127.0.0.1").put("server_port", port).put("version", "5").also { o ->
-                    input.xrayAuth?.let { o.put("username", it.user).put("password", it.secret) }
-                }
+                JSONObject()
+                    .put("type", "socks")
+                    .put("server", "127.0.0.1")
+                    .put("server_port", port)
+                    .put("version", "5")
+                    // Bind loopback explicitly so auto_detect_interface never binds 127.0.0.1 onto rmnet_data1.
+                    .put("inet4_bind_address", "127.0.0.1")
+                    .put("tcp_keep_alive", "30s")
+                    .put("tcp_keep_alive_interval", "15s")
+                    .also { o ->
+                        input.xrayAuth?.let { o.put("username", it.user).put("password", it.secret) }
+                    }
             } else {
                 // Through a free way: the config connects inside it.
                 JSONObject(parsed.outbound.toString()).also { o -> if (input.throughPort != null) o.put("detour", THROUGH_TAG) }
@@ -115,7 +124,19 @@ object BoxConfig {
         }
         // The free ways are never in Auto: one is only in the config when it was chosen.
         val autoCandidates = tags.values.toList()
-        fun local(tag: String, port: Int) = outbounds.put(JSONObject().put("type", "socks").put("tag", tag).put("server", "127.0.0.1").put("server_port", port).put("version", "5").also { if (input.tcpOnly) it.put("network", "tcp") })
+        fun local(tag: String, port: Int) = outbounds.put(
+            JSONObject()
+                .put("type", "socks")
+                .put("tag", tag)
+                .put("server", "127.0.0.1")
+                .put("server_port", port)
+                .put("version", "5")
+                // Bind loopback explicitly so auto_detect_interface never binds 127.0.0.1 onto rmnet_data1.
+                .put("inet4_bind_address", "127.0.0.1")
+                .put("tcp_keep_alive", "30s")
+                .put("tcp_keep_alive_interval", "15s")
+                .also { if (input.tcpOnly) it.put("network", "tcp") },
+        )
         input.throughPort?.let { local(THROUGH_TAG, it) }
         input.wayPort?.let { port ->
             val tag = tagOf(input.selected)
@@ -125,7 +146,8 @@ object BoxConfig {
         }
         require(tags.isNotEmpty()) { "no servers" }
         val autoTags = input.auto.mapNotNull { id -> tags[id]?.takeIf { !isWayTag(it) } }.ifEmpty { autoCandidates }
-        val useAuto = autoCandidates.size > 1
+        // Only run urltest[auto] when Auto mode is actually selected, so free ways or single servers never spam 24+ background pings.
+        val useAuto = input.selected == AUTO && autoCandidates.size > 1
         val choices = JSONArray()
         if (useAuto) {
             outbounds.put(
@@ -154,6 +176,8 @@ object BoxConfig {
         if (input.proxy != null) routeRules.put(JSONObject().put("inbound", JSONArray().put("oryvex-in")).put("outbound", "proxy"))
         if (input.directIps.isNotEmpty()) routeRules.put(JSONObject().put("ip_cidr", JSONArray(input.directIps.map { if (':' in it) "$it/128" else "$it/32" })).put("outbound", "direct"))
         routeRules.put(JSONObject().put("ip_cidr", JSONArray().put(IRAN_FAKE_RANGE)).put("action", "reject"))
+        // Android Private DNS (DoT port 853) over IPv6: reject immediately with RST so Android falls back to IPv4 cleanly without delay.
+        routeRules.put(JSONObject().put("ip_version", 6).put("port", 853).put("action", "reject").put("method", "default"))
         // IPv6 comes into the VPN (so it doesn't leak), but most servers and WARP only carry IPv4:
         // refused at once, apps such as Telegram fall back to IPv4 instead of waiting.
         routeRules.put(JSONObject().put("ip_version", 6).put("action", "reject"))

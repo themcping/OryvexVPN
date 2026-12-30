@@ -68,12 +68,28 @@ fun usageSummary(usage: Usage): String? {
 /** Bytes a second as people read speeds: bits. Kept left to right inside Persian text. */
 fun rate(bytesPerSecond: Long): String {
     val bits = bytesPerSecond * 8.0
-    val text = when {
-        bits >= 1e6 -> String.format(Locale.US, "%.1f Mbps", bits / 1e6)
-        bits >= 1e3 -> String.format(Locale.US, "%.0f Kbps", bits / 1e3)
-        else -> String.format(Locale.US, "%.0f bps", bits)
+    val lang = Locale.getDefault().language.lowercase(Locale.US)
+    val (numStr, unit) = when {
+        bits >= 1e6 -> String.format(Locale.US, "%.1f", bits / 1e6) to when (lang) {
+            "fa" -> "مگابیت/ثانیه"
+            "ru" -> "Мбит/с"
+            else -> "Mbps"
+        }
+        bits >= 1e3 -> String.format(Locale.US, "%.0f", bits / 1e3) to when (lang) {
+            "fa" -> "کیلوبیت/ثانیه"
+            "ru" -> "Кбит/с"
+            else -> "Kbps"
+        }
+        else -> String.format(Locale.US, "%.0f", bits) to when (lang) {
+            "fa" -> "بیت/ثانیه"
+            "ru" -> "бит/с"
+            else -> "bps"
+        }
     }
-    return "⁦$text⁩"
+    if (lang == "fa") {
+        return "${com.muvixo.oryvexvpn.PersianDigits.format(numStr, true)} $unit"
+    }
+    return "⁦$numStr $unit⁩"
 }
 
 /** A share link as a QR code, black on white so every scanner reads it. */

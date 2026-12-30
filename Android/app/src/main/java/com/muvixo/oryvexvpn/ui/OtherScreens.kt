@@ -189,7 +189,7 @@ private enum class Level { Info, Warning, Error }
 
 private data class LogLine(val text: String, val level: Level)
 
-private fun logLines(log: String): List<LogLine> = log.lines().takeLast(800).map { it.replace(ANSI, "") }.filter { it.isNotBlank() }.map { line ->
+private fun logLines(log: String): List<LogLine> = log.lines().map { it.replace(ANSI, "") }.filter { it.isNotBlank() }.map { line ->
     LogLine(
         line,
         when {
@@ -207,7 +207,23 @@ fun LogsPage(log: String) {
     val scope = rememberCoroutineScope()
     val lines = remember(log) { logLines(log) }
     var filter by remember { mutableStateOf<Level?>(null) }
+    val lang = remember { com.muvixo.oryvexvpn.LogTranslator.currentLang() }
+    var autoTranslate by remember { mutableStateOf(lang != "en") }
+    val translated = remember { mutableStateMapOf<String, String>() }
     val shown = remember(lines, filter) { if (filter == null) lines else lines.filter { it.level == filter } }
+    LaunchedEffect(shown.size, autoTranslate, lang) {
+        if (!autoTranslate || lang == "en" || shown.isEmpty()) return@LaunchedEffect
+        for (line in shown.takeLast(60)) {
+            if (translated.containsKey(line.text)) continue
+            val (inst, matched) = com.muvixo.oryvexvpn.LogTranslator.instant(line.text, lang)
+            if (matched) {
+                translated[line.text] = inst
+            } else if (com.muvixo.oryvexvpn.LogTranslator.needsRemote(inst, lang)) {
+                val res = com.muvixo.oryvexvpn.LogTranslator.translateRemote(inst, lang)
+                if (res != inst) translated[line.text] = res
+            }
+        }
+    }
     val list = rememberLazyListState()
     var following by remember { mutableStateOf(true) }
     LaunchedEffect(list.isScrollInProgress) {
@@ -231,6 +247,9 @@ fun LogsPage(log: String) {
                 ChipTab(stringResource(R.string.filter_all), lines.size, filter == null, { filter = null })
                 ChipTab(stringResource(R.string.filter_errors), lines.count { it.level == Level.Error }, filter == Level.Error, { filter = Level.Error })
                 ChipTab(stringResource(R.string.filter_warnings), lines.count { it.level == Level.Warning }, filter == Level.Warning, { filter = Level.Warning })
+                if (lang != "en") {
+                    ChipTab(stringResource(R.string.logs_auto_translate), null, autoTranslate, { autoTranslate = !autoTranslate })
+                }
             }
         }
         OryvexCard(Modifier.weight(1f), padding = PaddingValues(0.dp)) {
@@ -246,8 +265,11 @@ fun LogsPage(log: String) {
                     CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
                         LazyColumn(Modifier.fillMaxSize(), state = list, contentPadding = PaddingValues(horizontal = 14.dp, vertical = 12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                             itemsIndexed(shown) { _, line ->
+                                val displayLine = if (autoTranslate && lang != "en") {
+                                    translated[line.text] ?: com.muvixo.oryvexvpn.LogTranslator.instant(line.text, lang).first
+                                } else line.text
                                 Text(
-                                    line.text,
+                                    displayLine,
                                     style = MaterialTheme.typography.bodySmall.copy(fontFamily = OryvexMonoFont(), fontSize = 11.5.sp, lineHeight = 18.sp),
                                     color = when (line.level) {
                                         Level.Error -> Oryvex.destructive
@@ -320,7 +342,7 @@ private fun LinkRow(icon: ImageVector, title: String, line: String?, value: Stri
     }
 }
 
-private enum class SettingsSheet { Language, Credits, Privacy, RemoteShare, Themes, Advanced, CfScanner, Mirror }
+private enum class SettingsSheet { Language, Credits, Privacy, RemoteShare, Themes, Advanced, WarpScanner, CfCdnScanner, Mirror }
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -385,7 +407,11 @@ fun SettingsPage(model: AppModel, onOpenApps: () -> Unit) {
                 HorizontalDivider(color = Oryvex.border)
                 LinkRow(Icons.SlidersHorizontal, stringResource(R.string.adv_settings_title), stringResource(R.string.settings_advanced_hint)) { sheet = SettingsSheet.Advanced }
                 HorizontalDivider(color = Oryvex.border)
-                LinkRow(Icons.Wrench, stringResource(R.string.cf_scanner_title), stringResource(R.string.settings_cf_scanner_hint)) { sheet = SettingsSheet.CfScanner }
+                val activeWarpEp = OryvexPrefs.getStr(ctx, "warp_custom_endpoint", "").ifEmpty { null }
+                val activeCfIp = OryvexPrefs.getStr(ctx, "custom_cf_ip", "").ifEmpty { null }
+                LinkRow(Icons.Zap, stringResource(R.string.warp_scanner_title), stringResource(R.string.warp_scanner_hint), activeWarpEp) { sheet = SettingsSheet.WarpScanner }
+                HorizontalDivider(color = Oryvex.border)
+                LinkRow(Icons.Wrench, stringResource(R.string.cf_cdn_scanner_title), stringResource(R.string.cf_cdn_scanner_hint), activeCfIp) { sheet = SettingsSheet.CfCdnScanner }
                 HorizontalDivider(color = Oryvex.border)
                 LinkRow(Icons.RefreshCw, stringResource(R.string.mirror_settings_title), stringResource(R.string.mirror_settings_hint)) { sheet = SettingsSheet.Mirror }
             }
@@ -445,7 +471,8 @@ fun SettingsPage(model: AppModel, onOpenApps: () -> Unit) {
                 }
                 SettingsSheet.Themes -> OryvexThemePickerSheet(onDismiss = { sheet = null })
             SettingsSheet.Advanced -> AdvancedSettingsSheet(onDismiss = { sheet = null })
-            SettingsSheet.CfScanner -> CfScannerSheet(onApplyIp = { ip -> OryvexPrefs.setStr(ctx, "custom_cf_ip", ip) }, onDismiss = { sheet = null })
+            SettingsSheet.WarpScanner -> CfScannerSheet(onApplyIp = { ep -> OryvexPrefs.setStr(ctx, "warp_custom_endpoint", ep) }, onDismiss = { sheet = null }, fixedMode = "warp")
+            SettingsSheet.CfCdnScanner -> CfScannerSheet(onApplyIp = { ip -> OryvexPrefs.setStr(ctx, "custom_cf_ip", ip) }, onDismiss = { sheet = null }, fixedMode = "cdn")
             SettingsSheet.Mirror -> MirrorSettingsSheet(onDismiss = { sheet = null })
             SettingsSheet.RemoteShare -> Unit
             }

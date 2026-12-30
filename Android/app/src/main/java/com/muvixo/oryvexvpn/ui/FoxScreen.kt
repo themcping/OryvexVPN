@@ -109,7 +109,7 @@ private fun open(context: android.content.Context, url: String) {
 @Composable
 internal fun FoxBox(model: AppModel, onSignIn: () -> Unit) {
     val context = LocalContext.current
-    LaunchedEffect(Unit) { model.loadFox() }
+    LaunchedEffect(Unit) { model.loadFox(explicit = true) }
     val accounts = model.foxAccounts
     Column(
         Modifier.boxCard(12.dp),
@@ -354,7 +354,7 @@ fun FoxSignInSheet(model: AppModel, onBusy: (Boolean) -> Unit = {}, onClose: () 
             f.step == "done" -> {
                 // Finished: nothing is left to cancel when the sheet goes.
                 flow = null
-                model.loadFox()
+                model.loadFox(explicit = true)
                 // Signed in: Firefox VPN is what the user came for.
                 model.selectFox()
                 OryvexToast.show(context.getString(R.string.fox_signed_in), OryvexToastKind.Success)

@@ -2,7 +2,16 @@ package com.muvixo.oryvexvpn.ui
 
 import android.content.Context
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.expandVertically
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.background
+import androidx.compose.ui.draw.rotate
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
@@ -476,14 +485,25 @@ fun AdvancedSettingsSheet(onDismiss: () -> Unit) {
                         fontSize = 13.sp,
                         modifier = Modifier.weight(1f),
                     )
-                    Text(
-                        if (showAdvancedNet) "▲" else "▼",
-                        color = theme.hi,
-                        fontSize = 12.sp,
+                    val advRot by animateFloatAsState(
+                        targetValue = if (showAdvancedNet) 180f else 0f,
+                        animationSpec = tween(220, easing = FastOutSlowInEasing),
+                        label = "adv_net_rot",
+                    )
+                    Icon(
+                        Icons.ChevronDown,
+                        contentDescription = null,
+                        modifier = Modifier.size(16.dp).rotate(advRot),
+                        tint = theme.hi,
                     )
                 }
 
-                if (showAdvancedNet) {
+                AnimatedVisibility(
+                    visible = showAdvancedNet,
+                    enter = expandVertically(tween(240, easing = FastOutSlowInEasing)) + fadeIn(tween(200)),
+                    exit = shrinkVertically(tween(190, easing = FastOutSlowInEasing)) + fadeOut(tween(150)),
+                ) {
+                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                     Text("${stringResource(R.string.adv_mtu_size)}: ${PersianDigits.format(mtu)}", color = Color(0xFFCBD5E1), fontSize = 12.sp)
                     Slider(value = mtu.toFloat(), onValueChange = { mtu = it.toInt(); OryvexPrefs.setInt(ctx, "mtu", mtu) }, valueRange = 1200f..1500f, colors = sliderColors)
 
@@ -559,6 +579,7 @@ fun AdvancedSettingsSheet(onDismiss: () -> Unit) {
                             Switch(checked = checked, onCheckedChange = onToggle, colors = switchColors)
                         }
                     }
+                }
                 }
             }
             Spacer(Modifier.height(6.dp))

@@ -22,7 +22,7 @@ export interface HelloRelay {
 export async function startHelloRelay(exe: string | undefined, style: HelloStyle): Promise<HelloRelay> {
   if (!exe || !existsSync(exe)) throw new Error('oryvex-hello.exe not found; reinstall OryvexVPN')
   const port = await freePort()
-  // Its stdin stays open: it ends by itself when Bridge does.
+  // Its stdin stays open: it ends by itself when OryvexVPN does.
   const child = spawn(exe, ['relay', String(port), String(style)], { windowsHide: true })
   child.stdin.on('error', () => undefined)
   child.stderr.resume()
@@ -50,7 +50,7 @@ export interface NetworkId {
 }
 
 /**
- * A short code for the internet connection in use, so Bridge can remember what works on each. The
+ * A short code for the internet connection in use, so OryvexVPN can remember what works on each. The
  * router's hardware address tells two networks with the same addresses apart; without one (dial-up,
  * a SIM modem) it is the adapter. Only a hash is kept.
  */

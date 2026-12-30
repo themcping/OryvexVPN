@@ -5,6 +5,14 @@ import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.Image
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.animateContentSize
+import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.expandVertically
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
@@ -172,7 +180,9 @@ private fun ConnectionCard(model: AppModel, canConnect: Boolean, mapHeight: Dp) 
     val status = model.status
     val error = if (status == VpnState.Status.Stopped) model.vpnError ?: model.localError?.let { stringResource(it) } else null
     OryvexCard(
-        modifier = if (error != null) Modifier.border(1.dp, Oryvex.destructive.copy(alpha = 0.55f), CardShape) else Modifier,
+        modifier = Modifier
+            .animateContentSize(animationSpec = tween(240, easing = FastOutSlowInEasing))
+            .then(if (error != null) Modifier.border(1.dp, Oryvex.destructive.copy(alpha = 0.55f), CardShape) else Modifier),
         padding = PaddingValues(0.dp),
     ) {
         Row(Modifier.fillMaxWidth().heightIn(min = 64.dp).padding(horizontal = 14.dp, vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -191,7 +201,7 @@ private fun ConnectionCard(model: AppModel, canConnect: Boolean, mapHeight: Dp) 
                 status != VpnState.Status.Running -> {
                     Lead { Icon(Icons.LoaderCircle, null, Modifier.size(20.dp), tint = Oryvex.brand) }
                     val sub = if (status == VpnState.Status.Starting) {
-                        stringResource(model.progress ?: R.string.status_starting_hint, *model.progressArgs.toTypedArray())
+                        (model.progressDetail ?: stringResource(model.progress ?: R.string.status_starting_hint, *model.progressArgs.toTypedArray()))
                     } else {
                         stringResource(R.string.status_stopping)
                     }
@@ -207,7 +217,7 @@ private fun ConnectionCard(model: AppModel, canConnect: Boolean, mapHeight: Dp) 
                     Text(stringResource(R.string.not_answering), style = MaterialTheme.typography.bodyMedium, color = Oryvex.warning, modifier = Modifier.weight(1f))
                     IconAction(Icons.RefreshCw, stringResource(R.string.health_check_now), { model.checkNow() })
                 }
-                health.country != null -> ExitDetails(model, health)
+                health.country != null || health.delay > 0 -> ExitDetails(model, health)
                 else -> {
                     Lead { Icon(Icons.Globe, null, Modifier.size(20.dp), tint = Oryvex.mutedForeground) }
                     Text(stringResource(R.string.exit_finding), style = MaterialTheme.typography.bodyMedium, color = Oryvex.mutedForeground, modifier = Modifier.weight(1f))
@@ -248,26 +258,33 @@ private fun TitleAndLine(title: String, line: String, modifier: Modifier = Modif
 
 @Composable
 private fun androidx.compose.foundation.layout.RowScope.ExitDetails(model: AppModel, health: Health) {
-    val country = health.country ?: return
+    val country = health.country
     // WARP by the connection itself: a server picked since, or one Auto moved to, isn't WARP.
     val warp = model.throughWarp
     Lead {
-        if (warp) WarpMark(country, Oryvex.card) else FlagIcon(country, width = 24.dp)
+        when {
+            warp && country != null -> WarpMark(country, Oryvex.card)
+            country != null -> FlagIcon(country, width = 24.dp)
+            else -> Icon(Icons.Globe, null, Modifier.size(20.dp), tint = Oryvex.brand)
+        }
     }
     if (warp) {
         val psiphon = Warp.usesPsiphon(model.warpLocation)
         Column(Modifier.weight(1f)) {
             Text("Cloudflare WARP", style = MaterialTheme.typography.titleMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
-            // Psiphon never leaves from Iran, so an Iranian exit means it didn't connect and WARP alone did.
-            if (psiphon && country == "IR") {
-                Text(stringResource(R.string.warp_fell_back), style = MaterialTheme.typography.bodySmall, color = Oryvex.warning, maxLines = 2, overflow = TextOverflow.Ellipsis)
-            } else {
-                val exit = stringResource(R.string.exit_in, countryName(country))
-                Text(if (psiphon) "$exit · ${stringResource(R.string.warp_through_psiphon)}" else exit, style = MaterialTheme.typography.bodySmall, maxLines = 2, overflow = TextOverflow.Ellipsis)
+            when {
+                country == null -> Text(stringResource(R.string.exit_finding), style = MaterialTheme.typography.bodySmall, color = Oryvex.mutedForeground, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                psiphon && country == "IR" -> Text(stringResource(R.string.warp_fell_back), style = MaterialTheme.typography.bodySmall, color = Oryvex.warning, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                else -> {
+                    val exit = stringResource(R.string.exit_in, countryName(country))
+                    Text(if (psiphon) "$exit · ${stringResource(R.string.warp_through_psiphon)}" else exit, style = MaterialTheme.typography.bodySmall, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                }
             }
         }
-    } else {
+    } else if (country != null) {
         TitleAndLine(countryName(country), health.city ?: stringResource(R.string.exit_location), Modifier.weight(1f))
+    } else {
+        TitleAndLine(stringResource(R.string.status_on), stringResource(R.string.exit_finding), Modifier.weight(1f))
     }
     Spacer(Modifier.width(8.dp))
     Column(horizontalAlignment = Alignment.End) {
@@ -461,7 +478,7 @@ fun Ping(server: Server, model: AppModel) {
         delay <= 0 -> Text(stringResource(R.string.delay_failed), style = MaterialTheme.typography.labelMedium, color = Oryvex.destructive, maxLines = 1)
         else -> Row(verticalAlignment = Alignment.Bottom, horizontalArrangement = Arrangement.spacedBy(2.dp)) {
             Text(PersianDigits.format(delay), style = MaterialTheme.typography.titleSmall.copy(fontFamily = Vazirmatn, fontWeight = FontWeight.SemiBold), color = delayColor(delay), maxLines = 1)
-            Text("ms", style = MaterialTheme.typography.labelSmall, color = Oryvex.mutedForeground, maxLines = 1)
+            Text(stringResource(R.string.unit_ms), style = MaterialTheme.typography.labelSmall, color = Oryvex.mutedForeground, maxLines = 1)
         }
     }
 }

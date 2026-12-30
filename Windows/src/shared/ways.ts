@@ -1,6 +1,6 @@
 import { normalizeLocationCode } from './countries'
 import { PSIPHON_REGIONS } from './types'
-// The free ways in that Bridge can open, alone or one inside another (a combined tunnel).
+// The free ways in that OryvexVPN can open, alone or one inside another (a combined tunnel).
 // Shared by the main process, which opens them, and the window, which draws them.
 
 /** `server` is one of the user's own servers. */
@@ -46,7 +46,7 @@ export const WAY_NAMES: Record<Exclude<WayKind, 'server'>, string> = {
 export const OUTER_KINDS: WayKind[] = ['warp', 'firefox', 'psiphon', 'lantern', 'opera', 'veepn', 'onevpn', 'vpngate', 'tor', 'server']
 /**
  * What can run inside it: the sites see this one. Lantern dials its servers through the outer one's local
- * SOCKS (its --through, Bridge's small hook inside Lantern's core). Proton VPN is WireGuard (UDP): it goes
+ * SOCKS (its --through, OryvexVPN's small hook inside Lantern's core). Proton VPN is WireGuard (UDP): it goes
  * inside a way whose local SOCKS carries UDP (WARP, Firefox VPN where it can, the user's own configs),
  * through its --relay; it never carries another way itself.
  */
@@ -264,14 +264,14 @@ export interface WayTest {
   step?: 'hold' | 'alone' | 'confirm'
   /** The best way was closed, opened again from nothing, and still worked. */
   confirmed?: boolean
-  /** Index in `tries` of the one Bridge chose. */
+  /** Index in `tries` of the one OryvexVPN chose. */
   best?: number
   error?: string
 }
 
 /**
  * A way in words, for where the app's own drawing can't go (the Discord activity): the tunnels really in
- * use, the one sites see first. `relayed`: the outer one was Bridge's pick to get there, not the user's.
+ * use, the one sites see first. `relayed`: the outer one was OryvexVPN's pick to get there, not the user's.
  */
 export function wayTitle(hops: Hop[], relayed = false): string {
   if (!hops.length) return 'Emergency mode'

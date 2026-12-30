@@ -25,8 +25,10 @@ import datetime
 import io
 import json
 import os
+import argparse
 import re
 import sys
+import time
 import urllib.request
 import uuid
 from pathlib import Path
@@ -65,17 +67,22 @@ def now_iso() -> str:
     return datetime.datetime.now(datetime.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
 
 
-def http_req(url: str, method: str = "GET", data: bytes | None = None, headers: dict | None = None) -> str | None:
+def http_req(url: str, method: str = "GET", data: bytes | None = None, headers: dict | None = None, retries: int = 2) -> str | None:
     hdrs = {"User-Agent": UA}
     if headers:
         hdrs.update(headers)
-    req = urllib.request.Request(url, data=data, headers=hdrs, method=method)
-    try:
-        with urllib.request.urlopen(req, timeout=TIMEOUT) as resp:
-            return resp.read().decode("utf-8", errors="replace")
-    except Exception as exc:
-        print(f"[warn] {method} {url} failed: {exc}", file=sys.stderr)
-        return None
+    for attempt in range(retries + 1):
+        req = urllib.request.Request(url, data=data, headers=hdrs, method=method)
+        try:
+            with urllib.request.urlopen(req, timeout=TIMEOUT) as resp:
+                return resp.read().decode("utf-8", errors="replace")
+        except Exception as exc:
+            if attempt < retries:
+                time.sleep(1.5 * (attempt + 1))
+                continue
+            print(f"[warn] {method} {url} failed: {exc}", file=sys.stderr)
+            return None
+    return None
 
 
 def decode_maybe_b64(raw: str) -> str:
@@ -677,39 +684,130 @@ def sync_cloudflare_ranges() -> int:
     return len(existing.get("ipv4_cidrs", []))
 
 
-def main() -> int:
-    MIRROR_DIR.mkdir(parents=True, exist_ok=True)
-    lantern_res = sync_lantern()
-    psiphon_res = sync_psiphon()
-    counts = {
-        "psiphonRegions": psiphon_res["regions"],
-        "psiphonServers": psiphon_res["servers"],
-        "lanternPlaces": lantern_res["places"],
-        "lanternServers": lantern_res["servers"],
-        "vpngateServers": sync_vpngate(),
-        "veepnLocations": sync_veepn(),
-        "onevpnLocations": sync_onevpn(),
-        "operaRegions": sync_opera(),
-        "torBridgeGroups": sync_tor_bridges(),
-        "warpAccounts": sync_warp_accounts(),
-        "sniHosts": sync_sni(),
-        "publicConfigs": sync_public_configs(),
-        "cloudflareIpv4Cidrs": sync_cloudflare_ranges(),
+def sync_warp_countries() -> int:
+    """Keep Mirror/warp-countries.json aligned with the full Psiphon catalog & WARP full-speed regions."""
+    target = MIRROR_DIR / "warp-countries.json"
+    existing = {}
+    if target.exists():
+        try:
+            existing = json.loads(target.read_text(encoding="utf-8"))
+        except Exception:
+            existing = {}
+    full_speed = existing.get("warpFullSpeed") or [
+        {"code": "DE", "name": "Germany", "nameFa": "آلمان"},
+        {"code": "NL", "name": "Netherlands", "nameFa": "هلند"},
+        {"code": "GB", "name": "United Kingdom", "nameFa": "بریتانیا"},
+        {"code": "FR", "name": "France", "nameFa": "فرانسه"},
+        {"code": "SE", "name": "Sweden", "nameFa": "سوئد"},
+        {"code": "FI", "name": "Finland", "nameFa": "فنلاند"},
+        {"code": "CH", "name": "Switzerland", "nameFa": "سوئیس"},
+        {"code": "AT", "name": "Austria", "nameFa": "اتریش"},
+        {"code": "PL", "name": "Poland", "nameFa": "لهستان"},
+        {"code": "US", "name": "United States", "nameFa": "ایالات متحده"},
+        {"code": "CA", "name": "Canada", "nameFa": "کانادا"},
+        {"code": "JP", "name": "Japan", "nameFa": "ژاپن"},
+        {"code": "SG", "name": "Singapore", "nameFa": "سنگاپور"},
+    ]
+    psiphon_codes = [c for c, _, _, _ in PSIPHON_CATALOG]
+    out = {
+        "updatedAt": now_iso(),
+        "source": "https://raw.githubusercontent.com/TheMcPing/OryvexVPN/main/Mirror/warp-countries.json",
+        "warpFullSpeed": full_speed,
+        "psiphonRegions": psiphon_codes,
     }
+    target.write_text(json.dumps(out, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
+    print(f"[ok] warp-countries.json updated ({len(full_speed)} full-speed, {len(psiphon_codes)} Psiphon regions)")
+    return len(psiphon_codes)
+
+
+def _read_json(name: str) -> dict:
+    path = MIRROR_DIR / name
+    if not path.exists():
+        return {}
+    try:
+        data = json.loads(path.read_text(encoding="utf-8"))
+        return data if isinstance(data, dict) else {}
+    except Exception:
+        return {}
+
+
+def _count_lines(name: str) -> int:
+    path = MIRROR_DIR / name
+    if not path.exists():
+        return 0
+    return sum(1 for l in path.read_text(encoding="utf-8", errors="replace").splitlines() if l.strip() and not l.strip().startswith("#"))
+
+
+def compute_manifest_counts() -> dict[str, int]:
+    """Compute accurate live counts from the actual files present in Mirror/ so fallbacks never report 0."""
+    psiphon = _read_json("psiphon-countries.json")
+    lantern_c = _read_json("lantern-countries.json")
+    lantern_s = _read_json("lantern-servers.json")
+    vpngate = _read_json("vpngate-places.json")
+    veepn = _read_json("veepn-servers.json")
+    onevpn = _read_json("onevpn-servers.json")
+    opera = _read_json("opera-servers.json")
+    tor = _read_json("tor-bridges.json")
+    cf = _read_json("cloudflare-ip-ranges.json")
+    return {
+        "psiphonRegions": len(psiphon.get("places", [])),
+        "psiphonServers": int(psiphon.get("totalServers") or len(psiphon.get("places", []))),
+        "lanternPlaces": len(lantern_c.get("places", [])),
+        "lanternServers": int(lantern_s.get("count") or len(lantern_s.get("servers", []))),
+        "vpngateServers": int(vpngate.get("serverCount") or 0),
+        "veepnLocations": len(veepn.get("places", [])),
+        "onevpnLocations": len(onevpn.get("places", [])),
+        "operaRegions": len(opera.get("places", [])),
+        "torBridgeGroups": len(tor.get("settings", [])),
+        "warpAccounts": _count_lines("warp-accounts.txt") or _count_lines("warp.txt"),
+        "sniHosts": _count_lines("sni.txt"),
+        "cleanConfigs": _count_lines("clean.txt"),
+        "cloudflareConfigs": _count_lines("cloudflare.txt"),
+        "publicConfigs": _count_lines("public-configs.txt"),
+        "cloudflareIpv4Cidrs": len(cf.get("ipv4_cidrs", [])),
+    }
+
+
+def write_manifest() -> None:
     files = sorted(f.name for f in MIRROR_DIR.iterdir() if f.is_file())
     manifest = {
         "repository": "TheMcPing/OryvexVPN",
         "branch": "main",
         "mirrorBaseUrl": "https://raw.githubusercontent.com/TheMcPing/OryvexVPN/main/Mirror",
-        "refreshIntervalHours": 6,
+        "refreshIntervalHours": 3,
         "updatedAt": now_iso(),
-        "counts": counts,
+        "counts": compute_manifest_counts(),
         "files": files,
     }
     (MIRROR_DIR / "mirror-manifest.json").write_text(
         json.dumps(manifest, indent=2, ensure_ascii=False) + "\n", encoding="utf-8"
     )
     print(f"[ok] mirror-manifest.json updated ({len(files)} active files)")
+
+
+def main() -> int:
+    parser = argparse.ArgumentParser(description="OryvexVPN Mirror Sync")
+    parser.add_argument("--finalize-only", action="store_true", help="Sanitize warp-accounts, sync warp-countries, and rebuild mirror-manifest.json from merged Mirror/ files")
+    args = parser.parse_args()
+    MIRROR_DIR.mkdir(parents=True, exist_ok=True)
+    if args.finalize_only:
+        sync_warp_accounts()
+        sync_warp_countries()
+        write_manifest()
+        return 0
+    sync_lantern()
+    sync_psiphon()
+    sync_vpngate()
+    sync_veepn()
+    sync_onevpn()
+    sync_opera()
+    sync_tor_bridges()
+    sync_warp_accounts()
+    sync_warp_countries()
+    sync_sni()
+    sync_public_configs()
+    sync_cloudflare_ranges()
+    write_manifest()
     return 0
 
 

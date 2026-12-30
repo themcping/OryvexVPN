@@ -26,7 +26,7 @@ export function FoldButton({ folded, onToggle }: { folded: boolean; onToggle: ()
     <Tooltip>
       <TooltipTrigger asChild>
         <Button variant="ghost" size="icon-sm" aria-expanded={!folded} aria-label={folded ? t('Expand') : t('Collapse')} onClick={onToggle}>
-          <ChevronDown className={cn('transition-transform', folded && '-rotate-90 rtl:rotate-90')} />
+          <ChevronDown className={cn('transition-transform duration-200', folded && '-rotate-90 rtl:rotate-90')} />
         </Button>
       </TooltipTrigger>
       <TooltipContent>{folded ? t('Expand') : t('Collapse')}</TooltipContent>

@@ -178,6 +178,8 @@ class AppModel(context: Context) {
         private set
     var progressArgs by mutableStateOf<List<String>>(emptyList())
         private set
+    var progressDetail by mutableStateOf<String?>(VpnState.progressDetail)
+        private set
 
     /** The full test: the one running, or the last. */
     var wayTest by mutableStateOf<WayTest?>(null)
@@ -498,6 +500,7 @@ class AppModel(context: Context) {
         }
         progress = VpnState.progress
         progressArgs = VpnState.progressArgs
+        progressDetail = VpnState.progressDetail
         trying = VpnState.trying
         if (wasRunning && status == VpnState.Status.Running) return
         if (status == VpnState.Status.Starting && startingAt == null) {
@@ -812,12 +815,23 @@ class AppModel(context: Context) {
      */
     private fun startHealthChecks(fresh: Boolean = true) {
         val round = ++healthRound
-        health = if (fresh) Health(Health.State.Checking) else health.reopened(System.currentTimeMillis())
+        val bootSession = VpnState.session
+        val seedExit = bootSession?.initialExitCountry?.let { Exit("", it.uppercase(), null, null) }
+        health = if (fresh) {
+            if (bootSession != null && bootSession.initialDelayMs > 0) {
+                Health(Health.State.Ok, delay = bootSession.initialDelayMs, exit = seedExit, checkedAt = System.currentTimeMillis())
+            } else {
+                Health(Health.State.Checking, exit = seedExit)
+            }
+        } else {
+            health.reopened(System.currentTimeMillis())
+        }
         // Where the connection leaves from, and the server that is true for.
-        var exit = health.exit
-        var exitFor = currentTag.takeIf { exit != null }
+        val exitRef = java.util.concurrent.atomic.AtomicReference<Exit?>(health.exit)
+        val exitForRef = java.util.concurrent.atomic.AtomicReference<String?>(currentTag.takeIf { health.exit != null })
+        val geoInFlight = java.util.concurrent.atomic.AtomicBoolean(false)
         work.execute {
-            // Asked again each time Bridge is opened: the address may have changed.
+            // Asked again each time OryvexVPN is opened: the address may have changed.
             var ask = true
             var misses = 0
             while (round == healthRound) {
@@ -826,35 +840,51 @@ class AppModel(context: Context) {
                 val delay = Clash.delay(session.clash, "proxy", 8_000)
                 val now = Clash.current(session.clash)
                 misses = if (delay > 0) 0 else misses + 1
-                var moved = false
-                if (delay > 0 && (exitFor != now || ask || exit == null) && (visible || exitFor != now)) {
-                    // The answer is shown at once; asking for the place can take seconds.
-                    val known = exit
-                    if (known != null && exitFor == now) ui { if (round == healthRound) health = health.answered(delay, known, System.currentTimeMillis()) }
-                    val found = exitLocation(session.proxy)
-                    // No word about the same way out: what was known still holds.
-                    if (found != null || exitFor != now) exit = found
-                    exitFor = now
-                    ask = false
-                    // Remembered for the config's flag; Free WARP isn't in the list.
-                    val country = found?.country
-                    val id = now?.let { session.idOf(it) }
-                    if (country != null && id != null && id != AUTO && !Ways.isWay(id)) {
-                        store.update(id) { it.copy(exit = country) }
-                        moved = true
-                    }
-                }
+                val curExit = exitRef.get()
+                val curExitFor = exitForRef.get()
                 val failed = misses >= HEALTH_MISSES
-                val place = exit
+                // Publish live ping immediately — never block the ping loop on GeoIP resolution.
                 ui {
                     if (round == healthRound) {
                         currentTag = now
                         health = when {
-                            delay > 0 -> health.answered(delay, place, System.currentTimeMillis())
+                            delay > 0 -> health.answered(delay, curExit, System.currentTimeMillis())
                             failed -> health.failed()
                             else -> health
                         }
-                        if (moved) servers = store.servers
+                    }
+                }
+                if (delay > 0 && (curExitFor != now || ask || curExit == null || curExit.ip.isEmpty()) && (visible || curExitFor != now)) {
+                    if (geoInFlight.compareAndSet(false, true)) {
+                        ask = false
+                        val targetTag = now
+                        Thread {
+                            try {
+                                val found = exitLocation(session.proxy)
+                                if (round != healthRound) return@Thread
+                                if (found != null || exitForRef.get() != targetTag) {
+                                    exitRef.set(found ?: exitRef.get())
+                                }
+                                exitForRef.set(targetTag)
+                                var moved = false
+                                val country = found?.country
+                                val id = targetTag?.let { session.idOf(it) }
+                                if (country != null && id != null && id != AUTO && !Ways.isWay(id)) {
+                                    store.update(id) { it.copy(exit = country) }
+                                    moved = true
+                                }
+                                val resolved = exitRef.get()
+                                ui {
+                                    if (round == healthRound && resolved != null) {
+                                        val d = if (health.delay > 0) health.delay else delay
+                                        health = health.answered(d, resolved, System.currentTimeMillis())
+                                        if (moved) servers = store.servers
+                                    }
+                                }
+                            } finally {
+                                geoInFlight.set(false)
+                            }
+                        }.apply { isDaemon = true; name = "oryvex-geo" }.start()
                     }
                 }
                 val every = if (visible) HEALTH_EVERY_MS else HEALTH_HIDDEN_EVERY_MS
@@ -899,26 +929,66 @@ class AppModel(context: Context) {
     }
 
     /**
-     * Where traffic leaves the VPN: IP, country code and city, from ipwho.is through the VPN, or
-     * Cloudflare's own answer (no city) when that is blocked or slow.
+     * Parallel 4-way GeoIP race through the VPN (4.5s timeout per service):
+     * cloudflare.com/cdn-cgi/trace, api.country.is, ipwho.is, and ipinfo.io/json.
+     * First valid answer wins immediately so slow/blocked GeoIP endpoints never freeze the UI.
      */
     private fun exitLocation(proxy: LocalAccess): Exit? {
-        val cfTrace = if (throughWarp) trace { Net.through(proxy, TRACE_URL, 6_000) } else null
-        runCatching {
-            val o = org.json.JSONObject(Net.through(proxy, "https://ipwho.is/", 8_000).body)
-            val code = o.optString("country_code")
-            if (o.optBoolean("success") && code.length == 2) {
-                val ip = o.optString("ip")
-                // Cloudflare WARP 104.28.x.x Anycast IPs often geolocate to the Frankfurt PoP in ipwho.is
-                // even when Cloudflare's own trace reports the true WARP country (e.g. IR via FRA).
-                if (cfTrace != null && cfTrace.ip == ip && !cfTrace.country.equals(code, ignoreCase = true)) {
-                    return Exit(ip, cfTrace.country.uppercase(), null, null)
-                }
-                val at = if (o.has("latitude") && o.has("longitude")) o.getDouble("latitude") to o.getDouble("longitude") else null
-                return Exit(ip, code.uppercase(), o.optString("city").ifEmpty { null }, at)
+        val timeoutMs = 4_500
+        val results = java.util.concurrent.LinkedBlockingQueue<Exit?>()
+        val tasks: List<() -> Exit?> = listOf(
+            { trace { Net.through(proxy, TRACE_URL, timeoutMs) } },
+            {
+                runCatching {
+                    val o = org.json.JSONObject(Net.through(proxy, "https://api.country.is/", timeoutMs).body)
+                    val code = o.optString("country").uppercase()
+                    val ip = o.optString("ip")
+                    if (code.length == 2 && ip.isNotEmpty()) Exit(ip, code, null, null) else null
+                }.getOrNull()
+            },
+            {
+                runCatching {
+                    val o = org.json.JSONObject(Net.through(proxy, "https://ipwho.is/", timeoutMs).body)
+                    val code = o.optString("country_code").uppercase()
+                    if (o.optBoolean("success") && code.length == 2) {
+                        val ip = o.optString("ip")
+                        val at = if (o.has("latitude") && o.has("longitude")) o.getDouble("latitude") to o.getDouble("longitude") else null
+                        Exit(ip, code, o.optString("city").ifEmpty { null }, at)
+                    } else null
+                }.getOrNull()
+            },
+            {
+                runCatching {
+                    val o = org.json.JSONObject(Net.through(proxy, "https://ipinfo.io/json", timeoutMs).body)
+                    val code = o.optString("country").uppercase()
+                    val ip = o.optString("ip")
+                    val loc = o.optString("loc").split(',')
+                    val at = if (loc.size == 2) {
+                        val lat = loc[0].toDoubleOrNull()
+                        val lon = loc[1].toDoubleOrNull()
+                        if (lat != null && lon != null) lat to lon else null
+                    } else null
+                    if (code.length == 2 && ip.isNotEmpty()) Exit(ip, code, o.optString("city").ifEmpty { null }, at) else null
+                }.getOrNull()
+            },
+        )
+        for (task in tasks) {
+            Thread { results.offer(runCatching { task() }.getOrNull()) }.apply { isDaemon = true }.start()
+        }
+        val deadline = System.currentTimeMillis() + timeoutMs + 500L
+        var best: Exit? = null
+        var received = 0
+        while (received < tasks.size && System.currentTimeMillis() < deadline) {
+            val left = (deadline - System.currentTimeMillis()).coerceAtLeast(1L)
+            val r = results.poll(left, java.util.concurrent.TimeUnit.MILLISECONDS) ?: break
+            received++
+            if (r != null) {
+                // On Cloudflare WARP Anycast 104.28.x.x IPs, prefer a result that already has city or return first valid immediately.
+                if (best == null) best = r
+                if (!throughWarp || !r.ip.startsWith("104.28.") || r.city == null) return r
             }
         }
-        return cfTrace ?: trace { Net.through(proxy, TRACE_URL, 10_000) }
+        return best
     }
 
     private fun trace(get: () -> Page): Exit? {
@@ -1646,9 +1716,10 @@ class AppModel(context: Context) {
 
     private fun foxProblem(e: Throwable): String = (e as? FoxException)?.let { app.getString(it.res) } ?: e.message ?: e.toString()
 
-    /** Asks the core for the accounts and locations; starts it the first time. */
-    fun loadFox() {
+    /** Asks the core for the accounts and locations; starts it only when explicit or when Firefox VPN is already configured/selected. */
+    fun loadFox(explicit: Boolean = false) {
         if (!foxAvailable || foxPretend) return
+        if (!explicit && !foxSelected && !foxCore().hasSavedAccount()) return
         work.execute {
             runCatching { foxCore().accounts() to foxCore().locations() }
                 .onSuccess { (accounts, locations) ->

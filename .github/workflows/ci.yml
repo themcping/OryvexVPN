@@ -115,6 +115,8 @@ jobs:
               txt = Path(xml_icon).read_text(encoding="utf-8")
               ET.fromstring(txt)
               check("M8.85,18.25" not in txt, f"{xml_icon} has zero legacy Bridge ++ paths")
+          discord_ts = open("Windows/src/main/discord.ts", encoding="utf-8").read()
+          check("1566522030793433279" not in discord_ts, "discord.ts has zero legacy Bridge Discord Client ID")
 
           legacy_hits = []
           for root_dir in ("Windows/src", "Android/app/src/main"):
@@ -239,6 +241,16 @@ jobs:
           rs_win = Path("Windows/src/main/remoteshare.ts").read_text(encoding="utf-8")
           rs_and = Path("Android/app/src/main/java/com/muvixo/oryvexvpn/RemoteShare.kt").read_text(encoding="utf-8")
           check("DEFAULT_USER = 'oryvex'" in rs_win and 'ifEmpty { "oryvex" }' in rs_and, "Remote Share default username is oryvex on Windows & Android")
+
+
+          print("9. Checking custom Select dropdowns, floating Save Bar, theme-reactive SVG logo, LogTranslator & NSIS installer...")
+          native_selects = [str(p) for p in Path("Windows/src/renderer/src").rglob("*.tsx") if "<select" in p.read_text(encoding="utf-8")]
+          check(len(native_selects) == 0, f"Zero native <select> elements in Windows renderer (found: {native_selects})")
+          check("createPortal" in Path("Windows/src/renderer/src/pages/Settings.tsx").read_text(encoding="utf-8"), "Floating Settings Save Bar uses createPortal")
+          check("oryvex-savebar-in" in Path("Windows/src/renderer/src/styles.css").read_text(encoding="utf-8"), "Floating Settings Save Bar IN/OUT animations exist")
+          check("oryvex-logo-mark.svg" not in Path("Windows/src/renderer/src/components/TitleBar.tsx").read_text(encoding="utf-8"), "TitleBar uses theme-reactive inline SVG logo")
+          check(Path("Windows/src/renderer/src/logTranslator.ts").exists() and Path("Android/app/src/main/java/com/muvixo/oryvexvpn/LogTranslator.kt").exists(), "2-layer LogTranslator present on Windows & Android")
+          check(Path("Windows/build/installer.nsh").exists() and Path("Windows/build/installerSidebar.bmp").exists() and Path("Windows/build/installerHeader.bmp").exists(), "Modern Windows NSIS installer script & BMP artwork present")
 
           if errors:
               print(f"\nCI AUDIT FAILED ({len(errors)} issue(s)):")

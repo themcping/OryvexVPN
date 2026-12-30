@@ -14,6 +14,7 @@ import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Textarea } from '@/components/ui/input'
 import { Select, SelectContent, SelectGroup, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
+import { AnimatedCollapse } from '@/components/ui/collapse'
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from '@/components/ui/misc'
 import onevpnLogo from '@assets/logos/onevpn.png'
 
@@ -37,7 +38,7 @@ export const COLOR: Record<WayKind, string> = {
   dns: '#D98A5B'
 }
 
-/** The networks' logos; for Opera and VPN Gate, which have none to use here, simple marks of Bridge's own. */
+/** The networks' logos; for Opera and VPN Gate, which have none to use here, simple marks of OryvexVPN's own. */
 export function WayIcon({ kind, small, className }: { kind: WayKind; small?: boolean; className?: string }) {
   const size = small ? 'size-4' : 'size-5'
   if (kind === 'warp') return <CloudflareMark className={cn(small ? 'h-2.5! w-4!' : 'h-4! w-6!', className)} />
@@ -113,7 +114,7 @@ export interface PathStop {
 
 /**
  * One stretch of the way. Grey before connecting, outside any tunnel dotted; while connecting a blue light
- * runs along it, away from this computer; connected, the whole way is Bridge's blue, the last stretch too,
+ * runs along it, away from this computer; connected, the whole way is OryvexVPN's blue, the last stretch too,
  * and still (a light running for hours kept the window drawing all the time). Each stretch's light starts a
  * little after the one before, so it seems to travel the whole way.
  */
@@ -140,39 +141,62 @@ function Leg({ depth, state, index }: { depth: number; state: PathState; index: 
 export function Path({ stops, state, direct, className }: { stops: PathStop[]; state: PathState; direct?: { on: boolean; label: ReactNode }; className?: string }) {
   return (
     <div className={cn('@container', className)}>
-      <div className="[--gap:0.5rem] @min-[34rem]:[--gap:1rem]">
+      <div className="[--gap:0.65rem] @min-[34rem]:[--gap:1.15rem]">
         {direct && (
-          // From over the first picture to over the last, with square shoulders like every box here.
-          <div className="relative h-11" style={{ marginInline: `calc((100% - ${stops.length - 1} * var(--gap)) / ${stops.length * 2})` }}>
-            <span className={cn('border-muted-foreground absolute inset-x-0 top-3.5 bottom-2 rounded-t-xl border border-b-0 border-dashed transition-opacity', direct.on ? 'opacity-35' : 'opacity-12')} aria-hidden />
-            <span className="absolute inset-x-0 top-0 flex justify-center">{direct.label}</span>
+          <div className="relative mb-2 h-11" style={{ marginInline: `calc((100% - ${stops.length - 1} * var(--gap)) / ${stops.length * 2})` }}>
+            <span className={cn('border-primary/45 absolute inset-x-0 top-4 bottom-1.5 rounded-t-2xl border border-b-0 border-dashed transition-opacity', direct.on ? 'opacity-50' : 'opacity-18')} aria-hidden />
+            <span className="absolute inset-x-0 top-0.5 flex justify-center">{direct.label}</span>
           </div>
         )}
         <div className="grid items-start gap-x-(--gap)" style={{ gridTemplateColumns: `repeat(${stops.length}, minmax(0, 1fr))` }}>
-          {stops.map((s, i) => (
-            <div key={i} className="relative flex min-w-0 flex-col items-center text-center">
-              {/* From the edge of the picture before this one to the edge of this one. */}
-              {i > 0 && (
-                <span className="absolute start-[calc(-50%-var(--gap)+2rem)] end-[calc(50%+2rem)] top-0 h-12" aria-hidden>
-                  <Leg depth={s.depth ?? 0} state={state} index={i - 1} />
+          {stops.map((s, i) => {
+            const isActiveTunnel = Boolean(s.tunnel && state === 'on')
+            const isEndpoint = i === 0 || i === stops.length - 1
+            return (
+              <div key={i} className="relative flex min-w-0 flex-col items-center text-center">
+                {i > 0 && (
+                  <span className="absolute start-[calc(-50%-var(--gap)+2.25rem)] end-[calc(50%+2.25rem)] top-0 h-14" aria-hidden>
+                    <Leg depth={s.depth ?? 0} state={state} index={i - 1} />
+                  </span>
+                )}
+                <span
+                  className={cn(
+                    'relative grid size-14 shrink-0 place-items-center rounded-2xl border transition-all duration-300',
+                    isActiveTunnel
+                      ? 'border-emerald-500/45 bg-emerald-500/12 shadow-[0_0_24px_-6px_rgba(16,185,129,0.55)]'
+                      : isEndpoint && state === 'on'
+                        ? 'border-primary/40 bg-primary/12 shadow-[0_0_22px_-8px_var(--oryvex-primary)]'
+                        : s.dashed
+                          ? 'border-dashed border-border/70 bg-muted/25'
+                          : 'border-border/80 bg-[#0D1424]'
+                  )}
+                >
+                  {s.icon}
+                  {state === 'on' && (isActiveTunnel || i === stops.length - 1) && (
+                    <span className="absolute -top-1 -end-1 size-2.5 rounded-full bg-emerald-400 ring-2 ring-[#0D1424]" />
+                  )}
                 </span>
-              )}
-              <span className={cn('grid size-12 shrink-0 place-items-center rounded-xl transition-colors duration-300', s.tunnel && state === 'on' ? 'bg-brand/12' : s.dashed ? 'bg-muted/35' : 'bg-muted/70')}>{s.icon}</span>
-              <span className="mt-3 flex h-9 w-full text-sm font-medium @max-[34rem]:text-xs">
-                {/* A name that can't be chosen stands in the same box, fainter. */}
-                {typeof s.name === 'string' ? <span className="bg-muted/30 flex w-full min-w-0 items-center justify-center rounded-lg px-2"><span className="truncate">{s.name}</span></span> : s.name}
-              </span>
-              {s.note && <span className="text-muted-foreground mt-2 text-xs leading-snug text-balance">{s.note}</span>}
-            </div>
-          ))}
+                <span className="mt-3 flex h-9 w-full text-sm font-medium @max-[34rem]:text-xs">
+                  {typeof s.name === 'string' ? (
+                    <span className="flex w-full min-w-0 items-center justify-center rounded-xl border border-border/60 bg-[#0B111E]/90 px-2.5">
+                      <span className="truncate">{s.name}</span>
+                    </span>
+                  ) : (
+                    s.name
+                  )}
+                </span>
+                {s.note && <span className="text-muted-foreground mt-2 text-xs leading-snug text-balance">{s.note}</span>}
+              </div>
+            )
+          })}
         </div>
       </div>
     </div>
   )
 }
 
-/** On the line over the top: what goes straight to the sites. Its background is the panel's, to break the line. */
-export const directLabel = 'bg-card flex h-7 items-center gap-2 rounded-lg px-3 text-xs'
+/** On the line over the top: what goes straight to the sites. */
+export const directLabel = 'flex h-7 items-center gap-2 rounded-full border border-border/80 bg-[#0D1424] px-3.5 text-xs shadow-xs'
 
 /** Under the last stop: what it is, and how long a request takes to get there and back, as it is now. */
 export function ExitNote({ ping }: { ping?: HealthCheck }) {
@@ -185,7 +209,7 @@ export function ExitNote({ ping }: { ping?: HealthCheck }) {
       <span className={cn('tabular font-medium @max-[34rem]:block', !ping.ok || ms >= 800 ? 'text-destructive' : ms >= 300 ? 'text-warning' : 'text-success')}>
         {ping.ok ? (
           <bdi dir="ltr">
-            {ms} {t('ms')}
+            {toLocalizedDigits(ms)} {t('ms')}
           </bdi>
         ) : (
           t('Not answering')
@@ -259,7 +283,7 @@ function FlagRow({ codes }: { codes: string[] }) {
       {shown.map((code) => (
         <RoundFlag key={code} code={code} className="ring-card -me-1 size-4.5 ring-2" />
       ))}
-      {codes.length > shown.length && <span className="text-muted-foreground tabular ms-2.5 text-xs">+{codes.length - shown.length}</span>}
+      {codes.length > shown.length && <span className="text-muted-foreground tabular ms-2.5 text-xs">+{toLocalizedDigits(codes.length - shown.length)}</span>}
     </span>
   )
 }
@@ -281,10 +305,11 @@ export function showPanel(panel: HTMLElement | null | undefined) {
   })
 }
 
-/** Draws a way's panel into the Free page's detail column, while it is the way chosen there. */
+/** Draws a way's panel into the Free page's detail column with smooth IN & OUT drawer animation. */
 export function InPanel({ show, children }: { show: boolean; children: ReactNode }) {
   const { panel } = useContext(WayLayout)
-  return show && panel ? createPortal(children, panel) : null
+  if (!panel) return null
+  return createPortal(<AnimatedCollapse open={show}>{children}</AnimatedCollapse>, panel)
 }
 
 /** Where a way leaves from, in one line: its flag and name, or its flags, or a word. */
@@ -348,7 +373,7 @@ export function WayTile(props: {
         {tested && (
           <div className={cn('tabular mt-1.5 flex items-center gap-1.5 text-[0.7rem] font-medium', tested.state === 'ok' ? 'text-success' : 'text-muted-foreground/80')}>
             <span className={cn('size-1.5 rounded-full', tested.state === 'ok' ? 'bg-success' : 'bg-muted-foreground/50')} />
-            {tested.state === 'ok' ? <bdi dir="ltr">{[tested.pingMs !== undefined && `${toLocalizedDigits(tested.pingMs)} ${t('ms')}`, tested.mbps !== undefined && `${tested.mbps} Mbps`].filter(Boolean).join(' · ') || t('Worked')}</bdi> : <span className="truncate">{t('Failed in the last test')}</span>}
+            {tested.state === 'ok' ? <bdi dir="ltr">{[tested.pingMs !== undefined && `${toLocalizedDigits(tested.pingMs)} ${t('ms')}`, tested.mbps !== undefined && mbps(tested.mbps)].filter(Boolean).join(' · ') || t('Worked')}</bdi> : <span className="truncate">{t('Failed in the last test')}</span>}
           </div>
         )}
       </div>
@@ -489,9 +514,11 @@ export function WayRow(props: {
             )
           )}
         </span>
-        <ChevronDown className={cn('text-muted-foreground size-4 shrink-0 transition-transform', isOpen && 'rotate-180')} />
+        <ChevronDown className={cn('text-muted-foreground size-4 shrink-0 transition-transform duration-200', isOpen && 'rotate-180')} />
       </div>
-      {isOpen && <div className="@container flex flex-col gap-4 border-t border-dashed px-5 pt-4 pb-5">{children}</div>}
+      <AnimatedCollapse open={isOpen}>
+        <div className="@container flex flex-col gap-4 border-t border-dashed px-5 pt-4 pb-5">{children}</div>
+      </AnimatedCollapse>
     </div>
   )
 }
@@ -587,31 +614,31 @@ const OPERA_PLACES: WayPlace[] = [
 export const FREE_TEXT: Record<FreeKind, { description: string; more: string }> = {
   psiphon: {
     description: 'Made to get around filtering, with the country of your choice. No account.',
-    more: "On networks where Psiphon doesn't answer by itself, Bridge reaches it through WARP, Opera, VeePN or Tor. Your traffic passes through the Psiphon network. Not made or endorsed by Psiphon, which may stop it working at any time."
+    more: "On networks where Psiphon doesn't answer by itself, OryvexVPN reaches it through WARP, Opera, VeePN or Tor. Your traffic passes through the Psiphon network. Not made or endorsed by Psiphon, which may stop it working at any time."
   },
   opera: {
     description: 'The VPN built into the Opera browser. No account, usually fast.',
-    more: "Bridge signs in as a guest, as the Opera browser does, tries every server and keeps the fastest; if one fails, the next takes over. If Opera's sign-in is blocked on your network, Bridge signs in through Tor. Not made or endorsed by Opera, which may stop it working at any time."
+    more: "OryvexVPN signs in as a guest, as the Opera browser does, tries every server and keeps the fastest; if one fails, the next takes over. If Opera's sign-in is blocked on your network, OryvexVPN signs in through Tor. Not made or endorsed by Opera, which may stop it working at any time."
   },
   veepn: {
     description: "VeePN's free locations. No account.",
-    more: "The free locations of VeePN's browser extension. Bridge tries every server and keeps the fastest. If VeePN's sign-in is blocked on your network, Bridge signs in through Tor. Not made or endorsed by VeePN, which may stop it working at any time."
+    more: "The free locations of VeePN's browser extension. OryvexVPN tries every server and keeps the fastest. If VeePN's sign-in is blocked on your network, OryvexVPN signs in through Tor. Not made or endorsed by VeePN, which may stop it working at any time."
   },
   onevpn: {
     description: "1VPN's free locations. No account.",
-    more: "The free locations of 1VPN's open-source browser extension, in many countries. Bridge tries their servers and keeps the fastest. Not made or endorsed by 1VPN, which may stop it working at any time."
+    more: "The free locations of 1VPN's open-source browser extension, in many countries. OryvexVPN tries their servers and keeps the fastest. Not made or endorsed by 1VPN, which may stop it working at any time."
   },
   lantern: {
     description: "Lantern's own free network, 512 MB a day. No account.",
-    more: "Bridge runs Lantern's open-source client core (radiance, GPL-3.0) as it is; Lantern fetches its servers through its own ways past filtering. It works only on your own internet, not inside another tunnel. Lantern gives each device 512 MB a day for free; when it runs out, pick another way until it renews. Not made or endorsed by Lantern."
+    more: "OryvexVPN runs Lantern's open-source client core (radiance, GPL-3.0) as it is; Lantern fetches its servers through its own ways past filtering. It works only on your own internet, not inside another tunnel. Lantern gives each device 512 MB a day for free; when it runs out, pick another way until it renews. Not made or endorsed by Lantern."
   },
   proton: {
     description: 'Proton VPN with your own Proton account; the free plan is enough.',
-    more: "Proton VPN's WireGuard servers, with your own Proton account; the free plan has no data limit. Bridge keeps only the sign-in, never your password. WireGuard is blocked on many networks here, so when it doesn't answer on your own internet Bridge carries it through WARP, or through the relay you pick under Advanced. Not made or endorsed by Proton."
+    more: "Proton VPN's WireGuard servers, with your own Proton account; the free plan has no data limit. OryvexVPN keeps only the sign-in, never your password. WireGuard is blocked on many networks here, so when it doesn't answer on your own internet OryvexVPN carries it through WARP, or through the relay you pick under Advanced. Not made or endorsed by Proton."
   },
   vpngate: {
     description: 'Servers that volunteers around the world lend for free, mostly in Japan and Korea. No account; calls and games work too.',
-    more: "VPN Gate is a research project of the University of Tsukuba in Japan: volunteers run its servers on their own internet. Bridge tries many at once, keeps the fastest and moves to the next when one stops; inside another tunnel it uses the ones that work over TCP. Each server belongs to a volunteer, who may keep a record of who connected and when: don't use it for anything private. Not made or endorsed by the VPN Gate project."
+    more: "VPN Gate is a research project of the University of Tsukuba in Japan: volunteers run its servers on their own internet. OryvexVPN tries many at once, keeps the fastest and moves to the next when one stops; inside another tunnel it uses the ones that work over TCP. Each server belongs to a volunteer, who may keep a record of who connected and when: don't use it for anything private. Not made or endorsed by the VPN Gate project."
   },
   tor: {
     description: 'Private and hard to block, but slower.',
@@ -841,7 +868,7 @@ function BridgesPanel({ run }: { run: PageProps['run'] }) {
   const save = () =>
     run(
       async () => take(await api.setTorBridges(text)),
-      (b) => (b.own.length ? t('{n} bridge(s) saved', { n: b.own.length }) : t('Bridge uses the suggested bridges'))
+      (b) => (b.own.length ? t('{n} bridge(s) saved', { n: b.own.length }) : t('OryvexVPN uses the suggested bridges'))
     )
   const test = async () => {
     setTesting(true)

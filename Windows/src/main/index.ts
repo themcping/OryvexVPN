@@ -71,7 +71,7 @@ let tray: Tray | undefined
 let quitting = false
 
 /**
- * What changes many times a second. A hidden or minimized window skips it, so Bridge in the tray
+ * What changes many times a second. A hidden or minimized window skips it, so OryvexVPN in the tray
  * doesn't redraw a page nobody sees; when the window shows again it asks for all of it once (resync).
  */
 const LIVE = new Set(['status', 'stats', 'logs'])
@@ -191,9 +191,36 @@ core.on('status', (s: CoreStatus) => {
 let exitLookedUpFor: number | undefined
 const discord = new DiscordPresence((text, level) => core.log(text, level))
 
-/** The app icon, from the public repo, so the activity shows it without uploading it to Discord. */
+/** The OryvexVPN app icon, from the public repo, so Discord Rich Presence always shows OryvexVPN's icon. */
 const DISCORD_ICON = 'https://raw.githubusercontent.com/TheMcPing/OryvexVPN/main/Windows/resources/icon.png'
-/** Cloudflare's own icon, shown small over the Bridge icon while on WARP. */
+let discordLargeImage = DISCORD_ICON
+let discordLargeText = `OryvexVPN ${app.getVersion()}`
+
+/** Loads OryvexVPN's Discord Application ID & icon from Mirror/discord-rpc.json so updates work without rebuilding. */
+async function loadDiscordRpcConfig(): Promise<void> {
+  try {
+    const cfg = await fetchMirrorJson<{
+      enabled?: boolean
+      clientId?: string
+      largeImageKey?: string
+      largeImageText?: string
+    }>('discord-rpc.json', 8_000)
+    if (cfg?.largeImageKey && /^https?:\/\//i.test(cfg.largeImageKey)) {
+      discordLargeImage = cfg.largeImageKey
+    }
+    if (cfg?.largeImageText && cfg.largeImageText.trim()) {
+      discordLargeText = cfg.largeImageText.trim()
+    }
+    const cid = String(cfg?.clientId ?? '').trim()
+    if (/^\d{17,20}$/.test(cid)) {
+      discord.setClientId(cid)
+      discord.update(discordActivity())
+    }
+  } catch {
+    // Mirror unreachable: keep env/default OryvexVPN icon and stay idle if no clientId is set.
+  }
+}
+/** Cloudflare's own icon, shown small over the OryvexVPN icon while on WARP. */
 const CLOUDFLARE_ICON = 'https://www.cloudflare.com/img/favicon/apple-touch-icon.png'
 /** Iran's flag as plain stripes, as the app shows it (resources/flag-ir.png); other countries come from flagcdn. */
 const IRAN_FLAG = 'https://raw.githubusercontent.com/TheMcPing/OryvexVPN/main/Windows/resources/flag-ir.png'
@@ -202,8 +229,8 @@ const FOX_ICON = 'https://raw.githubusercontent.com/TheMcPing/OryvexVPN/main/Win
 const flagImage = (code: string) => (code.toUpperCase() === 'IR' ? IRAN_FLAG : `https://flagcdn.com/w80/${code.toLowerCase()}.png`)
 
 /**
- * What Discord shows while connecting or connected: the server Bridge is on, the mode, where
- * traffic exits (with that country's flag, small, over the Bridge icon) and for how long.
+ * What Discord shows while connecting or connected: the server OryvexVPN is on, the mode, where
+ * traffic exits (with that country's flag, small, over the OryvexVPN icon) and for how long.
  * The exit's IP address is never shown.
  */
 function discordActivity(): DiscordActivity | null {
@@ -251,8 +278,8 @@ function discordActivity(): DiscordActivity | null {
     state: s.state === 'starting' ? mode : exit ? `${mode} · Exit in ${exit.country}` : mode,
     timestamps: s.state === 'running' && s.startedAt ? { start: s.startedAt } : undefined,
     assets: {
-      large_image: 'oryvex_logo',
-      large_text: `OryvexVPN ${app.getVersion()}`,
+      large_image: discordLargeImage,
+      large_text: discordLargeText,
       ...badge
     },
     buttons: [{ label: 'Get OryvexVPN', url: 'https://github.com/TheMcPing/OryvexVPN/releases/latest' }]
@@ -292,7 +319,7 @@ async function findExit(port: number, startedAt: number): Promise<void> {
   } else core.log('Could not look up the VPN exit location', 'warn')
 }
 
-// The server names the SNI finder goes through, from the list shared with Bridge for Android:
+// The server names the SNI finder goes through, from the list shared with OryvexVPN for Android:
 // through the VPN while connected (it may be blocked otherwise), else on the user's own network.
 const sniList = new SniList(join(dataDir, 'core', 'sni-list.json'), app.isPackaged ? join(resourcesDir, 'sni.txt') : join(sharedAssetsDir, 'sni.txt'))
 async function refreshSniList(port = core.probePort): Promise<boolean> {
@@ -331,7 +358,7 @@ core.on('stats', (s: TrafficStats) => {
   downSpeed = s.downSpeed
   send('stats', s)
 })
-// The SNI finder Bridge runs by itself while connected (see Core.keepSniReserve).
+// The SNI finder OryvexVPN runs by itself while connected (see Core.keepSniReserve).
 core.on('warpDiagnosis', (d) => send('warpDiagnosis', d))
 core.on('diagnosticAlert', (a) => send('diagnosticAlert', a))
 const cfScanner = new CloudflareScanner()
@@ -340,8 +367,8 @@ const remoteShare = new RemoteShareManager(join(app.getPath('userData'), 'core')
 remoteShare.on('change', (s) => send('remoteShare', s))
 core.on('firefoxInfo', (i) => send('firefoxInfo', i))
 core.proton.onChange = (i) => send('protonInfo', i)
-core.proton.showCheck = (url, port, signal) => showProtonCheck(url, port, signal, win, store.state.settings.language === 'fa', (line) => core.log(line, 'warn'))
-// Free WARP found no way through: Bridge looks for server names that get through, and once it has
+core.proton.showCheck = (url, port, signal) => showProtonCheck(url, port, signal, win, store.state.settings.language, (line) => core.log(line, 'warn'))
+// Free WARP found no way through: OryvexVPN looks for server names that get through, and once it has
 // one, connects again, unless the user has done something else meanwhile.
 core.on('warpFailed', () => {
   const tried = store.state.selectedServerId
@@ -359,7 +386,7 @@ let logTimer: NodeJS.Timeout | undefined
 core.on('log', (l: LogLine) => {
   logBatch.push(l)
   logTimer ??= setTimeout(() => {
-    send('logs', logBatch.slice(-1000))
+    send('logs', logBatch)
     logBatch = []
     logTimer = undefined
   }, 250)
@@ -408,7 +435,7 @@ function addLinks(links: string[]): ImportResult {
     const received = servers.filter(isWarp)
     s.servers.push(...servers.filter((x) => !isWarp(x)))
     if (received.length) {
-      // Received WARP configs live under the Free WARP card, like the ones Bridge finds itself.
+      // Received WARP configs live under the Free WARP card, like the ones OryvexVPN finds itself.
       let at = s.servers.findIndex((x) => isWarp(x) && !isWarpConfig(x))
       if (at < 0) s.servers.unshift(newWarpServer()), (at = 0)
       s.servers.splice(at + 1, 0, ...received)
@@ -507,7 +534,12 @@ async function downloadPublicLinks(): Promise<{ links: string[]; first: string[]
   if (core.status.state !== 'stopped') return direct
   core.log("Public configs: the lists can't be reached directly, trying through WARP")
   setPublicStatus({ step: 'warp' })
-  return core.withWarpProxy((port) => fetchPublicLinks((url) => fetchTextVia(port, url), log))
+  try {
+    return await core.withWarpProxy((port) => fetchPublicLinks((url) => fetchTextVia(port, url), log))
+  } catch (e) {
+    core.log(`Public configs WARP fetch skipped: ${e instanceof Error ? e.message : e}`, 'warn')
+    return direct
+  }
 }
 
 /** Looks for public configs, starting from the ones already held. Overlapping calls share one run. */
@@ -547,8 +579,16 @@ function refreshPublicConfigs(): Promise<ImportResult> {
       return importResult(kept.length, [])
     } catch (e) {
       const msg = e instanceof Error ? e.message : String(e)
-      // The time is kept too, so a failure doesn't send hundreds of test connections again in ten minutes.
-      store.update((s) => Object.assign(s.subscriptions.find((x) => x.id === id) ?? {}, { updatedAt: Date.now(), lastError: msg }))
+      const isCancelled = /cancel/i.test(msg)
+      // Never stamp transient "Connecting was cancelled" onto Public configs when user switches connection
+      if (!isCancelled) {
+        store.update((s) => Object.assign(s.subscriptions.find((x) => x.id === id) ?? {}, { updatedAt: Date.now(), lastError: msg }))
+      } else {
+        store.update((s) => {
+          const target = s.subscriptions.find((x) => x.id === id)
+          if (target && target.lastError && /cancel/i.test(target.lastError)) target.lastError = undefined
+        })
+      }
       throw new Error(msg)
     } finally {
       setPublicStatus(undefined)
@@ -607,7 +647,7 @@ function lowestLatency(servers: ServerProfile[], exclude?: string): ServerProfil
   return servers.filter((s) => s.id !== exclude && s.latency !== undefined && s.latency >= 0).sort((a, b) => a.latency! - b.latency!)[0]
 }
 
-/** The ways in that come with Bridge, which have no address to ping and are never Auto's choice. */
+/** The ways in that come with OryvexVPN, which have no address to ping and are never Auto's choice. */
 const isBuiltIn = (s: ServerProfile) => isWarp(s) || isFirefox(s) || isWay(s)
 const ownServers = () => store.state.servers.filter((s) => !s.publicConfig)
 const publicServers = () => store.state.servers.filter((s) => s.publicConfig)
@@ -652,7 +692,7 @@ const WAY_FAILOVER_AFTER_MS = 22_000
 let failingSince = 0
 let lastCheckAt = 0
 let failingOver = false
-// Free WARP without Auto: after the same two failed checks, Bridge connects it again (a new tunnel,
+// Free WARP without Auto: after the same two failed checks, OryvexVPN connects it again (a new tunnel,
 // and Psiphon again inside it), since a WARP tunnel the network dropped doesn't always come back by
 // itself. When that keeps failing, it waits longer before each next try.
 const WARP_RECOVERY_WAIT_MS = [0, 60_000, 120_000, 300_000, 600_000]
@@ -701,10 +741,10 @@ const NETWORK_CHANGED_FAILOVER_MS = 5_000
 /** How long after a network change or waking the short wait applies. */
 const NETWORK_CHANGED_WINDOW_MS = 45_000
 let networkChangedAt = 0
-/** The computer's own network addresses (not Bridge's adapter), to see when it moves to another network. */
+/** The computer's own network addresses (not OryvexVPN's adapter), to see when it moves to another network. */
 function networkSignature(): string {
   return Object.entries(networkInterfaces())
-    .filter(([name]) => !/^(Oryvex|Bridge|tun|utun|wintun|sing|wg|lo)|vEthernet|VMware|VirtualBox|Hyper-V|Tailscale|ZeroTier|Npcap|Loopback|Bluetooth|docker|WSL/i.test(name))
+    .filter(([name]) => !/^(Oryvex|OryvexVPN|tun|utun|wintun|sing|wg|lo)|vEthernet|VMware|VirtualBox|Hyper-V|Tailscale|ZeroTier|Npcap|Loopback|Bluetooth|docker|WSL/i.test(name))
     .flatMap(([, list]) => (list ?? []).filter((a) => !a.internal && a.family === 'IPv4' && !a.address.startsWith('169.254.')).map((a) => a.address))
     .sort()
     .join(',')
@@ -832,7 +872,7 @@ function setUpdate(u: UpdateStatus): void {
 
 /**
  * Asks a site on this network itself, then through the VPN when connected. `open`: the user waits for it, so
- * when neither answers Bridge also opens a way only for this.
+ * when neither answers OryvexVPN also opens a way only for this.
  */
 async function reach<T>(what: string, open: boolean, use: (get: Fetcher, signal?: AbortSignal) => Promise<T>): Promise<T> {
   try {
@@ -1022,7 +1062,7 @@ function importKit(text: string): KitResult {
 
 // ---------- connect ----------
 
-/** What is left of cleaning up after a previous run when Bridge starts (see app.whenReady). */
+/** What is left of cleaning up after a previous run when OryvexVPN starts (see app.whenReady). */
 let startupCleanup: Promise<void> = Promise.resolve()
 
 async function connect(): Promise<void> {
@@ -1251,7 +1291,7 @@ async function selectWay(hops: Hop[], relay?: Relay, chain = hops.length > 1): P
   if (!unchanged) await connectToPicked()
 }
 
-/** A hop from the window, with nothing in it that Bridge doesn't know. */
+/** A hop from the window, with nothing in it that OryvexVPN doesn't know. */
 function cleanHop(h: Hop): Hop {
   const location = /^[A-Za-z0-9_-]{1,32}$/.test(String(h?.location ?? '')) ? String(h.location) : undefined
   return { kind: h?.kind, location, serverId: h?.kind === 'server' ? String(h.serverId ?? '') : undefined }
@@ -1371,7 +1411,7 @@ handle('testWays', async () => {
   // Proton VPN, likewise, only for someone signed in to it with their own account; and only by itself.
   const test = await core.testWays(waysToTest(firefox, core.proton.installed && !!core.proton.user), (t) => send('wayTest', t))
   const best = test.best === undefined ? undefined : test.tries[test.best]
-  // Not when Bridge was told to connect meanwhile: that choice stays.
+  // Not when OryvexVPN was told to connect meanwhile: that choice stays.
   if (best && core.status.state === 'stopped') await useHops(best.hops)
   return test
 })
@@ -1724,11 +1764,12 @@ app.whenReady().then(async () => {
   tray.on('right-click', (_e, bounds) => openTrayPopup(bounds))
   updateTray()
   discord.setEnabled(store.state.settings.showInDiscord)
+  void loadDiscordRpcConfig()
   // Keep subscriptions (configs, usage, expiry) and every server's ping current without the
   // user pressing Update or Test.
   setTimeout(() => void refreshDueSubscriptions().then(() => autoPing('startup')), 10_000)
   setInterval(() => void refreshDueSubscriptions().then(() => autoPing('every 10 minutes')), AUTO_PING_EVERY_MS)
-  // Look for a new Bridge shortly after start and then a few times a day.
+  // Look for a new OryvexVPN shortly after start and then a few times a day.
   setTimeout(() => void checkUpdate(true), 20_000)
   setInterval(() => void checkUpdate(true), UPDATE_CHECK_EVERY_MS)
   // Bridges for Iran, kept for the day their own site doesn't open.
@@ -1740,7 +1781,7 @@ app.on('before-quit', (e) => {
   quitting = true
   discord.dispose()
   void core.firefox.quit()
-  // A sign-in still going ends with Bridge: its program and its way in.
+  // A sign-in still going ends with OryvexVPN: its program and its way in.
   core.proton.cancel()
   if (core.status.state !== 'stopped') {
     e.preventDefault()
@@ -1777,9 +1818,21 @@ ipcMain.handle('cf:scanStop', () => {
   cfScanner.stop()
   return true
 })
-ipcMain.handle('cf:applyIp', (_e, ip: string) => {
+ipcMain.handle('cf:applyIp', (_e, ip: string, mode?: 'cdn' | 'warp', port?: number) => {
+  const clean = (ip || '').trim()
   const prev = { ...DEFAULT_ADVANCED_SETTINGS, ...(store.state.settings.advanced || {}) }
-  store.update((s) => { s.settings.advanced = { ...prev, customCloudflareIp: ip } })
+  if (mode === 'warp') {
+    const endpoint = clean ? (clean.includes(':') ? clean : `${clean}:${port || 2408}`) : ''
+    store.update((s) => {
+      s.settings.warpCustomEndpoint = endpoint
+      s.settings.advanced = { ...prev, warpCustomEndpoint: endpoint }
+    })
+  } else {
+    store.update((s) => {
+      s.settings.advanced = { ...prev, customCloudflareIp: clean }
+    })
+  }
+  send('state', store.state)
   return store.state.settings
 })
 

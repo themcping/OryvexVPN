@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { Minus, Square, Copy, X } from 'lucide-react'
-import logoUrl from '../assets/oryvex-logo-mark.svg'
+import { OryvexLogo } from './common'
 import { t } from '../i18n'
 
 interface Props {
@@ -25,7 +25,7 @@ export function TitleBar({ status, version }: Props) {
       style={{ WebkitAppRegion: 'drag' } as any}
     >
       <div className="flex items-center gap-2.5">
-        <img src={logoUrl} alt="OryvexVPN" className="h-6 w-6 rounded-md" />
+        <OryvexLogo className="h-6 w-6 rounded-md" />
         <span className="text-xs font-bold tracking-wide text-slate-100">OryvexVPN</span>
         {version && (
           <span className="rounded bg-[#162033] px-1.5 py-0.5 font-mono text-[10px] text-slate-400" dir="ltr">

@@ -676,4 +676,17 @@
     <string name="status_connecting_badge">در حال اتصال</string>
     <string name="status_ready">آماده اتصال</string>
     <string name="alert_dismiss">بستن</string>
+    <string name="warp_scanner_title">اسکنر اندپوینت WARP</string>
+    <string name="warp_scanner_hint">اسکن اندپوینت‌های تمیز UDP/WireGuard برای Free WARP</string>
+    <string name="warp_scanner_applied_one">اندپوینت فعال WARP روی %1$s تنظیم شد</string>
+    <string name="cf_cdn_scanner_title">اسکنر آی‌پی کلودفلر CDN</string>
+    <string name="cf_cdn_scanner_hint">اسکن آی‌پی‌های تمیز CDN برای سرورهای پشت کلودفلر</string>
+    <string name="scanner_active_value">مقدار فعال</string>
+    <string name="scanner_clear_btn">پاک کردن</string>
+    <string name="scanner_cleared">مقدار اختصاصی پاک شد</string>
+    <string name="unit_ms">میلی‌ثانیه</string>
+    <string name="progress_warp_scanning_candidates">در حال اسکن اندپوینت‌های WARP (%1$s کاندیدا)…</string>
+    <string name="progress_warp_found_candidates">در حال اسکن WARP (%1$s مورد سالم · بهترین %2$s)…</string>
+    <string name="progress_warp_edge">در حال اتصال به لبه WARP (%1$s)…</string>
+    <string name="logs_auto_translate">ترجمه خودکار</string>
 </resources>

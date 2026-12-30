@@ -8,7 +8,10 @@ import android.text.format.DateUtils
 import android.text.format.Formatter
 import android.widget.Toast
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.animateContentSize
+import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.tween
 import androidx.compose.animation.expandVertically
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -254,20 +257,33 @@ fun ServersPage(model: AppModel, onAdd: () -> Unit, onPublic: () -> Unit, onPick
             val bad = here.filter { model.parse(it).isFailure }
             if (bad.isNotEmpty()) {
                 item(key = "unusable") {
-                    Row(
-                        Modifier.fillMaxWidth().heightIn(min = 48.dp).clip(ItemShape).clickable { showUnusable = !showUnusable }.padding(horizontal = 10.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        Icon(Icons.ChevronDown, null, Modifier.size(16.dp), tint = Oryvex.mutedForeground)
-                        Spacer(Modifier.width(8.dp))
-                        Text(stringResource(R.string.unsupported_count, bad.size), style = MaterialTheme.typography.bodySmall)
-                    }
-                }
-                if (showUnusable) {
-                    items(bad, key = { it.id }) { s ->
-                        Column(Modifier.fillMaxWidth().padding(horizontal = 10.dp, vertical = 6.dp)) {
-                            Text(s.name, style = MaterialTheme.typography.titleSmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                            Text(stringResource(R.string.unusable, model.parse(s).exceptionOrNull()?.message ?: ""), style = MaterialTheme.typography.bodySmall)
+                    val rot by animateFloatAsState(
+                        targetValue = if (showUnusable) 180f else 0f,
+                        animationSpec = tween(220, easing = FastOutSlowInEasing),
+                        label = "unusable_rot",
+                    )
+                    Column(Modifier.fillMaxWidth()) {
+                        Row(
+                            Modifier.fillMaxWidth().heightIn(min = 48.dp).clip(ItemShape).clickable { showUnusable = !showUnusable }.padding(horizontal = 10.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            Icon(Icons.ChevronDown, null, Modifier.size(16.dp).rotate(rot), tint = Oryvex.mutedForeground)
+                            Spacer(Modifier.width(8.dp))
+                            Text(stringResource(R.string.unsupported_count, bad.size), style = MaterialTheme.typography.bodySmall)
+                        }
+                        AnimatedVisibility(
+                            visible = showUnusable,
+                            enter = expandVertically(tween(240, easing = FastOutSlowInEasing)) + fadeIn(tween(200)),
+                            exit = shrinkVertically(tween(190, easing = FastOutSlowInEasing)) + fadeOut(tween(150)),
+                        ) {
+                            Column(Modifier.fillMaxWidth()) {
+                                bad.forEach { s ->
+                                    Column(Modifier.fillMaxWidth().padding(horizontal = 10.dp, vertical = 6.dp)) {
+                                        Text(s.name, style = MaterialTheme.typography.titleSmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                        Text(stringResource(R.string.unusable, model.parse(s).exceptionOrNull()?.message ?: ""), style = MaterialTheme.typography.bodySmall)
+                                    }
+                                }
+                            }
                         }
                     }
                 }
@@ -998,7 +1014,11 @@ private fun ConfigSheet(model: AppModel, server: Server, source: String, onQr: (
         var relaySheet by remember { mutableStateOf(false) }
         Spacer(Modifier.height(4.dp))
         FoldKey(stringResource(R.string.advanced), advanced) { advanced = !advanced }
-        if (advanced) {
+        AnimatedVisibility(
+            visible = advanced,
+            enter = expandVertically(tween(240, easing = FastOutSlowInEasing)) + fadeIn(tween(200)),
+            exit = shrinkVertically(tween(190, easing = FastOutSlowInEasing)) + fadeOut(tween(150)),
+        ) {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 val own = model.serverRelays[server.id]
                 val value = when (own) {

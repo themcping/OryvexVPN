@@ -1,11 +1,11 @@
-// Per-App without TUN, the way Proxifier works: oryvex-perapp.exe (Bridge's own, in native/perapp)
-// uses the Windows Packet Filter driver to hand only the chosen apps' connections to Bridge's SOCKS
+// Per-App without TUN, the way Proxifier works: oryvex-perapp.exe (OryvexVPN's own, in native/perapp)
+// uses the Windows Packet Filter driver to hand only the chosen apps' connections to OryvexVPN's SOCKS
 // inbounds. Routes, adapters and every other app's connections stay as they are, so connecting or
 // disconnecting never drops a game that isn't on the VPN.
 //
-// Bridge ships the driver (Windows Packet Filter, whose EULA allows including it in free products)
+// OryvexVPN ships the driver (Windows Packet Filter, whose EULA allows including it in free products)
 // and installs it offline, from its installer or the Apps page, out of Windows' list of installed
-// apps: it is part of Bridge, and Bridge's uninstaller removes it.
+// apps: it is part of OryvexVPN, and OryvexVPN's uninstaller removes it.
 import { execFile, spawn, type ChildProcess } from 'node:child_process'
 import { createSocket } from 'node:dgram'
 import { createServer, isIPv4 } from 'node:net'
@@ -22,7 +22,7 @@ const exec = promisify(execFile)
 const DRIVER = 'NDISRD'
 /** The firewall rule that lets oryvex-perapp.exe take the connections it redirects (see install-driver.ps1). */
 const FIREWALL_RULE = 'OryvexVPN Per-App'
-/** The comment on the DNS policy rule Bridge adds while connected (see pointDnsHere). */
+/** The comment on the DNS policy rule OryvexVPN adds while connected (see pointDnsHere). */
 const NRPT_COMMENT = 'OryvexVPN'
 
 type Log = (text: string, level?: 'info' | 'warn') => void
@@ -126,7 +126,7 @@ const INSTALL_RESULTS: Record<number, string> = {
 }
 
 /**
- * Installs the driver from the file that comes with Bridge (resources\perapp, see
+ * Installs the driver from the file that comes with OryvexVPN (resources\perapp, see
  * scripts/install-driver.ps1), with no download, so it works where GitHub and Microsoft are
  * blocked. Windows asks for permission once; resolves with whether everything is in place.
  */
@@ -145,7 +145,7 @@ export async function installPerAppDriver(script: string, helper: string, log: L
     // Start-Process fails when the permission prompt is declined.
     code = 1223
   }
-  // What the script did, so it shows in Bridge's Logs (an elevated run as the same user shares %TEMP%).
+  // What the script did, so it shows in OryvexVPN's Logs (an elevated run as the same user shares %TEMP%).
   try {
     const lines = readFileSync(join(process.env.TEMP || '', 'oryvex-install-driver.log'), 'utf8').trim().split(/\r?\n/)
     const start = lines.map((l) => l.includes('Installing the Per-App driver from')).lastIndexOf(true)
@@ -176,9 +176,9 @@ export function perAppName(path: string): string {
 
 export interface PerAppOptions {
   /**
-   * Bridge's SOCKS inbounds for apps on the VPN, one per app (see appSlots), and the one that
+   * OryvexVPN's SOCKS inbounds for apps on the VPN, one per app (see appSlots), and the one that
    * refuses everything (Block). sing-box only sees oryvex-perapp.exe as the program behind every
-   * connection, so the inbound a connection arrives on is how Bridge knows which app it is.
+   * connection, so the inbound a connection arrives on is how OryvexVPN knows which app it is.
    */
   ports: number[]
   blockPort: number
@@ -187,7 +187,7 @@ export interface PerAppOptions {
   user: string
   password: string
   rules: AppRule[]
-  /** Bridge's own programs, never redirected whatever the rules say. */
+  /** OryvexVPN's own programs, never redirected whatever the rules say. */
   exclude: string[]
   /** The VPN carries TCP only, so apps are told at once that QUIC doesn't pass. */
   noQuic?: boolean
@@ -205,7 +205,7 @@ export interface AppSlot {
 /**
  * Gives every app set to VPN its own inbound, in the order of the app list. Apps recognized by the
  * same name share the first one's. When there are more apps than inbounds, the rest share the last
- * inbound (Bridge reconnects with more inbounds; see Core.updateAppRules).
+ * inbound (OryvexVPN reconnects with more inbounds; see Core.updateAppRules).
  */
 export function appSlots(rules: AppRule[], slots: number): AppSlot[] {
   const seen = new Set<string>()
@@ -231,7 +231,7 @@ export function buildPerAppConfig(o: PerAppOptions): Record<string, unknown> {
     // Apps set to Direct or Other VPN need nothing: whatever no rule names keeps its own route.
     proxies: proxies.filter((p) => p.apps.length),
     exclude: [...new Set(o.exclude)],
-    // Always on: which sites get fake addresses is up to Bridge's DNS, so the list can change while connected.
+    // Always on: which sites get fake addresses is up to OryvexVPN's DNS, so the list can change while connected.
     sites: { range: SITE_FAKE_RANGE, port: o.sitesPort },
     ...(o.noQuic ? { noQuic: true } : {})
   }
@@ -246,7 +246,7 @@ async function allowThroughFirewall(helper: string, log: Log): Promise<void> {
     // No rule yet or firewall service slow/off.
   }
   await exec('netsh.exe', ['advfirewall', 'firewall', 'delete', 'rule', `name=${FIREWALL_RULE}`], { windowsHide: true, timeout: 3500 }).catch(() => undefined)
-  await exec('netsh.exe', ['advfirewall', 'firewall', 'delete', 'rule', 'name=Bridge Per-App'], { windowsHide: true, timeout: 3500 }).catch(() => undefined)
+  await exec('netsh.exe', ['advfirewall', 'firewall', 'delete', 'rule', 'name=OryvexVPN Per-App'], { windowsHide: true, timeout: 3500 }).catch(() => undefined)
   await exec('netsh.exe', ['advfirewall', 'firewall', 'add', 'rule', `name=${FIREWALL_RULE}`, 'dir=in', 'action=allow', `program=${helper}`, 'enable=yes', 'profile=any'], { windowsHide: true, timeout: 3500 }).catch((e) =>
     log(`Could not let the Per-App helper through Windows Firewall: ${e instanceof Error ? e.message : e}`, 'warn')
   )
@@ -260,7 +260,7 @@ export interface PerAppRun {
 }
 
 /**
- * Starts redirecting the apps in the rules: oryvex-perapp.exe, which stops by itself when Bridge
+ * Starts redirecting the apps in the rules: oryvex-perapp.exe, which stops by itself when OryvexVPN
  * exits, so a crash never leaves apps redirected. Needs administrator rights.
  */
 export async function startPerApp(
@@ -360,16 +360,16 @@ async function spawnPerAppOnce(
 }
 
 /**
- * Removes the ProxiFyre that Bridge 0.6.0 and 0.6.1 installed (they used it before oryvex-perapp.exe
+ * Removes the ProxiFyre that OryvexVPN 0.6.0 and 0.6.1 installed (they used it before oryvex-perapp.exe
  * did its work); one someone set up with their own rules stays. Needs administrator rights.
  */
 export async function removeOldProxiFyre(log: Log): Promise<void> {
   const dir = join(process.env.ProgramW6432 || process.env.ProgramFiles || 'C:\\Program Files', 'ProxiFyre')
   if (!existsSync(join(dir, 'ProxiFyre.exe'))) return
   try {
-    if (JSON.parse(readFileSync(join(dir, 'app-config.json'), 'utf8')).writtenBy !== 'Bridge') return
+    if (JSON.parse(readFileSync(join(dir, 'app-config.json'), 'utf8')).writtenBy !== 'OryvexVPN') return
   } catch {
-    // No rules at all: only Bridge's installer put it there.
+    // No rules at all: only OryvexVPN's installer put it there.
     if (existsSync(join(dir, 'app-config.json'))) return
   }
   const state = await serviceState('ProxiFyreService')
@@ -379,11 +379,11 @@ export async function removeOldProxiFyre(log: Log): Promise<void> {
       `Where-Object { $_.DisplayName -like 'ProxiFyre*' } | Select-Object -First 1; ` +
       `if ($e) { (Start-Process msiexec.exe -ArgumentList "/x $($e.PSChildName) /qn /norestart" -Wait -PassThru -WindowStyle Hidden).ExitCode }`
   ).catch(() => ({ stdout: '' }))
-  if (stdout.trim()) log(`Removed ProxiFyre, which older versions of Bridge installed; Bridge does its work itself now (code ${stdout.trim()})`)
+  if (stdout.trim()) log(`Removed ProxiFyre, which older versions of OryvexVPN installed; OryvexVPN does its work itself now (code ${stdout.trim()})`)
 }
 
 /**
- * Loopback addresses Bridge can answer Windows' DNS on (Windows only asks port 53). Another local
+ * Loopback addresses OryvexVPN can answer Windows' DNS on (Windows only asks port 53). Another local
  * DNS tool often holds 127.0.0.1:53, and any 127.x address works just as well.
  */
 const DNS_ADDRESSES = ['127.0.0.1', '127.0.0.53', '127.53.53.53']
@@ -420,30 +420,30 @@ export async function dnsPortOwners(): Promise<string> {
 }
 
 /**
- * Sends every Windows DNS lookup to Bridge (a Name Resolution Policy rule for all names), so apps
+ * Sends every Windows DNS lookup to OryvexVPN (a Name Resolution Policy rule for all names), so apps
  * on the VPN get real addresses instead of Iran's block page (10.10.34.x). Nothing about the
  * adapters changes, and no connection is dropped. Clearing the cache makes apps ask again.
- * `fallback` (the network's own DNS servers) come after Bridge, so if Bridge ever dies without
+ * `fallback` (the network's own DNS servers) come after OryvexVPN, so if OryvexVPN ever dies without
  * undoing this, Windows still resolves names.
  */
 export async function pointDnsHere(address: string, fallback: string[]): Promise<void> {
   const servers = [address, ...fallback.filter((ip) => isIPv4(ip) && !ip.startsWith('127.'))].map((ip) => `'${ip}'`).join(',')
   await powershell(
-    `Get-DnsClientNrptRule | Where-Object { $_.Comment -eq '${NRPT_COMMENT}' -or $_.Comment -eq 'Bridge' } | Remove-DnsClientNrptRule -Force; ` +
+    `Get-DnsClientNrptRule | Where-Object { $_.Comment -eq '${NRPT_COMMENT}' -or $_.Comment -eq 'OryvexVPN' } | Remove-DnsClientNrptRule -Force; ` +
       `Add-DnsClientNrptRule -Namespace '.' -NameServers ${servers} -Comment '${NRPT_COMMENT}'; Clear-DnsClientCache`,
     6000
   )
 }
 
 /**
- * A hidden PowerShell that waits for Bridge to exit and then removes Bridge's DNS rule. A clean
- * disconnect does that itself and ends the watchdog; it only matters when Bridge crashes or is
+ * A hidden PowerShell that waits for OryvexVPN to exit and then removes OryvexVPN's DNS rule. A clean
+ * disconnect does that itself and ends the watchdog; it only matters when OryvexVPN crashes or is
  * killed while connected (oryvex-perapp.exe stops by itself then).
  */
 export function startWatchdog(bridgePid: number): ChildProcess {
   const script =
     `try { (Get-Process -Id ${bridgePid} -ErrorAction Stop).WaitForExit() } catch {}; ` +
-    `$r = @(Get-DnsClientNrptRule | Where-Object { $_.Comment -eq '${NRPT_COMMENT}' -or $_.Comment -eq 'Bridge' }); if ($r.Count) { $r | Remove-DnsClientNrptRule -Force; Clear-DnsClientCache }`
+    `$r = @(Get-DnsClientNrptRule | Where-Object { $_.Comment -eq '${NRPT_COMMENT}' -or $_.Comment -eq 'OryvexVPN' }); if ($r.Count) { $r | Remove-DnsClientNrptRule -Force; Clear-DnsClientCache }`
   const child = spawn('powershell.exe', ['-NoProfile', '-NonInteractive', '-ExecutionPolicy', 'Bypass', '-Command', script], {
     windowsHide: true,
     detached: true,
@@ -456,7 +456,7 @@ export function startWatchdog(bridgePid: number): ChildProcess {
 /** Undoes pointDnsHere. Safe to call when it never ran (also at startup, after a crash). */
 export async function restoreDns(): Promise<boolean> {
   const { stdout } = await powershell(
-    `$r = @(Get-DnsClientNrptRule | Where-Object { $_.Comment -eq '${NRPT_COMMENT}' -or $_.Comment -eq 'Bridge' }); ` +
+    `$r = @(Get-DnsClientNrptRule | Where-Object { $_.Comment -eq '${NRPT_COMMENT}' -or $_.Comment -eq 'OryvexVPN' }); ` +
       `if ($r.Count) { $r | Remove-DnsClientNrptRule -Force; Clear-DnsClientCache }; $r.Count`,
     6000
   )

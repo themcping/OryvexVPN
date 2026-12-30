@@ -27,8 +27,8 @@ const SOURCES: { url: string; text?: boolean; parse: (j: any) => ExitLocation | 
     parse: (j) => (j?.country ? { ip: j.ip, countryCode: j.country, country: regionName.of(j.country) || j.country } : undefined)
   },
   {
-    url: 'http://ip-api.com/json/',
-    parse: (j) => (j?.status === 'success' ? { ip: j.query, countryCode: j.countryCode, country: j.country, city: j.city || undefined } : undefined)
+    url: 'https://ipinfo.io/json',
+    parse: (j) => (j?.country && j?.ip ? { ip: j.ip, countryCode: j.country, country: regionName.of(j.country) || j.country, city: j.city || undefined } : undefined)
   }
 ]
 
@@ -50,23 +50,25 @@ export async function fetchTextVia(port: number, url: string): Promise<string> {
   return withTimeout(res.text(), 30000)
 }
 
-/** Looks up the exit location through the VPN-only SOCKS port. Undefined if every source fails. */
+/** Looks up the exit location through the VPN-only SOCKS port via a 4-way parallel race (4.5s timeout). */
 export async function lookupExit(probePort: number): Promise<ExitLocation | undefined> {
   // A private session so the proxy setting never touches the app window's own requests.
   const ses = session.fromPartition('oryvex-probe', { cache: false })
   await ses.setProxy({ proxyRules: `socks5://127.0.0.1:${probePort}` })
   await ses.closeAllConnections()
-  for (const { url, text, parse } of SOURCES) {
-    try {
-      const res = await withTimeout(ses.fetch(url), 8000)
-      if (!res.ok) continue
-      const exit = parse(text ? await res.text() : await res.json())
-      if (exit) return { ...exit, countryCode: exit.countryCode.toUpperCase() }
-    } catch {
-      // Try the next source.
-    }
+  try {
+    return await Promise.any(
+      SOURCES.map(async ({ url, text, parse }) => {
+        const res = await withTimeout(ses.fetch(url), 4500)
+        if (!res.ok) throw new Error(`HTTP ${res.status}`)
+        const exit = parse(text ? await res.text() : await res.json())
+        if (!exit) throw new Error('unusable GeoIP response')
+        return { ...exit, countryCode: exit.countryCode.toUpperCase() }
+      })
+    )
+  } catch {
+    return undefined
   }
-  return undefined
 }
 
 import { lookup as dnsLookup } from 'node:dns/promises'

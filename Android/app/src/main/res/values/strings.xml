@@ -676,4 +676,17 @@
     <string name="status_connecting_badge">Connecting</string>
     <string name="status_ready">Ready</string>
     <string name="alert_dismiss">Dismiss</string>
+    <string name="warp_scanner_title">WARP Endpoint Scanner</string>
+    <string name="warp_scanner_hint">Scan clean UDP/WireGuard endpoints for Free WARP</string>
+    <string name="warp_scanner_applied_one">Active WARP endpoint set to %1$s</string>
+    <string name="cf_cdn_scanner_title">Cloudflare CDN IP Scanner</string>
+    <string name="cf_cdn_scanner_hint">Scan clean CDN edge IPs for Cloudflare-proxied configs</string>
+    <string name="scanner_active_value">Active</string>
+    <string name="scanner_clear_btn">Clear</string>
+    <string name="scanner_cleared">Custom endpoint cleared</string>
+    <string name="unit_ms">ms</string>
+    <string name="progress_warp_scanning_candidates">Scanning WARP endpoints (%1$s candidates)…</string>
+    <string name="progress_warp_found_candidates">Scanning WARP (%1$s found · best %2$s)…</string>
+    <string name="progress_warp_edge">Connecting to WARP edge %1$s…</string>
+    <string name="logs_auto_translate">Auto-translate</string>
 </resources>

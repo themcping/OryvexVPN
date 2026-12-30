@@ -31,7 +31,7 @@ export interface Release {
 function toRelease(r: GithubRelease): Release {
   const version = r.tag_name.replace(/^v/, '')
   const asset =
-    r.assets.find((a) => /^(OryvexVPN|Bridge)[ .]Setup.*\.exe$/i.test(a.name)) ??
+    r.assets.find((a) => /^(OryvexVPN|OryvexVPN)[ .]Setup.*\.exe$/i.test(a.name)) ??
     r.assets.find((a) => /\.exe$/i.test(a.name))
   return {
     version,

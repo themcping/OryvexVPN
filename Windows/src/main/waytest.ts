@@ -235,7 +235,7 @@ const middleOf = (times: number[]): number => [...times].sort((a, b) => a - b)[M
  * and stay for the tunnels inside them. Each one has to open blocked sites; speeds are measured one at a
  * time, or each would look slower, and not at all where it couldn't change the outcome. The best few are
  * then watched together. WARP, when it failed or was cut in that crowd, is tried once more with nothing
- * else running, the way connecting opens it. The winner is opened once more from nothing before Bridge
+ * else running, the way connecting opens it. The winner is opened once more from nothing before OryvexVPN
  * believes it.
  */
 export async function runWayTest(test: WayTest, host: WayTestHost): Promise<void> {
@@ -449,7 +449,7 @@ export async function runWayTest(test: WayTest, host: WayTestHost): Promise<void
     show()
   }
 
-  /** One way again with the whole line to itself. One that is cut is opened again at once, as Bridge does while connected. */
+  /** One way again with the whole line to itself. One that is cut is opened again at once, as OryvexVPN does while connected. */
   async function tryAlone(x: WayTry): Promise<void> {
     const { hops } = x
     host.log(`Full test: ${label(x)} ${x.state === 'cut' ? 'was cut' : 'failed'} while other ways were being tested, so it is tried once more alone`)

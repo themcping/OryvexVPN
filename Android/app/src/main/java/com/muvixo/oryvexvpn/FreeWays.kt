@@ -86,7 +86,7 @@ class FreeWays(private val context: Context, private val note: (String) -> Unit)
         val apart: String? = null,
         val progress: (Int, String) -> Unit = { _, _ -> },
         val cancelled: () -> Boolean,
-        val allowWarpFallback: Boolean = true,
+        val allowWarpFallback: Boolean = false,
     )
 
     /** The network's own API didn't answer, so there was no server to try. */
@@ -221,51 +221,66 @@ class FreeWays(private val context: Context, private val note: (String) -> Unit)
         }
     }
 
+    private fun isOperaRegionUnavailable(kind: WayKind, msg: String?): Boolean =
+        kind == WayKind.Opera && msg != null && (msg.contains("801") || msg.contains("No Available Proxies for Region", ignoreCase = true))
+
     fun openNetwork(kind: WayKind, location: String, o: Options): Opened {
         val canBootstrap = o.through == null && (WarpRunner.isAvailable(context) || installed(WayKind.Tor))
         try {
             return startNetwork(kind, location, o, null, patient = !canBootstrap)
         } catch (e: IOException) {
-            if (o.through != null || o.cancelled() || !canBootstrap) throw e
+            if (o.cancelled()) throw e
+            // Opera 801 (No Available Proxies for Region): retry once with automatic/nearest region before failing.
+            if (location.isNotEmpty() && isOperaRegionUnavailable(kind, e.message)) {
+                note("Opera VPN: region $location returned 801 (no proxies); retrying with automatic region")
+                try {
+                    return startNetwork(kind, "", o, null, patient = true)
+                } catch (autoErr: IOException) {
+                    if (o.cancelled() || o.through != null || !canBootstrap) throw autoErr
+                }
+            }
+            if (o.through != null || !canBootstrap) throw e
             val isSignIn = e is SignInFailed
-            // 1. Try fast local WARP first (Opera's API rejects Iranian IPs; WARP connects in seconds even where Tor is blocked).
-            if (WarpRunner.isAvailable(context)) {
-                note("${kind.label}: direct ${if (isSignIn) "sign-in" else "connection"} failed (${e.message}); bootstrapping via local WARP")
+            val targetLoc = if (location.isNotEmpty() && isOperaRegionUnavailable(kind, e.message)) "" else location
+            // 1. Lightweight API sign-in bootstrap via local WARP (--api-proxy only; the tunnel itself stays direct unless allowWarpFallback is true).
+            if ((isSignIn || o.allowWarpFallback) && WarpRunner.isAvailable(context)) {
+                note("${kind.label}: direct ${if (isSignIn) "sign-in" else "connection"} failed (${e.message}); bootstrapping API via local WARP")
                 val warp = openWarpBootstrap(kind.label, o.cancelled)
                 if (warp != null) {
                     if (isSignIn) {
-                        // First try signing in via WARP (--api-proxy) while connecting directly to servers for full speed.
                         try {
-                            val direct = startNetwork(kind, location, o, warp.port, patient = true)
+                            val direct = startNetwork(kind, targetLoc, o, warp.port, patient = true)
                             warp.stop()
                             return direct
                         } catch (directErr: IOException) {
-                            if (o.cancelled()) {
+                            if (o.cancelled() || !o.allowWarpFallback) {
                                 warp.stop()
                                 throw directErr
                             }
                             note("${kind.label}: direct servers unreachable after WARP sign-in (${directErr.message}); tunneling ${kind.label} through WARP")
                         }
                     }
-                    // Route full tunnel through WARP when proxy servers themselves are blocked on this ISP.
-                    return try {
-                        val inner = startNetwork(kind, location, o.copy(through = warp.port, inside = "warp-fallback"), null, patient = true)
-                        Opened(inner.port, check = { inner.alive && warp.alive }) {
-                            runCatching { inner.stop() }
-                            runCatching { warp.stop() }
+                    if (o.allowWarpFallback) {
+                        return try {
+                            val inner = startNetwork(kind, targetLoc, o.copy(through = warp.port, inside = "warp-fallback"), null, patient = true)
+                            Opened(inner.port, check = { inner.alive && warp.alive }) {
+                                runCatching { inner.stop() }
+                                runCatching { warp.stop() }
+                            }
+                        } catch (innerErr: IOException) {
+                            warp.stop()
+                            if (o.cancelled() || !isSignIn || !installed(WayKind.Tor)) throw innerErr
+                            note("${kind.label}: WARP bootstrap failed (${innerErr.message}); trying Tor sign-in")
+                            openNetworkViaTor(kind, targetLoc, o)
                         }
-                    } catch (innerErr: IOException) {
-                        warp.stop()
-                        if (o.cancelled() || !isSignIn || !installed(WayKind.Tor)) throw innerErr
-                        note("${kind.label}: WARP bootstrap failed (${innerErr.message}); trying Tor sign-in")
-                        openNetworkViaTor(kind, location, o)
                     }
+                    warp.stop()
                 }
             }
-            // 2. Fallback to Tor sign-in if WARP wasn't available.
+            // 2. Fallback to Tor API sign-in (--api-proxy only) if WARP wasn't available.
             if (isSignIn && installed(WayKind.Tor)) {
                 note("${kind.label}: signing in from this network gives no server (${e.message}), so OryvexVPN signs in through Tor")
-                return openNetworkViaTor(kind, location, o)
+                return openNetworkViaTor(kind, targetLoc, o)
             }
             throw e
         }
@@ -402,7 +417,7 @@ class FreeWays(private val context: Context, private val note: (String) -> Unit)
     }
 
     fun openLantern(location: String, o: Options): Opened {
-        if (o.through != null) return startLanternOnce(location, o)
+        if (o.through != null || !o.allowWarpFallback) return startLanternOnce(location, o)
         return try {
             startLanternOnce(location, o)
         } catch (e: IOException) {
@@ -738,9 +753,8 @@ class FreeWays(private val context: Context, private val note: (String) -> Unit)
                 is String -> reasons += r
             }
         }
-        // Automatic WARP fallback bootstrap: if direct/bridges/snowflake/meek all failed on a heavily filtered network,
-        // spin up a local WARP gateway (using Aether's cached gateway or built-in scanner) and bootstrap Tor through it.
-        if (!o.cancelled() && WarpRunner.isAvailable(context)) {
+        // Automatic WARP fallback bootstrap only when explicitly permitted (Pro/Auto relay).
+        if (!o.cancelled() && o.allowWarpFallback && WarpRunner.isAvailable(context)) {
             note("Tor: direct & bridge transports failed; bootstrapping Tor automatically through local WARP SOCKS5 fallback")
             val warp = WarpRunner(context, File(context.filesDir, "warp-tor-fallback.log"))
             try {

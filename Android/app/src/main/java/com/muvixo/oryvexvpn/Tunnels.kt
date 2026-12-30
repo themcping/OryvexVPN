@@ -53,7 +53,7 @@ class Tunnels(private val context: Context, private val log: File, private val a
     }
 
     /** Opens one tunnel: straight from this phone, or through the one on `through`. */
-    fun openHop(hop: Hop, through: Int?, inside: WayKind?, halt: () -> Boolean, say: (Int, String) -> Unit = { _, _ -> }, allowWarpFallback: Boolean = true): Opened {
+    fun openHop(hop: Hop, through: Int?, inside: WayKind?, halt: () -> Boolean, say: (Int, String) -> Unit = { _, _ -> }, allowWarpFallback: Boolean = false): Opened {
         if (!free.installed(hop.kind)) throw IOException("${hop.kind.label} isn't available on this phone")
         val loc = Ways.normalizeLocation(hop.kind, hop.location)
         val safeSay: (Int, String) -> Unit = { res, arg -> if (!halt() && !off()) say(res, arg) }
@@ -84,14 +84,15 @@ class Tunnels(private val context: Context, private val log: File, private val a
         if (selected == Ways.AUTO_FREE) return auto(store, onDied)
         val kind = Ways.kindOf(selected)
         val hops = if (kind == null) store.chain else listOf(Hop(kind, store.placeOf(kind)))
-        val relay = if (kind == null) Relay.NONE else store.relayOf(kind)
+        // When Pro mode is OFF, every free Way connects directly without silently jumping into WARP/Lantern or other relays.
+        val relay = if (kind == null || !store.pro) Relay.NONE else store.relayOf(kind)
         return when {
             hops.isEmpty() -> throw IOException("no way chosen")
             relay.server != null && kind != null -> viaServer(relay.server, hops[0], store)
             relay.kind != null && Ways.canNest(relay.kind, hops[0].kind) -> nested(listOf(Hop(relay.kind, relay.location)) + inside(hops[0]), true)
             hops.size > 1 -> nested(hops, false)
-            kind == WayKind.Warp -> warp(store.warpLocation, relay.none, onDied)
-            kind in Ways.STRAIGHT_UNLESS_CHOSEN || relay.none -> nested(hops, false)
+            kind == WayKind.Warp -> warp(store.warpLocation, ownLineOnly = !store.pro || relay.none, onDied = onDied)
+            !store.pro || kind in Ways.STRAIGHT_UNLESS_CHOSEN || relay.none -> nested(hops, false)
             else -> relayed(hops[0])
         }
     }
@@ -385,8 +386,8 @@ class Tunnels(private val context: Context, private val log: File, private val a
                 if (retried != null) return retried
             }
         }
-        if (location == Warp.IRAN) {
-            throw failure ?: IOException("Free WARP (Iran) could not connect directly right now. Try Fastest or another country.")
+        if (ownLineOnly || location == Warp.IRAN) {
+            throw failure ?: WarpException(R.string.warp_no_way, "Free WARP could not connect directly on this network")
         }
         note("Free WARP: trying WARP through another free way")
         return try {

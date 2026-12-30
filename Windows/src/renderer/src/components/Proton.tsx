@@ -52,7 +52,7 @@ function protonWhy(step: Extract<ProtonStep, { state: 'failed' }>): string {
     case 5005:
       return t("Proton didn't accept this app right now. Try again later.")
     case -1:
-      return t("None of Bridge's ways reached Proton from this network.")
+      return t("None of OryvexVPN's ways reached Proton from this network.")
     case -2:
       return t('Signing in took too long. Try again.')
     default:

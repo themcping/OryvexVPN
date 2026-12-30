@@ -1,6 +1,7 @@
 import { OryvexThemePicker } from '../components/OryvexThemePicker'
 import { AdvancedConnectionCard } from '../components/AdvancedConnectionCard'
 import { useEffect, useState, type ReactNode } from 'react'
+import { createPortal } from 'react-dom'
 import { LoaderCircle, RefreshCw, Send } from 'lucide-react'
 import { openTelegram } from '@/components/TelegramInvite'
 import type { Settings, UpdateStatus } from '../../../shared/types'
@@ -22,6 +23,22 @@ export function SettingsPage({ state, status, update, run }: PageProps) {
 
   const lan = status.state === 'running' ? status.lan : undefined
   const dirty = JSON.stringify(draft) !== JSON.stringify(state.settings)
+  const [barMounted, setBarMounted] = useState(dirty)
+  const [barClosing, setBarClosing] = useState(false)
+  useEffect(() => {
+    if (dirty) {
+      setBarMounted(true)
+      setBarClosing(false)
+      return
+    }
+    if (!barMounted) return
+    setBarClosing(true)
+    const timer = window.setTimeout(() => {
+      setBarMounted(false)
+      setBarClosing(false)
+    }, 180)
+    return () => window.clearTimeout(timer)
+  }, [dirty, barMounted])
   const set = <K extends keyof Settings>(k: K, v: Settings[K]) => setDraft((d) => ({ ...d, [k]: v }))
   const [mirrorSyncing, setMirrorSyncing] = useState(false)
   const [mirrorInfo, setMirrorInfo] = useState<string>('')
@@ -348,16 +365,21 @@ export function SettingsPage({ state, status, update, run }: PageProps) {
         </Card>
       </div>
 
-      {dirty && (
-        <div className="animate-page-in fixed bottom-14 left-1/2 z-40 flex -translate-x-1/2 items-center gap-4 rounded-full border border-border bg-[#131B2E] px-5 py-2.5 shadow-[0_14px_34px_rgba(0,0,0,0.55)]">
-          <span className="text-sm">{t('You have unsaved changes')}</span>
-          <Button variant="ghost" size="sm" onClick={() => setDraft(state.settings)}>
-            {t('Discard')}
-          </Button>
-          <Button size="sm" onClick={() => run(() => api.updateSettings(draft), () => t('Settings saved'))}>
-            {t('Save changes')}
-          </Button>
-        </div>
+      {barMounted && typeof document !== 'undefined' && createPortal(
+        <div className="pointer-events-none fixed inset-x-0 bottom-5 z-50 flex justify-center px-4">
+          <div
+            className={`pointer-events-auto flex items-center gap-3.5 rounded-full border border-border/90 bg-[#111827]/95 px-5 py-2.5 backdrop-blur-md shadow-[0_16px_40px_rgba(0,0,0,0.62)] ${barClosing ? 'oryvex-savebar-exit' : 'oryvex-savebar-enter'}`}
+          >
+            <span className="text-sm font-medium text-foreground">{t('You have unsaved changes')}</span>
+            <Button variant="ghost" size="sm" onClick={() => setDraft(state.settings)}>
+              {t('Discard')}
+            </Button>
+            <Button size="sm" onClick={() => run(() => api.updateSettings(draft), () => t('Settings saved'))}>
+              {t('Save changes')}
+            </Button>
+          </div>
+        </div>,
+        document.body
       )}
     </div>
   )
