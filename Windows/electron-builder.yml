@@ -59,9 +59,9 @@ nsis:
   runAfterFinish: true
   deleteAppDataOnUninstall: false
   displayLanguageSelector: true
+  # Note: NSIS 3.0.4.1 in electron-builder maps fa_IR -> Persian.nlf which does not exist (NSIS uses Farsi.nlf).
   installerLanguages:
     - en_US
-    - fa_IR
     - ru_RU
     - zh_CN
   installerIcon: ../Assets/icons/windows/app_icon.ico
