@@ -20,6 +20,17 @@ on:
           - all
           - android
           - windows
+      prerelease:
+        description: 'Mark as Pre-release'
+        required: false
+        default: false
+        type: boolean
+
+permissions:
+  contents: write
+
+concurrency:
+  group: oryvex-release-${{ github.ref }}
   cancel-in-progress: true
 
 env:
