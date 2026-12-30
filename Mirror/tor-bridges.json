@@ -25,12 +25,12 @@
         "type": "obfs4",
         "source": "bridgedb",
         "bridge_strings": [
-          "obfs4 91.59.231.171:9999 7A8172190F271D426C575F52CE5BFE6FD33458A3 cert=dmAnRfInFLfDPANjOEZIR1K0/AgboUoiKunyn4BOq2jUC8EQXuVtImQLftcbAs3r17VTew iat-mode=0",
-          "obfs4 86.235.152.106:8443 9DE487B5823138DECFE01182F8BB940844687C65 cert=J+rWX/Xu8Epf2es6EmpSwmNkuqf1Ij+WMFnWDT3UetX5ekVSAmSF+N2+NWARVjU7nn0pcw iat-mode=0"
+          "obfs4 45.86.86.229:8443 BA082BE2F93F034C56BBAFC4B07778A153718724 cert=Xs1MjcnOnJgykIiBz1mHbrAE82XILmiWth5x6L2sA9LsP/sewKpztqN/EeXBjvTtdZ0dXQ iat-mode=0",
+          "obfs4 78.46.188.239:37356 5A2D2F4158D0453E00C7C176978D3F41D69C45DB cert=3c0SwxpOisbohNxEc4tb875RVW8eOu1opRTVXJhafaKA/PNNtI7ElQIVOVZg1AdL5bxGCw iat-mode=0"
         ]
       }
     }
   ],
   "country": "ir",
-  "updatedAt": "2026-12-30T21:56:49Z"
+  "updatedAt": "2026-12-30T23:30:31Z"
 }

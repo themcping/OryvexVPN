@@ -1,8 +1,18 @@
 {
-  "updatedAt": "2026-12-30T21:56:46Z",
+  "updatedAt": "2026-12-30T23:30:28Z",
   "engine": "vpngate",
-  "serverCount": 95,
+  "serverCount": 99,
   "places": [
+    {
+      "code": "CA",
+      "country": "CA",
+      "name": "Canada"
+    },
+    {
+      "code": "IN",
+      "country": "IN",
+      "name": "India"
+    },
     {
       "code": "JP",
       "country": "JP",
@@ -14,9 +24,9 @@
       "name": "Korea Republic of"
     },
     {
-      "code": "NZ",
-      "country": "NZ",
-      "name": "New Zealand"
+      "code": "NL",
+      "country": "NL",
+      "name": "Netherlands"
     },
     {
       "code": "RO",
@@ -29,6 +39,11 @@
       "name": "Thailand"
     },
     {
+      "code": "UA",
+      "country": "UA",
+      "name": "Ukraine"
+    },
+    {
       "code": "GB",
       "country": "GB",
       "name": "United Kingdom"
@@ -37,6 +52,11 @@
       "code": "US",
       "country": "US",
       "name": "United States"
+    },
+    {
+      "code": "VN",
+      "country": "VN",
+      "name": "Viet Nam"
     }
   ]
 }

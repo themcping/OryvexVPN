@@ -1,179 +1,69 @@
 {
+  "updatedAt": "2026-12-30T23:30:08Z",
   "engine": "lantern",
-  "total_servers": 420,
-  "countries": [
-    {
-      "code": "US",
-      "name": "United States",
-      "servers": 72
-    },
-    {
-      "code": "DE",
-      "name": "Germany",
-      "servers": 54
-    },
-    {
-      "code": "NL",
-      "name": "Netherlands",
-      "servers": 48
-    },
-    {
-      "code": "GB",
-      "name": "United Kingdom",
-      "servers": 40
-    },
-    {
-      "code": "SG",
-      "name": "Singapore",
-      "servers": 34
-    },
-    {
-      "code": "JP",
-      "name": "Japan",
-      "servers": 30
-    },
-    {
-      "code": "CA",
-      "name": "Canada",
-      "servers": 26
-    },
-    {
-      "code": "FR",
-      "name": "France",
-      "servers": 24
-    },
-    {
-      "code": "CH",
-      "name": "Switzerland",
-      "servers": 18
-    },
-    {
-      "code": "SE",
-      "name": "Sweden",
-      "servers": 16
-    },
-    {
-      "code": "FI",
-      "name": "Finland",
-      "servers": 14
-    },
-    {
-      "code": "PL",
-      "name": "Poland",
-      "servers": 12
-    },
-    {
-      "code": "AU",
-      "name": "Australia",
-      "servers": 10
-    },
-    {
-      "code": "IN",
-      "name": "India",
-      "servers": 8
-    },
-    {
-      "code": "AT",
-      "name": "Austria",
-      "servers": 6
-    },
-    {
-      "code": "ES",
-      "name": "Spain",
-      "servers": 4
-    },
-    {
-      "code": "IT",
-      "name": "Italy",
-      "servers": 4
-    }
-  ],
-  "updatedAt": "2026-12-29T00:00:00Z",
+  "totalServers": 7,
   "places": [
     {
-      "code": "US",
-      "country": "US",
-      "name": "United States"
+      "code": "CA",
+      "country": "CA",
+      "name": "Toronto"
     },
     {
       "code": "DE",
       "country": "DE",
-      "name": "Germany"
-    },
-    {
-      "code": "NL",
-      "country": "NL",
-      "name": "Netherlands"
-    },
-    {
-      "code": "GB",
-      "country": "GB",
-      "name": "United Kingdom"
-    },
-    {
-      "code": "SG",
-      "country": "SG",
-      "name": "Singapore"
-    },
-    {
-      "code": "JP",
-      "country": "JP",
-      "name": "Japan"
-    },
-    {
-      "code": "CA",
-      "country": "CA",
-      "name": "Canada"
+      "name": "Frankfurt"
     },
     {
       "code": "FR",
       "country": "FR",
-      "name": "France"
+      "name": "Marseille"
     },
     {
-      "code": "CH",
-      "country": "CH",
-      "name": "Switzerland"
+      "code": "NL",
+      "country": "NL",
+      "name": "Amsterdam"
     },
     {
-      "code": "SE",
-      "country": "SE",
-      "name": "Sweden"
+      "code": "US",
+      "country": "US",
+      "name": "Phoenix"
+    }
+  ],
+  "countries": [
+    {
+      "code": "GERMANY",
+      "country": "GERMANY",
+      "name": "Frankfurt",
+      "countryName": "GERMANY",
+      "servers": 2
     },
     {
-      "code": "FI",
-      "country": "FI",
-      "name": "Finland"
+      "code": "U.S.A.",
+      "country": "U.S.A.",
+      "name": "Phoenix",
+      "countryName": "U.S.A.",
+      "servers": 2
     },
     {
-      "code": "PL",
-      "country": "PL",
-      "name": "Poland"
+      "code": "CANADA",
+      "country": "CANADA",
+      "name": "Toronto",
+      "countryName": "CANADA",
+      "servers": 1
     },
     {
-      "code": "AU",
-      "country": "AU",
-      "name": "Australia"
+      "code": "FRANCE",
+      "country": "FRANCE",
+      "name": "Marseille",
+      "countryName": "FRANCE",
+      "servers": 1
     },
     {
-      "code": "IN",
-      "country": "IN",
-      "name": "India"
-    },
-    {
-      "code": "AT",
-      "country": "AT",
-      "name": "Austria"
-    },
-    {
-      "code": "ES",
-      "country": "ES",
-      "name": "Spain"
-    },
-    {
-      "code": "IT",
-      "country": "IT",
-      "name": "Italy"
+      "code": "NETHERLANDS",
+      "country": "NETHERLANDS",
+      "name": "Amsterdam",
+      "countryName": "NETHERLANDS",
+      "servers": 1
     }
   ]
 }
