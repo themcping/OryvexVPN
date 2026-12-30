@@ -77,7 +77,11 @@ class FoxTest {
         assertEquals("socks", fox.getString("type"))
         assertEquals(10810, fox.getInt("server_port"))
         assertEquals(BoxConfig.FOX_TAG, outbounds.getValue("proxy").getString("default"))
-        val auto = outbounds.getValue(AUTO).getJSONArray("outbounds")
+        // Auto urltest is only built when AUTO is selected, so Fox never triggers background server pings.
+        assertFalse(AUTO in outbounds)
+        val autoOutbounds = JSONObject(BoxConfig.build(input(AUTO, null)).json).getJSONArray("outbounds")
+            .let { a -> (0 until a.length()).map { a.getJSONObject(it) } }.associateBy { it.getString("tag") }
+        val auto = autoOutbounds.getValue(AUTO).getJSONArray("outbounds")
         assertFalse((0 until auto.length()).any { auto.getString(it) == BoxConfig.FOX_TAG })
         assertFalse(JSONObject(BoxConfig.build(input("id0", null)).json).toString().contains("\"tag\":\"firefox\""))
     }

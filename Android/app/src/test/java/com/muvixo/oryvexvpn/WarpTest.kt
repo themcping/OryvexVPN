@@ -134,7 +134,7 @@ class WarpTest {
         assertNull(Warp.psiphonRegion(Warp.ANY))
         assertNull(Warp.psiphonRegion(Warp.IRAN))
         assertEquals("JP", Warp.psiphonRegion("JP"))
-        assertEquals(listOf("", "auto", "IR") + Warp.FULL_SPEED_REGIONS.map { Warp.FULL_SPEED + it } + Warp.PSIPHON_REGIONS, Warp.LOCATIONS)
+        assertEquals(listOf("", "auto") + Warp.FULL_SPEED_REGIONS.map { Warp.FULL_SPEED + it } + Warp.PSIPHON_REGIONS, Warp.LOCATIONS)
         // Something this version doesn't offer is Fastest.
         assertEquals(Warp.FASTEST, Warp.location(null))
         assertEquals(Warp.FASTEST, Warp.location("XX"))
