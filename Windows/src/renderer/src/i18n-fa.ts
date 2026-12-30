@@ -75,8 +75,8 @@ export const fa: Record<string, string> = {
   'Connecting to Lantern': 'در حال اتصال به Lantern',
   'Servers that volunteers around the world lend for free, mostly in Japan and Korea. No account; calls and games work too.':
     'سرورهایی که داوطلب‌ها در سراسر دنیا رایگان در اختیار می‌گذارند، بیشتر در ژاپن و کره. بدون حساب؛ تماس و بازی هم کار می‌کند.',
-  "VPN Gate is a research project of the University of Tsukuba in Japan: volunteers run its servers on their own internet. Bridge tries many at once, keeps the fastest and moves to the next when one stops; inside another tunnel it uses the ones that work over TCP. Each server belongs to a volunteer, who may keep a record of who connected and when: don't use it for anything private. Not made or endorsed by the VPN Gate project.":
-    'VPN Gate یک پروژه‌ی پژوهشی دانشگاه تسوکوبا در ژاپن است: داوطلب‌ها سرورهایش را روی اینترنت خودشان راه می‌اندازند. Bridge چندتا را هم‌زمان امتحان می‌کند، سریع‌ترین را نگه می‌دارد و اگر یکی قطع شد سراغ بعدی می‌رود؛ داخل یک تونل دیگر از سرورهایی استفاده می‌کند که روی TCP کار می‌کنند. هر سرور مال یک داوطلب است که ممکن است ثبت کند چه کسی و کی وصل شده: برای کارهای خصوصی از آن استفاده نکنید. ساخته یا تأییدشده‌ی پروژه‌ی VPN Gate نیست.',
+  "VPN Gate is a research project of the University of Tsukuba in Japan: volunteers run its servers on their own internet. OryvexVPN tries many at once, keeps the fastest and moves to the next when one stops; inside another tunnel it uses the ones that work over TCP. Each server belongs to a volunteer, who may keep a record of who connected and when: don't use it for anything private. Not made or endorsed by the VPN Gate project.":
+    'VPN Gate یک پروژه‌ی پژوهشی دانشگاه تسوکوبا در ژاپن است: داوطلب‌ها سرورهایش را روی اینترنت خودشان راه می‌اندازند. OryvexVPN چندتا را هم‌زمان امتحان می‌کند، سریع‌ترین را نگه می‌دارد و اگر یکی قطع شد سراغ بعدی می‌رود؛ داخل یک تونل دیگر از سرورهایی استفاده می‌کند که روی TCP کار می‌کنند. هر سرور مال یک داوطلب است که ممکن است ثبت کند چه کسی و کی وصل شده: برای کارهای خصوصی از آن استفاده نکنید. ساخته یا تأییدشده‌ی پروژه‌ی VPN Gate نیست.',
   "Bridge signs in as a guest, as the Opera browser does, tries every server and keeps the fastest; if one fails, the next takes over. If Opera's sign-in is blocked on your network, Bridge signs in through Tor. Not made or endorsed by Opera, which may stop it working at any time.":
     'OryvexVPN مثل خود مرورگر Opera به‌صورت مهمان وارد می‌شود، همه‌ی سرورها را امتحان می‌کند و سریع‌ترین را نگه می‌دارد؛ اگر یکی از کار بیفتد، بعدی جایش را می‌گیرد. اگر ورود Opera روی شبکه‌ی شما مسدود باشد، OryvexVPN از راه Tor وارد می‌شود. این کار ساخته یا تأییدشده‌ی Opera نیست و ممکن است هر وقت جلویش را بگیرد.',
   "The free locations of VeePN's browser extension. Bridge tries every server and keeps the fastest. If VeePN's sign-in is blocked on your network, Bridge signs in through Tor. Not made or endorsed by VeePN, which may stop it working at any time.":
@@ -1233,4 +1233,27 @@ export const fa: Record<string, string> = {
   'Updating to OryvexVPN {version}… {pct}%': 'در حال به‌روزرسانی به OryvexVPN {version}… {pct}%',
   'OryvexVPN {version} is available: install and restart': 'نسخه‌ی {version} اوریوکس آماده است: نصب و راه‌اندازی مجدد',
   'Installing, OryvexVPN will reopen…': 'در حال نصب؛ OryvexVPN دوباره باز می‌شود…',
+
+  Ready: 'آماده',
+  'Changes reconnect OryvexVPN if it\'s connected.': 'تغییرات در صورت اتصال، OryvexVPN را دوباره وصل می‌کنند.',
+  'OryvexVPN talks to the Discord app on this PC only; nothing is sent anywhere else.': 'OryvexVPN فقط با برنامه Discord روی همین کامپیوتر ارتباط می‌گیرد و چیزی به جای دیگری ارسال نمی‌شود.',
+  'Tests every server when OryvexVPN starts, after subscription updates and every 10 minutes. Uses a little traffic on each server.': 'هنگام اجرای OryvexVPN، بعد از به‌روزرسانی اشتراک و هر ۱۰ دقیقه، سرورها را تست می‌کند.',
+  'Blocks DNS outside OryvexVPN\'s adapter to stop leaks and censored answers. Turn it off if another VPN or game tool is open.': 'برای جلوگیری از نشت DNS، درخواست‌های خارج از آداپتور OryvexVPN را مسدود می‌کند.',
+  'OryvexVPN {version} is available. Installing closes OryvexVPN for a moment and opens it again; your servers and settings stay.': 'نسخه {version} اوریوکس آماده است. با نصب، برنامه لحظه‌ای بسته و دوباره باز می‌شود و سرورها و تنظیمات شما حفظ می‌شوند.',
+  'Downloading OryvexVPN {version}… {pct}%': 'در حال دانلود OryvexVPN {version}… {pct}٪',
+  'Installing; OryvexVPN will reopen by itself.': 'در حال نصب؛ OryvexVPN به‌طور خودکار دوباره باز می‌شود.',
+  'Cloudflared Remote Share (RS- Invite)': 'اشتراک‌گذاری راه دور با Cloudflared (کد دعوت RS-)',
+  'Host Mode (Share VPN)': 'حالت میزبان (اشتراک VPN)',
+  'Guest Mode (Connect via RS- Code)': 'حالت مهمان (اتصال با کد RS-)',
+  'Generate RS- Invite Code': 'ساخت کد دعوت RS-',
+  'Paste RS- Invite Code': 'کد دعوت RS- را وارد کنید',
+  'Optional Cloudflare Clean IP': 'آی‌پی تمیز Cloudflare (اختیاری)',
+  'Scanning for a working WARP gateway…': 'در حال اسکن برای یافتن دروازه سالم WARP…',
+  'Copied': 'کپی شد',
+
+  'Encrypted ClientHello (ECH)': 'رمزنگاری ClientHello (ECH)',
+  'IP Stack': 'استک IP',
+  'Dual Stack': 'دوگانه (Dual)',
+  'Obfuscation Profile (Noize)': 'پروفایل مبهم‌سازی (Noize)',
+  'Off': 'خاموش',
 }

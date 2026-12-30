@@ -35,9 +35,9 @@ class Tunnels(private val context: Context, private val log: File, private val a
 
     fun stop() {
         stopped = true
-        for (r in runners) r.stop()
-        for (o in open) o.stop()
-        free.stop()
+        for (r in runners) runCatching { r.stop() }
+        for (o in open) runCatching { o.stop() }
+        runCatching { free.stop() }
         runners.clear()
         open.clear()
     }
@@ -55,14 +55,16 @@ class Tunnels(private val context: Context, private val log: File, private val a
     /** Opens one tunnel: straight from this phone, or through the one on `through`. */
     fun openHop(hop: Hop, through: Int?, inside: WayKind?, halt: () -> Boolean, say: (Int, String) -> Unit = { _, _ -> }): Opened {
         if (!free.installed(hop.kind)) throw IOException("${hop.kind.label} isn't available on this phone")
-        val o = FreeWays.Options(through, inside?.id, apart, say, halt)
+        val loc = Ways.normalizeLocation(hop.kind, hop.location)
+        val safeSay: (Int, String) -> Unit = { res, arg -> if (!halt() && !off()) say(res, arg) }
+        val o = FreeWays.Options(through, inside?.id, apart, safeSay, halt)
         val opened = when (hop.kind) {
-            WayKind.Opera, WayKind.VeePN, WayKind.OneVPN, WayKind.VpnGate -> free.openNetwork(hop.kind, hop.location, o)
-            WayKind.Tor -> free.openTor(hop.location, o)
-            WayKind.Lantern -> free.openLantern(hop.location, o)
-            WayKind.Proton -> free.openProton(hop.location, o)
-            WayKind.Firefox -> FoxCore.get(context).let { core -> Opened(core.connect(hop.location, through) { halt() }) { core.disconnect() } }
-            WayKind.Psiphon -> runner().openPsiphon(hop.location, through, listOfNotNull(apart, inside?.id).joinToString("-").ifEmpty { null }, halt)
+            WayKind.Opera, WayKind.VeePN, WayKind.OneVPN, WayKind.VpnGate -> free.openNetwork(hop.kind, loc, o)
+            WayKind.Tor -> free.openTor(loc, o)
+            WayKind.Lantern -> free.openLantern(loc, o)
+            WayKind.Proton -> free.openProton(loc, o)
+            WayKind.Firefox -> FoxCore.get(context).let { core -> Opened(core.connect(loc, through) { halt() }) { core.disconnect() } }
+            WayKind.Psiphon -> runner().openPsiphon(loc, through, listOfNotNull(apart, inside?.id).joinToString("-").ifEmpty { null }, halt)
             WayKind.Warp -> if (through != null) runner().openInside(through, halt) else runner().openApart(halt)
         }
         open += opened
@@ -151,7 +153,12 @@ class Tunnels(private val context: Context, private val log: File, private val a
             val name = hop.kind.label
             val around = before?.kind?.label
             note("Connecting to $name${if (hop.location.isNotEmpty()) " (${hop.location})" else ""}${around?.let { " through $it" } ?: ""}")
-            progress(if (around != null) Step(R.string.progress_through, listOf(name, around), hops) else Step(R.string.progress_to, listOf(name), hops))
+            val step = when {
+                around != null -> Step(R.string.progress_through, listOf(name, around), hops)
+                hops.size > 1 -> Step(R.string.progress_through, listOf(hops.last().kind.label, name), hops)
+                else -> Step(R.string.progress_to, listOf(name), hops)
+            }
+            if (!off()) progress(step)
             val opened = try {
                 openHop(hop, outer?.port, before?.kind, off) { res, arg -> progress(Step(res, listOf(arg), hops)) }
             } catch (e: IOException) {
@@ -253,7 +260,7 @@ class Tunnels(private val context: Context, private val log: File, private val a
             if (halt()) break
             val trying = if (relay == null) listOf(hop) else listOf(Hop(relay), hop)
             if (i > 0) note("$name: ${called(before)} doesn't answer, so Bridge tries ${called(relay)}")
-            progress(if (relay == null) Step(R.string.progress_to, listOf(name), trying) else Step(if (i > 0) R.string.progress_switch_relay else R.string.progress_through, listOf(name, relay.label), trying))
+            if (!halt()) progress(if (relay == null) Step(R.string.progress_to, listOf(name), trying) else Step(if (i > 0) R.string.progress_switch_relay else R.string.progress_through, listOf(name, relay.label), trying))
             before = relay
             val one = Thread {
                 attempt(relay)
@@ -324,7 +331,8 @@ class Tunnels(private val context: Context, private val log: File, private val a
      */
     private fun warp(location: String, ownLineOnly: Boolean, onDied: () -> Unit): Result {
         val runner = runner()
-        val hops = listOf(Hop(WayKind.Warp))
+        val warpLocCode = if (location == Warp.IRAN) "IR" else ""
+        val hops = listOf(Hop(WayKind.Warp, warpLocCode))
         val say = { res: Int -> progress(Step(res, hops = if (Warp.usesPsiphon(location)) hops + Hop(WayKind.Psiphon, Warp.psiphonRegion(location).orEmpty()) else hops)) }
         val plain = location == Warp.FASTEST || location == Warp.IRAN
         if (!plain || ownLineOnly) {
@@ -367,9 +375,19 @@ class Tunnels(private val context: Context, private val log: File, private val a
             if (off()) throw IOException("cancelled")
             if (r != null) return r
         }
+        // Automatic fallback endpoint scan: triggered ONLY when active/cached WARP endpoint failed or carried no traffic.
+        if (!off()) {
+            note("Free WARP: primary endpoint unhealthy/timed out; running automatic background endpoint scan")
+            val scanned = CfScanner.quickScanSync(mode = "warp", port = 2408, maxIps = 18, timeoutMs = 1300)
+            if (scanned != null && !off()) {
+                note("Free WARP: automatic fallback scanner found healthy edge ${scanned.ip}:${scanned.port} (${scanned.rttMs} ms); retrying direct WARP")
+                val retried = own()
+                if (retried != null) return retried
+            }
+        }
         note("Free WARP: trying WARP through another free way")
         return try {
-            relayed(Hop(WayKind.Warp), skipOwn = true)
+            relayed(Hop(WayKind.Warp, warpLocCode), skipOwn = true)
         } catch (e: IOException) {
             if (off()) throw e
             note("Free WARP: ${e.message}")

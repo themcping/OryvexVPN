@@ -444,7 +444,7 @@ fun ConnectKey(
             ) {
                 Box(Modifier.size((6 * k).dp).clip(CircleShape).background(if (on) Color.White else statusColor))
                 Text(
-                    text = if (on) "VPN ON" else if (busy) "SYNC" else "READY",
+                    text = if (on) (if (com.muvixo.oryvexvpn.PersianDigits.isPersian()) "متصل" else "PROTECTED") else if (busy) (if (com.muvixo.oryvexvpn.PersianDigits.isPersian()) "در حال اتصال" else "CONNECTING") else (if (com.muvixo.oryvexvpn.PersianDigits.isPersian()) "آماده" else "READY"),
                     style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold, fontSize = (10 * k).sp),
                     color = if (on) Color.White else Color(0xFF94A3B8),
                     maxLines = 1,

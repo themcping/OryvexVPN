@@ -1,3 +1,6 @@
+import { randomUUID } from 'node:crypto'
+import { encodeRsInvite, decodeRsInvite, buildGuestVlessUri } from './remoteShareCrypto'
+export { encodeRsInvite, decodeRsInvite, buildGuestVlessUri }
 import { spawn, type ChildProcess } from 'node:child_process'
 import { randomBytes } from 'node:crypto'
 import { EventEmitter } from 'node:events'

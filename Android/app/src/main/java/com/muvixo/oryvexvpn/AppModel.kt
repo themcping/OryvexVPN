@@ -1035,11 +1035,12 @@ class AppModel(context: Context) {
 
     /** Where a way leaves from. Free WARP's and Firefox VPN's have their own functions, which also put them in use. */
     fun changePlace(kind: WayKind, location: String) {
-        if (kind == WayKind.Warp) return changeWarpLocation(location)
-        if (kind == WayKind.Firefox) return changeFoxLocation(location)
-        if (location == placeOf(kind)) return
-        store.setPlace(kind, location)
-        wayPlaces = wayPlaces + (kind to location)
+        val canonical = Ways.normalizeLocation(kind, location)
+        if (kind == WayKind.Warp) return changeWarpLocation(canonical)
+        if (kind == WayKind.Firefox) return changeFoxLocation(canonical)
+        if (canonical == placeOf(kind)) return
+        store.setPlace(kind, canonical)
+        wayPlaces = wayPlaces + (kind to canonical)
         wayChanged(kind)
     }
 
@@ -1089,6 +1090,10 @@ class AppModel(context: Context) {
     fun changePro(on: Boolean) {
         store.pro = on
         pro = on
+        if (!on && selected == Ways.CHAIN) {
+            val fallback = chain.lastOrNull()?.kind?.let { Ways.idOf(it) } ?: Warp.ID
+            pickWay(fallback)
+        }
     }
 
     /** Asks VeePN, VPN Gate or Lantern for its locations, when they aren't known yet. */

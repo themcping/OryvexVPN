@@ -195,6 +195,12 @@ jobs:
           cache: false
       - name: Build Go free-network cores
         run: bash scripts/ci/get-free.sh
+      - name: Pre-bootstrap Tor bridges & geoip bundle (Android)
+        run: |
+          mkdir -p app/src/main/assets/tor
+          curl -fsSL --max-time 25 -o app/src/main/assets/tor/geoip "https://gitlab.torproject.org/tpo/core/tor/-/raw/main/src/config/geoip" || true
+          curl -fsSL --max-time 25 -o app/src/main/assets/tor/bridges-prebuilt.txt "https://raw.githubusercontent.com/TheMcPing/OryvexVPN/main/Mirror/tor-bridges.txt" || true
+          ls -lh app/src/main/assets/tor/ || true
 
       - name: Restore & place Lantern core
         uses: actions/cache/restore@v4
@@ -367,6 +373,11 @@ jobs:
       - name: Fetch and build native cores (fetch-core)
         if: steps.core-cache.outputs.cache-hit != 'true'
         run: npm run fetch-core
+      - name: Pre-bootstrap Tor bridges & geoip bundle (Windows)
+        run: |
+          New-Item -ItemType Directory -Force -Path resources/tor | Out-Null
+          try { Invoke-WebRequest -Uri "https://gitlab.torproject.org/tpo/core/tor/-/raw/main/src/config/geoip" -OutFile "resources/tor/geoip" -TimeoutSec 25 } catch { Write-Host "geoip fetch skipped" }
+          try { Invoke-WebRequest -Uri "https://raw.githubusercontent.com/TheMcPing/OryvexVPN/main/Mirror/tor-bridges.txt" -OutFile "resources/tor/bridges-prebuilt.txt" -TimeoutSec 25 } catch { Write-Host "bridges fetch skipped" }
       - name: Verify all required runtime resources exist
         run: node scripts/check-resources.mjs
       - name: Build Electron app and Windows Setup installer

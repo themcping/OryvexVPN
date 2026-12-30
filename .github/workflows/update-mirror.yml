@@ -185,6 +185,10 @@ jobs:
               with open(p, encoding="utf-8") as f:
                   json.load(f)
               print("Valid JSON:", p)
+          with open("Mirror/psiphon-countries.json", encoding="utf-8") as pf:
+              pdata = json.load(pf)
+              assert len(pdata.get("places", [])) >= 40, f"Expected >=40 Psiphon countries, got {len(pdata.get('places', []))}"
+              print(f"Verified Psiphon catalog: {len(pdata['places'])} countries")
           PY
 
       - name: Stage live-feed files (excluding SNI & configs handled by dedicated jobs)
@@ -244,6 +248,6 @@ jobs:
       - name: Purge jsDelivr CDN cache for Mirror files
         continue-on-error: true
         run: |
-          for f in clean.txt cloudflare.txt warp.txt stats.json sni.txt mirror-manifest.json lantern-countries.json lantern-servers.json opera-servers.json veepn-servers.json onevpn-servers.json vpngate-places.json tor-bridges.json; do
+          for f in clean.txt cloudflare.txt warp.txt stats.json sni.txt mirror-manifest.json psiphon-countries.json lantern-countries.json lantern-servers.json opera-servers.json veepn-servers.json onevpn-servers.json vpngate-places.json tor-bridges.json; do
             [ -f "Mirror/$f" ] && curl -fsS "https://purge.jsdelivr.net/gh/${{ github.repository }}@main/Mirror/${f}" || true
           done

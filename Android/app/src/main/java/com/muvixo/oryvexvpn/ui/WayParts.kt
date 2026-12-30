@@ -390,7 +390,8 @@ fun ConnectionPath(model: AppModel, onPick: (WayPick) -> Unit) {
                 else if (kind !in Ways.STRAIGHT_UNLESS_CHOSEN && relay?.none != true) Icon(Icons.Sparkles, null, Modifier.size(16.dp), tint = Oryvex.brand) else DirectionalIcon(Icons.ArrowRight, null, Modifier.size(16.dp))
             }
         }
-        hops.forEachIndexed { i, hop ->
+        val visibleHops = if (!model.pro && relayed && hops.size > 1) listOf(hops.last()) else hops
+        visibleHops.forEachIndexed { i, hop ->
             PathLine(starting, model.running, Modifier.weight(1f))
             val pick = if (!model.pro || model.selected == Ways.AUTO_FREE) null else if (kind == null) WayPick.Part(i) else if (relayed && i == 0) WayPick.RelayFor(kind) else null
             Node((if (pick != null) Modifier.clickable { onPick(pick) } else Modifier).semantics { contentDescription = hop.kind.label }, pickable = pick != null) { WayMark(hop.kind, 20.dp) }

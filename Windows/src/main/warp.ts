@@ -493,7 +493,12 @@ const METHOD_ARGS: Record<WarpMethod, string[]> = {
  * never waits for input. `configFile` is Aether's base identity path; its WARP account
  * files are kept beside it.
  */
-export function warpArgs(method: WarpMethod, port: number, configFile: string, peer?: string, fresh = false, verifyGateway = false, psiphon?: PsiphonChain, sni = MASQUE_SNIS[0], handoff?: WarpHandoff | WarpProxyStart, upstreamPort?: number): string[] {
+export type AetherScanMode = 'turbo' | 'balanced' | 'thorough' | 'verified' | 'ironclad'
+export type AetherNoizeProfile = 'off' | 'light' | 'firewall' | 'balanced' | 'gfw' | 'aggressive'
+
+export type AetherIpStack = 'auto' | 'ipv4' | 'ipv6' | 'dual'
+
+export function warpArgs(method: WarpMethod, port: number, configFile: string, peer?: string, fresh = false, verifyGateway = false, psiphon?: PsiphonChain, sni = MASQUE_SNIS[0], handoff?: WarpHandoff | WarpProxyStart, upstreamPort?: number, scanMode?: AetherScanMode, noize?: AetherNoizeProfile, ech = false, ipStack: AetherIpStack = 'auto'): string[] {
   // The handshake moves to this line by QUIC connection migration, so only HTTP/3 over IPv4 can.
   const via = handoff && method === 'h3' ? handoff : undefined
   return [
@@ -507,10 +512,12 @@ export function warpArgs(method: WarpMethod, port: number, configFile: string, p
     // Stop at the first gateway that passes real traffic: connecting fast matters more here. With
     // two hops, "verified" keeps them in separate ranges, which is what moves the exit address.
     '--scan',
-    prefersForeignExit(method) ? 'verified' : 'turbo',
-    // The last working gateway is one file shared by every method; "Find configs" ignores it
-    // so each method proves a gateway of its own.
-    fresh ? '--no-quick-reconnect' : '--quick-reconnect',
+    scanMode ?? (prefersForeignExit(method) ? 'verified' : 'turbo'),
+    ...(noize ? ['--noize', noize] : []),
+    ...(ech && method !== 'wireguard' ? ['--ech', 'auto'] : []),
+    ...(ipStack === 'ipv4' && method !== 'h2-ipv6' ? ['-4'] : ipStack === 'ipv6' && method !== 'h2-ipv6' ? ['-6'] : ipStack === 'dual' && method !== 'h2-ipv6' ? ['--dual'] : []),
+    // Ignore stale cached gateway when fresh or when running Aether's deep scanner.
+    fresh || (!peer && scanMode && scanMode !== 'turbo') ? '--no-quick-reconnect' : '--quick-reconnect',
     '--bind',
     `127.0.0.1:${port}`,
     '--config',

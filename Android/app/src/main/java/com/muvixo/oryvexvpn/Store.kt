@@ -18,7 +18,7 @@ data class Server(
     val exit: String? = null,
 ) {
     /** Where it is: the country seen when connected, or a guess from its name. */
-    val country: String? get() = exit ?: Regions.guess(name)
+    val country: String? get() = exit ?: Regions.guess(name) ?: Regions.guessFromLink(link)
 
     fun toJson(): JSONObject = JSONObject().put("id", id).put("name", name).put("link", link).also { o ->
         subscription?.let { o.put("subscription", it) }

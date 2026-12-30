@@ -26,7 +26,7 @@ export function SettingsPage({ state, status, update, run }: PageProps) {
 
   return (
     <div className={cn(dirty && 'pb-20')}>
-      <PageHeader title={t('Settings')} description={t('Changes reconnect Bridge if it\'s connected.')} />
+      <PageHeader title={t('Settings')} description={t('Changes reconnect OryvexVPN if it\'s connected.')} />
 
       <div className="flex flex-col gap-4">
         <Card>
@@ -82,7 +82,7 @@ export function SettingsPage({ state, status, update, run }: PageProps) {
         <Card>
           <CardHeader>
             <CardTitle>{t('Discord')}</CardTitle>
-            <CardDescription>{t('Bridge talks to the Discord app on this PC only; nothing is sent anywhere else.')}</CardDescription>
+            <CardDescription>{t('OryvexVPN talks to the Discord app on this PC only; nothing is sent anywhere else.')}</CardDescription>
           </CardHeader>
           <CardContent className="divide-y">
             <Row
@@ -100,7 +100,7 @@ export function SettingsPage({ state, status, update, run }: PageProps) {
             <CardDescription>{t('Keeping ping results fresh. Pick “Auto” in the server list on the Dashboard to always use the best one.')}</CardDescription>
           </CardHeader>
           <CardContent className="divide-y">
-            <Row title={t('Ping servers automatically')} description={t('Tests every server when Bridge starts, after subscription updates and every 10 minutes. Uses a little traffic on each server.')}>
+            <Row title={t('Ping servers automatically')} description={t('Tests every server when OryvexVPN starts, after subscription updates and every 10 minutes. Uses a little traffic on each server.')}>
               <Switch checked={draft.autoPing} onCheckedChange={(v) => set('autoPing', v)} />
             </Row>
             <Row
@@ -129,7 +129,7 @@ export function SettingsPage({ state, status, update, run }: PageProps) {
                 </SelectContent>
               </Select>
             </Row>
-            <Row title={t('Strict mode')} description={t('Blocks DNS outside Bridge\'s adapter to stop leaks and censored answers. Turn it off if another VPN or game tool is open.')}>
+            <Row title={t('Strict mode')} description={t('Blocks DNS outside OryvexVPN\'s adapter to stop leaks and censored answers. Turn it off if another VPN or game tool is open.')}>
               <Switch checked={draft.strictRoute} onCheckedChange={(v) => set('strictRoute', v)} />
             </Row>
           </CardContent>
@@ -314,11 +314,11 @@ function updateText(u: UpdateStatus): string {
     case 'latest':
       return t('You have the latest version (checked {when}).', { when: u.checkedAt ? ago(u.checkedAt) : t('just now') })
     case 'available':
-      return t('Bridge {version} is available. Installing closes Bridge for a moment and opens it again; your servers and settings stay.', { version: u.update!.version })
+      return t('OryvexVPN {version} is available. Installing closes OryvexVPN for a moment and opens it again; your servers and settings stay.', { version: u.update!.version })
     case 'downloading':
-      return t('Downloading Bridge {version}… {pct}%', { version: u.update!.version, pct: Math.round((u.progress ?? 0) * 100) })
+      return t('Downloading OryvexVPN {version}… {pct}%', { version: u.update!.version, pct: Math.round((u.progress ?? 0) * 100) })
     case 'installing':
-      return t('Installing; Bridge will reopen by itself.')
+      return t('Installing; OryvexVPN will reopen by itself.')
     case 'error':
       return u.error || t('Could not check for updates.')
     default:

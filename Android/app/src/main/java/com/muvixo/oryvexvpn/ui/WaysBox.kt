@@ -424,15 +424,66 @@ private fun ProtonCheck(url: String, proxyPort: Int?, onDone: (String, String) -
     }
     // The whole screen, as Proton's own app shows it: the check page sizes itself to the window.
     // Back or a tap outside asks first, so the sign-in isn't lost by mistake.
-    Dialog(onDismissRequest = { asking = true }, properties = DialogProperties(usePlatformDefaultWidth = false)) {
-        Column(Modifier.fillMaxSize().background(Oryvex.card).systemBarsPadding().imePadding().padding(8.dp)) {
-            Text(stringResource(R.string.proton_check), style = MaterialTheme.typography.titleSmall, modifier = Modifier.padding(6.dp))
-            problem?.let { Text(stringResource(R.string.proton_check_error, it), style = MaterialTheme.typography.bodySmall, color = Oryvex.warning, modifier = Modifier.padding(horizontal = 6.dp)) }
+    var loading by remember { mutableStateOf(true) }
+    var webRef by remember { mutableStateOf<WebView?>(null) }
+    val pageUrl = remember(url) { url + (if ('?' in url) "&" else "?") + "theme=1&vpn=true" }
+    Dialog(
+        onDismissRequest = { asking = true },
+        properties = DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false),
+    ) {
+        Column(
+            Modifier
+                .fillMaxSize()
+                .background(Oryvex.background)
+                .systemBarsPadding()
+                .imePadding()
+                .padding(horizontal = 12.dp, vertical = 10.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            Row(
+                modifier = Modifier.fillMaxWidth().padding(top = 4.dp, bottom = 2.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.SpaceBetween,
+            ) {
+                Text(
+                    stringResource(R.string.proton_check),
+                    style = MaterialTheme.typography.titleSmall,
+                    color = Oryvex.foreground,
+                    modifier = Modifier.weight(1f).padding(end = 8.dp),
+                )
+                TextButton(onClick = {
+                    problem = null
+                    loading = true
+                    webRef?.loadUrl(pageUrl)
+                }) {
+                    Text(stringResource(R.string.retry), color = Oryvex.accent)
+                }
+            }
+            if (loading) {
+                LinearProgressIndicator(
+                    modifier = Modifier.fillMaxWidth().height(2.dp),
+                    color = Oryvex.accent,
+                    trackColor = Oryvex.border,
+                )
+            }
+            problem?.let {
+                Text(
+                    stringResource(R.string.proton_check_error, it),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = Oryvex.warning,
+                    modifier = Modifier.padding(horizontal = 4.dp),
+                )
+            }
             AndroidView(
                 factory = { context ->
                     WebView(context).apply {
+                        webRef = this
+                        setBackgroundColor(android.graphics.Color.parseColor("#0B0F17"))
                         settings.javaScriptEnabled = true
                         settings.domStorageEnabled = true
+                        settings.databaseEnabled = true
+                        settings.loadsImagesAutomatically = true
+                        settings.mixedContentMode = android.webkit.WebSettings.MIXED_CONTENT_COMPATIBILITY_MODE
                         // As Proton's own app (HV3DialogFragment): the page's own viewport, no zoomed-out wide one,
                         // which drew the check small and made dragging its puzzle scroll the page instead.
                         overScrollMode = android.view.View.OVER_SCROLL_NEVER
@@ -453,7 +504,7 @@ private fun ProtonCheck(url: String, proxyPort: Int?, onDone: (String, String) -
                                         "ERROR" -> {
                                             val p = o.optJSONObject("payload")
                                             val why = (p?.optString("message") ?: o.optString("message")).orEmpty().ifEmpty { "?" }.take(200)
-                                            main.post { problem = why }
+                                            main.post { loading = false; problem = why }
                                         }
                                         "HUMAN_VERIFICATION_SUCCESS" -> {
                                             val p = o.optJSONObject("payload") ?: return
@@ -465,22 +516,39 @@ private fun ProtonCheck(url: String, proxyPort: Int?, onDone: (String, String) -
                             },
                             "AndroidInterface",
                         )
-                        webViewClient = WebViewClient()
+                        webViewClient = object : WebViewClient() {
+                            override fun onPageStarted(view: WebView?, url: String?, favicon: android.graphics.Bitmap?) {
+                                main.post { loading = true }
+                            }
+                            override fun onPageFinished(view: WebView?, url: String?) {
+                                main.post { loading = false }
+                            }
+                            override fun onReceivedError(
+                                view: WebView?,
+                                request: android.webkit.WebResourceRequest?,
+                                error: android.webkit.WebResourceError?,
+                            ) {
+                                if (request?.isForMainFrame == true) {
+                                    val msg = error?.description?.toString().orEmpty().ifEmpty { "network error" }
+                                    main.post { loading = false; problem = msg }
+                                }
+                            }
+                        }
                         // Not embedded, as in Proton's own Linux app: solved as a full page, the check records its
                         // answer on Proton's token, which the program then sends back. theme 1 is dark, like Oryvex.
-                        val page = url + (if ('?' in url) "&" else "?") + "theme=1&vpn=true"
                         if (proxied) {
                             // Loaded only once the override is in place, so nothing goes out straight.
                             ProxyController.getInstance().setProxyOverride(
                                 ProxyConfig.Builder().addProxyRule("socks5://127.0.0.1:$proxyPort").build(),
                                 ContextCompat.getMainExecutor(context),
-                            ) { loadUrl(page) }
+                            ) { loadUrl(pageUrl) }
                         } else {
-                            loadUrl(page)
+                            loadUrl(pageUrl)
                         }
                     }
                 },
                 onRelease = { web ->
+                    if (webRef === web) webRef = null
                     web.stopLoading()
                     web.destroy()
                 },

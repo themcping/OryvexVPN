@@ -179,4 +179,27 @@ object CfScanner {
         onProgress(CfScanProgress(running = false, tested = tested.get(), total = candidates.size, results = finalList))
         finalList
     }
+
+    /**
+     * Lightweight synchronous fallback scan invoked automatically on Connect ONLY when the
+     * active/cached WARP endpoint fails, times out, or carries no traffic.
+     */
+    fun quickScanSync(
+        mode: String = "warp",
+        port: Int = if (mode == "warp") 2408 else 443,
+        maxIps: Int = 18,
+        timeoutMs: Int = 1300,
+    ): CfScanItem? = runCatching {
+        val baseCidrs = if (mode == "warp") CURATED_WARP else CURATED_CDN
+        val perCidr = (maxIps / baseCidrs.size.coerceAtLeast(1)).coerceAtLeast(2)
+        val candidates = baseCidrs.flatMap { sampleCidr(it, perCidr) }.distinct().take(maxIps)
+        var best: CfScanItem? = null
+        for (ip in candidates) {
+            val rtt = probeEndpoint(ip, port, mode, timeoutMs) ?: continue
+            val item = CfScanItem(ip, port, rtt, 0, 0, mode)
+            if (best == null || item.rttMs < best.rttMs) best = item
+            if (rtt <= 180) break
+        }
+        best
+    }.getOrNull()
 }

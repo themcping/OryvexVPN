@@ -96,7 +96,7 @@ export function SweetAlert({ alert = null, onDismiss, onClose, onAction }: Props
           type="button"
           onClick={() => runExit(dismiss)}
           className="absolute top-4 end-4 flex size-8 cursor-pointer items-center justify-center rounded-lg text-slate-400 transition-colors hover:bg-[#162033] hover:text-white"
-          aria-label="Close"
+          aria-label={t('Close')}
         >
           <X className="h-4 w-4" />
         </button>

@@ -1,6 +1,7 @@
 package com.muvixo.oryvexvpn.ui
 
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.PathFillType
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.StrokeJoin
@@ -73,20 +74,109 @@ object Icons {
     val GearSixFill: ImageVector by lazy { fill("GearSix-fill", "M 237.94 107.21a 8 8 0 0 0 -3.89 -5.4l -29.83 -17 -.12 -33.62a 8 8 0 0 0 -2.83 -6.08 111.91 111.91 0 0 0 -36.72 -20.67 8 8 0 0 0 -6.46 .59L 128 41.85 97.88 25a 8 8 0 0 0 -6.47 -.6A 111.92 111.92 0 0 0 54.73 45.15a 8 8 0 0 0 -2.83 6.07l -.15 33.65 -29.83 17a 8 8 0 0 0 -3.89 5.4 106.47 106.47 0 0 0 0 41.56 8 8 0 0 0 3.89 5.4l 29.83 17 .12 33.63a 8 8 0 0 0 2.83 6.08 111.91 111.91 0 0 0 36.72 20.67 8 8 0 0 0 6.46 -.59L 128 214.15 158.12 231a 7.91 7.91 0 0 0 3.9 1 8.09 8.09 0 0 0 2.57 -.42 112.1 112.1 0 0 0 36.68 -20.73 8 8 0 0 0 2.83 -6.07l .15 -33.65 29.83 -17a 8 8 0 0 0 3.89 -5.4A 106.47 106.47 0 0 0 237.94 107.21ZM 128 168a 40 40 0 1 1 40 -40A 40 40 0 0 1 128 168Z") }
 
 
-    // OryvexVPN modernized navigation icon pairs (24x24 outline + filled)
-    val ShieldCheckFill: ImageVector by lazy { fill24("shield-check-fill", "M 12 2L 4 5.5V 11.5C 4 16.8 7.4 21.1 12 22.5C 16.6 21.1 20 16.8 20 11.5V 5.5L 12 2Z") }
-    val PlugsConnected: ImageVector by lazy { stroke("plugs-connected", "M 12 22v -5", "M 9 8V 2", "M 15 8V 2", "M 18 8v 5a 4 4 0 0 1 -4 4h -4a 4 4 0 0 1 -4 -4V 8Z") }
-    val PlugsConnectedFill: ImageVector by lazy { fill24("plugs-connected-fill", "M 8 2h 2v 5h -2Z", "M 14 2h 2v 5h -2Z", "M 5 8h 14v 5a 5 5 0 0 1 -5 5h -1v 4h -2v -4h -1a 5 5 0 0 1 -5 -5V 8Z") }
-    val Planet: ImageVector by lazy { stroke("planet", "M 12 5a 7 7 0 1 0 0 14a 7 7 0 1 0 0 -14Z", "M 3 15.5c 2.5 1.8 15.5 -5.2 18 -7", "M 4.5 9.5c 3 -1 12 4 15 5") }
-    val PlanetFill: ImageVector by lazy { fill24("planet-fill", "M 12 4.5a 7.5 7.5 0 1 0 0 15a 7.5 7.5 0 1 0 0 -15Z", "M 2.5 15.5c 2.5 2 16.5 -5 19 -7l -1 -1.5c -2.5 2 -16.5 9 -19 7Z") }
-    val TerminalWindow: ImageVector by lazy { stroke("terminal-window", "M 4 4h 16a 2 2 0 0 1 2 2v 12a 2 2 0 0 1 -2 2H 4a 2 2 0 0 1 -2 -2V 6a 2 2 0 0 1 2 -2Z", "m 7 9 3 3 -3 3", "M 13 15h 4") }
-    val TerminalWindowFill: ImageVector by lazy { fill24("terminal-window-fill", "M 4 4h 16a 2 2 0 0 1 2 2v 12a 2 2 0 0 1 -2 2H 4a 2 2 0 0 1 -2 -2V 6a 2 2 0 0 1 2 -2Z") }
-    val SlidersHorizontal: ImageVector by lazy { stroke("sliders-horizontal", "M 4 7h 16", "M 4 12h 16", "M 4 17h 16", "M 8 5v 4", "M 15 10v 4", "M 10 15v 4") }
-    val SlidersHorizontalFill: ImageVector by lazy { fill24("sliders-horizontal-fill", "M 3 6h 18v 2H 3Z", "M 3 11h 18v 2H 3Z", "M 3 16h 18v 2H 3Z", "M 7 4h 3v 6H 7Z", "M 14 9h 3v 6h -3Z", "M 9 14h 3v 6H 9Z") }
+    // OryvexVPN footer & header navigation icon pairs (100% synced with Windows Phosphor Regular + Fill)
+    val ShieldCheckFill: ImageVector by lazy {
+        fillEvenOdd24(
+            "shield-check-fill",
+            "M 12 2L 4 5.5V 11.5C 4 16.8 7.4 21.1 12 22.5C 16.6 21.1 20 16.8 20 11.5V 5.5L 12 2Z M 10.6 15.6L 7.6 12.6L 8.9 11.3L 10.6 13L 15.1 8.5L 16.4 9.8L 10.6 15.6Z",
+        )
+    }
+    val PlugsConnected: ImageVector by lazy {
+        stroke(
+            "plugs-connected",
+            "M 12 22v -5",
+            "M 9 8V 3",
+            "M 15 8V 3",
+            "M 18 8v 5a 4 4 0 0 1 -4 4h -4a 4 4 0 0 1 -4 -4V 8Z",
+        )
+    }
+    val PlugsConnectedFill: ImageVector by lazy {
+        fill24(
+            "plugs-connected-fill",
+            "M 8 2.5a 1 1 0 0 1 2 0V 7H 8V 2.5Z",
+            "M 14 2.5a 1 1 0 0 1 2 0V 7h -2V 2.5Z",
+            "M 5 8h 14v 5a 5 5 0 0 1 -5 5h -1v 3.5a 1 1 0 0 1 -2 0V 18h -1a 5 5 0 0 1 -5 -5V 8Z",
+        )
+    }
+    val Planet: ImageVector by lazy {
+        stroke(
+            "planet",
+            "M 12 5a 7 7 0 1 0 0 14a 7 7 0 1 0 0 -14Z",
+            "M 2.5 16.2c 2.6 1.7 16.4 -5.3 19 -8.2",
+        )
+    }
+    val PlanetFill: ImageVector by lazy {
+        fillEvenOdd24(
+            "planet-fill",
+            "M 12 4.5a 7.5 7.5 0 1 0 0 15a 7.5 7.5 0 1 0 0 -15Z M 3.8 14.9C 6.5 13.7 14.3 9.7 19.6 7.8L 20.4 9.2C 15.1 11.4 7.3 15.4 4.6 16.3Z",
+            "M 2 15.7C 4.8 17.5 18.6 10.6 21.8 7.5L 20.6 6.2C 17.7 9 4.5 15.4 2.8 14.3Z",
+        )
+    }
+    val ShareNetwork: ImageVector by lazy {
+        stroke(
+            "share-network",
+            "M 18 3a 3 3 0 1 0 0 6a 3 3 0 1 0 0 -6Z",
+            "M 6 9a 3 3 0 1 0 0 6a 3 3 0 1 0 0 -6Z",
+            "M 18 15a 3 3 0 1 0 0 6a 3 3 0 1 0 0 -6Z",
+            "M 8.6 13.5l 6.8 3.9",
+            "M 15.4 6.5l -6.8 3.9",
+        )
+    }
+    val ShareNetworkFill: ImageVector by lazy {
+        fill24(
+            "share-network-fill",
+            "M 18 2.5a 3.5 3.5 0 1 0 0 7a 3.5 3.5 0 1 0 0 -7Z",
+            "M 6 8.5a 3.5 3.5 0 1 0 0 7a 3.5 3.5 0 1 0 0 -7Z",
+            "M 18 14.5a 3.5 3.5 0 1 0 0 7a 3.5 3.5 0 1 0 0 -7Z",
+            "M 8.2 10.2l 7 -4l 1 1.7l -7 4Z",
+            "M 9.2 12.1l 7 4l -1 1.7l -7 -4Z",
+        )
+    }
+    val TerminalWindow: ImageVector by lazy {
+        stroke(
+            "terminal-window",
+            "M 4 4h 16a 2 2 0 0 1 2 2v 12a 2 2 0 0 1 -2 2H 4a 2 2 0 0 1 -2 -2V 6a 2 2 0 0 1 2 -2Z",
+            "m 7 9 3 3 -3 3",
+            "M 13 15h 4",
+        )
+    }
+    val TerminalWindowFill: ImageVector by lazy {
+        fillEvenOdd24(
+            "terminal-window-fill",
+            "M 4 4h 16a 2 2 0 0 1 2 2v 12a 2 2 0 0 1 -2 2H 4a 2 2 0 0 1 -2 -2V 6a 2 2 0 0 1 2 -2Z M 7.7 8.3L 11.4 12L 7.7 15.7L 6.3 14.3L 8.6 12L 6.3 9.7L 7.7 8.3Z M 12.5 14H 17.5V 16H 12.5V 14Z",
+        )
+    }
+    val SlidersHorizontal: ImageVector by lazy {
+        stroke(
+            "sliders-horizontal",
+            "M 4 7h 16",
+            "M 4 12h 16",
+            "M 4 17h 16",
+            "M 8 5a 2 2 0 1 0 0 4a 2 2 0 1 0 0 -4Z",
+            "M 16 10a 2 2 0 1 0 0 4a 2 2 0 1 0 0 -4Z",
+            "M 10 15a 2 2 0 1 0 0 4a 2 2 0 1 0 0 -4Z",
+        )
+    }
+    val SlidersHorizontalFill: ImageVector by lazy {
+        fill24(
+            "sliders-horizontal-fill",
+            "M 3 6h 18v 2H 3Z",
+            "M 3 11h 18v 2H 3Z",
+            "M 3 16h 18v 2H 3Z",
+            "M 8 4a 3 3 0 1 0 0 6a 3 3 0 1 0 0 -6Z",
+            "M 16 9a 3 3 0 1 0 0 6a 3 3 0 1 0 0 -6Z",
+            "M 10 14a 3 3 0 1 0 0 6a 3 3 0 1 0 0 -6Z",
+        )
+    }
 
     /** Filled shapes on a 24-unit grid. */
     private fun fill24(name: String, vararg paths: String): ImageVector = ImageVector.Builder(name, 24.dp, 24.dp, 24f, 24f).apply {
         for (d in paths) addPath(addPathNodes(d), fill = SolidColor(Color.Black))
+    }.build()
+
+    /** Filled shapes with EvenOdd cutout support on a 24-unit grid. */
+    private fun fillEvenOdd24(name: String, vararg paths: String): ImageVector = ImageVector.Builder(name, 24.dp, 24.dp, 24f, 24f).apply {
+        for (d in paths) addPath(addPathNodes(d), pathFillType = PathFillType.EvenOdd, fill = SolidColor(Color.Black))
     }.build()
 
     /** Lucide: drawn with a 2-unit line on a 24-unit grid. */

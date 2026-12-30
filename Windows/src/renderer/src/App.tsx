@@ -234,14 +234,6 @@ export function App() {
             })}
           </div>
           <div className="hidden xl:flex items-center gap-2 shrink-0">
-            <button
-              type="button"
-              onClick={() => props.go('tools')}
-              className="flex h-8 cursor-pointer items-center gap-1.5 rounded-lg border border-primary/45 bg-muted px-3 text-[11px] font-semibold text-brand hover:bg-secondary transition-colors"
-            >
-              <Zap className="size-3.5 text-brand" />
-              <span>{t('Auto Scan Endpoint')}</span>
-            </button>
             <UpdateCard update={update} run={run} collapsed />
           </div>
         </nav>

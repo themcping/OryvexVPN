@@ -105,8 +105,9 @@ func (o *OneVPN) Servers(ctx context.Context, region string) ([]Server, error) {
 		return nil, err
 	}
 	var servers []Server
+	region = strings.TrimSpace(region)
 	for code, p := range places {
-		if p.Premium || (region != "" && code != region) {
+		if p.Premium || (region != "" && !strings.EqualFold(code, region) && !strings.EqualFold(p.CountryCode, region)) {
 			continue
 		}
 		// Each location has a couple of dozen names for a few servers; a handful of them is enough.

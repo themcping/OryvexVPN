@@ -32,7 +32,7 @@ object Warp {
     )
 
     /** The countries offered for Psiphon's exit. Psiphon decides which it really has at any time. */
-    val PSIPHON_REGIONS = listOf("DE", "NL", "GB", "FR", "US", "CA", "SE", "FI", "CH", "AT", "PL", "ES", "IT", "NO", "DK", "BE", "IE", "RO", "CZ", "JP", "SG", "AU", "IN", "TR")
+    val PSIPHON_REGIONS = listOf("AL", "AT", "AU", "BE", "BG", "BR", "CA", "CH", "CL", "CO", "CZ", "DE", "DK", "EE", "ES", "FI", "FR", "GB", "GR", "HK", "HR", "HU", "ID", "IE", "IL", "IN", "IT", "JP", "KR", "LT", "LV", "MD", "MX", "MY", "NL", "NO", "NZ", "PE", "PH", "PL", "PT", "RO", "RS", "SE", "SG", "SK", "TH", "TR", "TW", "UA", "US", "ZA")
 
     // Free WARP's location, one setting: Fastest and Iran are WARP alone; "Any country" and the
     // countries are Psiphon carried inside WARP, leaving from there. The same values as Windows.
@@ -181,17 +181,27 @@ object Warp {
     class Handoff(val bin: String, val region: String)
 
     /** One attempt's command line. Every question Aether could ask has a flag here, so it never waits for input. */
-    fun args(method: Method, port: Int, configFile: String, psiphon: Psiphon? = null, peer: String? = null, sni: String = MASQUE_SNIS[0], handoff: Handoff? = null, through: Int? = null, fresh: Boolean = false): List<String> = buildList {
+    fun args(method: Method, port: Int, configFile: String, psiphon: Psiphon? = null, peer: String? = null, sni: String = MASQUE_SNIS[0], handoff: Handoff? = null, through: Int? = null, fresh: Boolean = false, scanMode: String = "turbo", noize: String? = null, ech: Boolean = false, ipStack: String = "auto"): List<String> = buildList {
         addAll(method.args)
         // The server name in MASQUE's ClientHello (see MASQUE_SNIS).
         if (method != Method.WIREGUARD) addAll(listOf("--masque-sni", sni))
+        if (ech && method != Method.WIREGUARD) addAll(listOf("--ech", "auto"))
+        when (ipStack) {
+            "ipv4" -> if ("-6" !in method.args && "-4" !in method.args) add("-4")
+            "ipv6" -> if ("-4" !in method.args && "-6" !in method.args) add("-6")
+            "dual" -> if ("-4" !in method.args && "-6" !in method.args) add("--dual")
+        }
         // A gateway that worked last time: no scan.
         if (peer != null) addAll(listOf("--peer", peer))
-        // Stop at the first gateway that passes real traffic.
+        // Aether built-in scanner mode: turbo (fast), balanced, thorough (deep sweep), verified, ironclad.
         add("--scan")
-        add("turbo")
-        // The last working gateway is one file shared by every way; a tunnel beside another one finds its own.
-        add(if (fresh) "--no-quick-reconnect" else "--quick-reconnect")
+        add(scanMode)
+        if (!noize.isNullOrBlank()) {
+            add("--noize")
+            add(noize)
+        }
+        // Ignore stale cached gateway when fresh or when running Aether's deep scanner.
+        add(if (fresh || (peer == null && scanMode != "turbo")) "--no-quick-reconnect" else "--quick-reconnect")
         add("--bind")
         add("127.0.0.1:$port")
         add("--config")

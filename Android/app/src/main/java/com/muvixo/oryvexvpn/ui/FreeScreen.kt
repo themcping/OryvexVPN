@@ -99,40 +99,7 @@ fun FreePage(model: AppModel, onPublic: () -> Unit, onPicked: () -> Unit) {
                     }
                 }
             }
-            // The free configs from public channels: the public subscription, with its fastest few.
-            val public = model.subscriptions.firstOrNull { it.public }
-            val list = public?.let { p -> model.servers.filter { it.subscription == p.id } }.orEmpty()
-            item(key = "configs-head") {
-                Row(Modifier.fillMaxWidth().heightIn(min = 44.dp).padding(top = 8.dp, start = 4.dp, end = 4.dp), verticalAlignment = Alignment.CenterVertically) {
-                    Text(stringResource(R.string.free_configs), style = MaterialTheme.typography.labelLarge, color = Oryvex.mutedForeground, modifier = Modifier.weight(1f))
-                    if (list.isNotEmpty()) Text(list.size.toString(), style = MaterialTheme.typography.bodySmall)
-                }
-            }
-            if (public == null) {
-                item(key = "configs-get") {
-                    OryvexCard(padding = PaddingValues(14.dp)) {
-                        Text(stringResource(R.string.menu_public_hint), style = MaterialTheme.typography.bodySmall)
-                        Spacer(Modifier.height(10.dp))
-                        FillButton(stringResource(R.string.menu_public_short), Icons.Sparkles, onPublic, Modifier.fillMaxWidth())
-                    }
-                }
-            } else {
-                item(key = "configs-panel") {
-                    SourcePanel(model, public, list) { sheet = Sheet.Source(public, list) }
-                    Spacer(Modifier.height(8.dp))
-                }
-                val good = fastestFirst(list.filter { model.parse(it).isSuccess })
-                if (public.id in model.updating) {
-                    items(good.size.coerceIn(3, FREE_CONFIGS_SHOWN)) { LoadingRow() }
-                } else {
-                    items(if (showAll) good else good.take(FREE_CONFIGS_SHOWN), key = { it.id }) { s ->
-                        ServerRow(model, s, null, { pickConfig(s.id) }, { sheet = Sheet.Config(s) })
-                    }
-                    if (!showAll && good.size > FREE_CONFIGS_SHOWN) {
-                        item(key = "configs-all") { FoldKey(stringResource(R.string.show_all, good.size), false) { showAll = true } }
-                    }
-                }
-            }
+            // Public Configs now live in their dedicated box inside the Nodes (Servers) tab.
         }
     }
 

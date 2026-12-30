@@ -111,12 +111,7 @@ fun HomeScreen(model: AppModel, onConnect: () -> Unit, onOpenServers: () -> Unit
                     onClick = if (adding) onAdd else onConnect,
                     side = min(maxHeight, 224.dp).coerceAtLeast(96.dp),
                     icon = if (adding) Icons.Plus else Icons.Power,
-                    note = when {
-                        status == VpnState.Status.Running -> ({ elapsed(model.connectedAt) })
-                        // Connecting: how long it usually takes, so a slow connect doesn't look stuck. As on Windows.
-                        status == VpnState.Status.Starting -> model.usualConnectSeconds?.takeIf { it >= 3 }?.let { s -> { PersianDigits.format(stringResource(R.string.usually_about, s)) } }
-                        else -> null
-                    },
+                    note = if (status == VpnState.Status.Running) ({ elapsed(model.connectedAt) }) else null,
                 )
             }
             ConnectionCard(model, canConnect, mapHeight)
@@ -193,9 +188,14 @@ private fun ConnectionCard(model: AppModel, canConnect: Boolean, mapHeight: Dp) 
                 }
                 status != VpnState.Status.Running -> {
                     Lead { Icon(Icons.LoaderCircle, null, Modifier.size(20.dp), tint = Oryvex.brand) }
+                    val sub = if (status == VpnState.Status.Starting) {
+                        stringResource(model.progress ?: R.string.status_starting_hint, *model.progressArgs.toTypedArray())
+                    } else {
+                        stringResource(R.string.status_stopping)
+                    }
                     TitleAndLine(
                         stringResource(if (status == VpnState.Status.Starting) R.string.status_starting else R.string.status_stopping),
-                        stringResource(model.progress ?: R.string.status_starting_hint, *model.progressArgs.toTypedArray()),
+                        sub,
                         Modifier.weight(1f),
                         lines = 2,
                     )

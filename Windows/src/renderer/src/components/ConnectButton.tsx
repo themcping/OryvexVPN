@@ -59,7 +59,7 @@ function CommandPowerButton({ state, label, disabled, onClick }: { state: Connec
               on ? 'bg-white' : busy ? 'animate-pulse bg-brand' : 'bg-muted-foreground'
             )}
           />
-          {on ? 'VPN ON' : busy ? 'SYNC' : 'READY'}
+          {on ? t('Protected') : busy ? t('Connecting') : t('Ready')}
         </span>
 
         <div

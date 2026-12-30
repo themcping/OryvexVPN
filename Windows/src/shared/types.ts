@@ -264,7 +264,7 @@ export const WARP_METHODS: { id: WarpMethod; label: string; hint: string; auto: 
 ]
 
 /** The countries offered for Psiphon's exit through Free WARP. Psiphon decides which it really has at any time. */
-export const PSIPHON_REGIONS = ['DE', 'NL', 'GB', 'FR', 'US', 'CA', 'SE', 'FI', 'CH', 'AT', 'PL', 'ES', 'IT', 'NO', 'DK', 'BE', 'IE', 'RO', 'CZ', 'JP', 'SG', 'AU', 'IN', 'TR']
+export const PSIPHON_REGIONS = ['AL', 'AT', 'AU', 'BE', 'BG', 'BR', 'CA', 'CH', 'CL', 'CO', 'CZ', 'DE', 'DK', 'EE', 'ES', 'FI', 'FR', 'GB', 'GR', 'HK', 'HR', 'HU', 'ID', 'IE', 'IL', 'IN', 'IT', 'JP', 'KR', 'LT', 'LV', 'MD', 'MX', 'MY', 'NL', 'NO', 'NZ', 'PE', 'PH', 'PL', 'PT', 'RO', 'RS', 'SE', 'SG', 'SK', 'TH', 'TR', 'TW', 'UA', 'US', 'ZA']
 
 /**
  * Settings.warpPsiphon values for an exit abroad at full speed (Aether's --handshake-via): only
@@ -359,6 +359,8 @@ export interface AppRule {
 
 export interface Settings {
   mode: ConnectionMode
+  /** Pro / Advanced path editing mode on the Dashboard. */
+  proMode?: boolean
   /** Send Iranian sites (.ir, geosite-ir, geoip-ir) direct instead of through the VPN. */
   bypassIran: boolean
   /** Send Russian sites (.ru, .su, .рф, geosite-category-ru, geoip-ru) direct. Off by default. */
@@ -971,6 +973,9 @@ export interface AdvancedConnectionSettings {
   warpNoiseDelay: string
   warpCustomEndpoint: string
   warpCustomSni: string
+  warpEch: boolean
+  warpIpStack: 'auto' | 'ipv4' | 'ipv6' | 'dual'
+  warpNoizeProfile: 'auto' | 'off' | 'light' | 'firewall' | 'balanced' | 'gfw' | 'aggressive'
   warpMtu: number
   warpReserved: string
 }
@@ -1001,6 +1006,9 @@ export const DEFAULT_ADVANCED_SETTINGS: AdvancedConnectionSettings = {
   warpNoiseDelay: '10-20',
   warpCustomEndpoint: '',
   warpCustomSni: '',
+  warpEch: false,
+  warpIpStack: 'auto',
+  warpNoizeProfile: 'auto',
   warpMtu: 1280,
   warpReserved: ''
 }

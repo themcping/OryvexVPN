@@ -1,13 +1,15 @@
 import { AnimatedCollapse } from '@/components/ui/collapse'
 import { createContext, useContext, useEffect, useRef, useState, type ReactNode } from 'react'
-import { Check, ChevronRight, ClipboardPaste, Copy, Ellipsis, FileText, Globe, Info, Link2, Monitor, Plus, RefreshCw, Repeat, Route, Shuffle, Sparkles, Trash2, TriangleAlert, Unplug, Zap } from 'lucide-react'
-import { AUTO_SERVER, type CoreStatus, type FirefoxInfo, type ImportResult, type ServerProfile, type Subscription } from '../../../shared/types'
+import { Check, ChevronDown, ChevronRight, ClipboardPaste, Copy, Ellipsis, FileText, Globe, Info, Link2, LoaderCircle, Monitor, Plus, RefreshCw, Repeat, Route, Shuffle, Sparkles, Trash2, TriangleAlert, Unplug, X, Zap } from 'lucide-react'
+import { AUTO_SERVER, type AppState, type CoreStatus, type FirefoxInfo, type ImportResult, type ServerProfile, type Subscription } from '../../../shared/types'
+import { byPublicScore } from '../../../shared/publicscore'
+import { resolveServerCountry } from '../../../shared/countries'
 import { api, type PageProps } from '../App'
 import { ago, bytes } from '../format'
 import { cn } from '@/lib/utils'
 import { t } from '@/i18n'
 import { THROUGH_KINDS, WAY_NAMES, type FreeKind, type Hop } from '../../../shared/ways'
-import { byPing, Flag, LatencyPill, PageHeader } from '@/components/common'
+import { byPing, countryName, Flag, LatencyPill, PageHeader } from '@/components/common'
 import { FoldButton, foldedCard, foldedHeader, foldTitle, useFolded } from '@/components/Fold'
 import { hopName, Path, relayConfigs, showPanel, WayIcon, type PathStop } from '@/components/Ways'
 import { Badge } from '@/components/ui/badge'
@@ -35,6 +37,7 @@ export function Servers({ state, status, run }: PageProps) {
   const [testing, setTesting] = useState<string>()
   const [pasteOpen, setPasteOpen] = useState(false)
   const [subOpen, setSubOpen] = useState(false)
+  const [publicOpen, setPublicOpen] = useState(false)
   const [manualFolded, foldManual] = useFolded('manual')
 
   const test = async (key: string, ids?: string[]) => {
@@ -46,7 +49,10 @@ export function Servers({ state, status, run }: PageProps) {
   const manual = byPing(state.servers.filter((s) => !s.subscriptionId && s.engine !== 'aether' && !s.firefox && !s.way))
   const ownSubs = state.subscriptions.filter((s) => !s.public)
   const ownIds = new Set(ownSubs.map((s) => s.id))
+  const publicSub = state.subscriptions.find((s) => s.public)
+  const publicServers = publicSub ? byPublicScore(state.servers.filter((s) => s.subscriptionId === publicSub.id)) : []
   const own = state.servers.filter((s) => (s.subscriptionId ? ownIds.has(s.subscriptionId) : manual.includes(s)))
+  const allNodes = [...own, ...publicServers]
   const through = state.settings.through ?? ''
   const row = (s: ServerProfile) => <ServerRow key={s.id} server={s} servers={state.servers} through={through} selected={s.id === state.selectedServerId} pinging={state.pinging?.includes(s.id)} run={run} />
   // The config whose details are open under its row; none at first.
@@ -63,7 +69,7 @@ export function Servers({ state, status, run }: PageProps) {
         }
         actions={
           <>
-            <Button variant="outline" disabled={!!testing || !own.length} onClick={() => test('all', own.map((s) => s.id))}>
+            <Button variant="outline" disabled={!!testing || !allNodes.length} onClick={() => test('all', allNodes.map((s) => s.id))}>
               <Zap className={cn(testing === 'all' && 'animate-pulse')} />
               {testing === 'all' ? t('Testing…') : t('Test all')}
             </Button>
@@ -87,6 +93,11 @@ export function Servers({ state, status, run }: PageProps) {
                   <FileText />
                   {t('Paste links…')}
                 </DropdownMenuItem>
+                <DropdownMenuSeparator />
+                <DropdownMenuItem onClick={() => setPublicOpen(true)}>
+                  <Sparkles />
+                  {t('Public configs')}
+                </DropdownMenuItem>
               </DropdownMenuContent>
             </DropdownMenu>
           </>
@@ -97,11 +108,25 @@ export function Servers({ state, status, run }: PageProps) {
       <div className="@container">
       <div className="flex min-w-0 flex-col gap-4">
         <div className="grid items-stretch gap-4 @min-[52rem]:grid-cols-2">
-          <AutoCard on={state.settings.autoServer} count={own.length} run={run} />
+          <AutoCard on={state.settings.autoServer} count={allNodes.length} run={run} />
           <ThroughCard through={through} firefox={!!firefox} status={status} run={run} />
         </div>
 
-        {!ownSubs.length && !manual.length && (
+        <PublicConfigsCard
+          sub={publicSub}
+          servers={publicServers}
+          all={state.servers}
+          through={through}
+          selectedId={state.selectedServerId}
+          pinging={state.pinging}
+          status={state.publicStatus}
+          testing={testing === 'public'}
+          onTest={(ids) => test('public', ids)}
+          onAdd={() => setPublicOpen(true)}
+          run={run}
+        />
+
+        {!ownSubs.length && !manual.length && !publicSub && !state.publicStatus && (
           <Card className="border-dashed shadow-none">
             <CardContent className="flex flex-wrap items-center justify-between gap-4">
               <p className="text-muted-foreground max-w-[55ch] text-sm">{t('Have a subscription link, or a vless, vmess, trojan, ss or hysteria2 link? Add it here.')}</p>
@@ -113,6 +138,10 @@ export function Servers({ state, status, run }: PageProps) {
                 <Button variant="outline" onClick={() => setSubOpen(true)}>
                   <Link2 />
                   {t('Add subscription')}
+                </Button>
+                <Button variant="outline" onClick={() => setPublicOpen(true)}>
+                  <Sparkles />
+                  {t('Public configs')}
                 </Button>
               </div>
             </CardContent>
@@ -147,6 +176,7 @@ export function Servers({ state, status, run }: PageProps) {
       </ConfigDetails.Provider>
 
       <PasteDialog open={pasteOpen} onOpenChange={setPasteOpen} run={run} />
+      <PublicConfigsDialog open={publicOpen} onOpenChange={setPublicOpen} run={run} />
       <SubscriptionDialog open={subOpen} onOpenChange={setSubOpen} run={run} />
     </>
   )
@@ -438,15 +468,19 @@ export function ServerRow({ server: s, servers, through, selected, pinging, run 
               </TooltipContent>
             </Tooltip>
           )}
-          {s.publicConfig.exit && (
-            <span className="text-muted-foreground flex items-center gap-1.5 text-xs">
-              <Flag code={s.publicConfig.exit} className="h-3 w-4" />
-              {s.publicConfig.exit}
-            </span>
-          )}
           <Badge variant="warning">{t('Public')}</Badge>
         </>
       )}
+      {(() => {
+        const cc = resolveServerCountry(s.name, s.server, s.link, s.publicConfig?.exit)
+        if (!cc) return null
+        return (
+          <span className="text-muted-foreground flex shrink-0 items-center gap-1.5 text-xs">
+            <Flag code={cc} className="h-3.5 w-5 rounded-[2px]" />
+            <span className="max-w-28 truncate">{countryName(cc)}</span>
+          </span>
+        )
+      })()}
       {relayable && via && (
         <Tooltip>
           <TooltipTrigger asChild>
@@ -754,6 +788,165 @@ function SubscriptionDialog({ open, onOpenChange, run }: { open: boolean; onOpen
             }}
           >
             {busy ? t('Adding…') : t('Add')}
+          </Button>
+        </DialogFooter>
+      </DialogContent>
+    </Dialog>
+  )
+}
+
+
+const PUBLIC_SHOWN = 6
+const PUBLIC_WARNING =
+  'Nobody knows who runs these servers. They can see your IP address and which sites you open, and any of them could be run by someone watching its users. Use them to get online and for ordinary browsing, not for logins, banking or anything sensitive.'
+
+function publicStepLabel(status: NonNullable<AppState['publicStatus']>): string {
+  switch (status.step) {
+    case 'download':
+      return t('Downloading the public lists…')
+    case 'warp':
+      return t('The lists are blocked on this network. Downloading them through WARP…')
+    case 'test':
+      return t('Testing {n} configs on your network…', { n: status.n ?? 0 })
+    case 'measure':
+      return t('Trying real traffic through {n} of them…', { n: status.n ?? 0 })
+    case 'speed':
+      return t('Checking how fast and steady the best {n} are…', { n: status.n ?? 0 })
+  }
+}
+
+/** Dedicated Public Configs box right inside Nodes: stays on Nodes without redirecting to Connections. */
+function PublicConfigsCard(props: {
+  sub?: Subscription
+  servers: ServerProfile[]
+  all: ServerProfile[]
+  through: string
+  selectedId?: string
+  pinging?: string[]
+  status: AppState['publicStatus']
+  testing: boolean
+  onTest: (ids: string[]) => void
+  onAdd: () => void
+  run: PageProps['run']
+}) {
+  const { sub, servers, all, through, selectedId, pinging, status, testing, onTest, onAdd, run } = props
+  const [showAll, setShowAll] = useState(false)
+  const responding = servers.filter((s) => s.latency !== undefined && s.latency >= 0).length
+  const shown = showAll ? servers : servers.slice(0, PUBLIC_SHOWN)
+  const inUse = servers.some((s) => s.id === selectedId)
+  return (
+    <Card className={cn(inUse && 'border-brand/50')}>
+      <CardHeader>
+        <CardTitle className="flex min-w-0 items-center gap-2">
+          <Sparkles className="text-brand size-5 shrink-0" />
+          <span className="truncate">{t('Public configs')}</span>
+          <Badge variant="warning" className="shrink-0">
+            {t('Unknown servers')}
+          </Badge>
+        </CardTitle>
+        <CardDescription className="min-w-0">
+          {status ? (
+            <span className="flex items-center gap-1.5" role="status">
+              <LoaderCircle className="size-3.5 shrink-0 animate-spin" />
+              <span className="truncate">{publicStepLabel(status)}</span>
+            </span>
+          ) : sub ? (
+            `${t('{n} responding', { n: responding })}${sub.updatedAt ? ` · ${t('Updated {when}', { when: ago(sub.updatedAt) })}` : ''}`
+          ) : (
+            t('Free servers shared online, tested on your network.')
+          )}
+        </CardDescription>
+        <CardAction className="flex items-center gap-1">
+          {sub ? (
+            <>
+              <Tooltip>
+                <TooltipTrigger asChild>
+                  <Button variant="ghost" size="icon-sm" aria-label={t('Test latency')} disabled={testing || !servers.length} onClick={() => onTest(servers.map((s) => s.id))}>
+                    <Zap className={cn(testing && 'text-brand animate-pulse')} />
+                  </Button>
+                </TooltipTrigger>
+                <TooltipContent>{t('Test latency')}</TooltipContent>
+              </Tooltip>
+              <Tooltip>
+                <TooltipTrigger asChild>
+                  <Button variant="ghost" size="icon-sm" aria-label={t('Look for new configs')} disabled={!!status} onClick={() => run(() => api.updateSubscription(sub.id), importMessage)}>
+                    <RefreshCw className={cn(status && 'animate-spin')} />
+                  </Button>
+                </TooltipTrigger>
+                <TooltipContent>{t('Look for new configs')}</TooltipContent>
+              </Tooltip>
+              <DropdownMenu>
+                <DropdownMenuTrigger asChild>
+                  <Button variant="ghost" size="icon-sm">
+                    <Ellipsis />
+                  </Button>
+                </DropdownMenuTrigger>
+                <DropdownMenuContent align="end">
+                  <DropdownMenuItem variant="destructive" disabled={!!status} onClick={() => run(() => api.removeSubscription(sub.id), () => t('Public configs removed'))}>
+                    <X />
+                    {t('Remove public configs')}
+                  </DropdownMenuItem>
+                </DropdownMenuContent>
+              </DropdownMenu>
+            </>
+          ) : (
+            <Button size="sm" variant="outline" disabled={!!status} onClick={onAdd}>
+              <Sparkles />
+              {t('Find')}
+            </Button>
+          )}
+        </CardAction>
+      </CardHeader>
+      {(sub || status) && (
+        <CardContent className="flex flex-col gap-3">
+          {sub?.lastError && !status && (
+            <Alert variant="destructive">
+              <TriangleAlert />
+              <AlertDescription>{t('Last update failed: {error}', { error: t(sub.lastError) })}</AlertDescription>
+            </Alert>
+          )}
+          {shown.length > 0 && (
+            <div className="flex flex-col gap-1.5">
+              {shown.map((s) => (
+                <ServerRow key={s.id} server={s} servers={all} through={through} selected={s.id === selectedId} pinging={pinging?.includes(s.id)} run={run} />
+              ))}
+            </div>
+          )}
+          {servers.length > PUBLIC_SHOWN && (
+            <Button variant="ghost" size="sm" className="self-start" onClick={() => setShowAll(!showAll)}>
+              <ChevronDown className={cn('transition-transform', showAll && 'rotate-180')} />
+              {showAll ? t('Show fewer') : t('Show all ({n})', { n: servers.length })}
+            </Button>
+          )}
+        </CardContent>
+      )}
+    </Card>
+  )
+}
+
+function PublicConfigsDialog({ open, onOpenChange, run }: { open: boolean; onOpenChange: (v: boolean) => void; run: PageProps['run'] }) {
+  return (
+    <Dialog open={open} onOpenChange={onOpenChange}>
+      <DialogContent>
+        <DialogHeader>
+          <DialogTitle>{t('Use free public configs?')}</DialogTitle>
+          <DialogDescription>{t('Bridge downloads public lists from GitHub, tests about 400 configs on your network and keeps the {n} best: fast, steady, and able to open blocked sites. This takes up to 5 minutes and uses up to 125 MB.', { n: 12 })}</DialogDescription>
+        </DialogHeader>
+        <Alert>
+          <TriangleAlert />
+          <AlertDescription>{t(PUBLIC_WARNING)}</AlertDescription>
+        </Alert>
+        <DialogFooter>
+          <Button variant="ghost" onClick={() => onOpenChange(false)}>
+            {t('Cancel')}
+          </Button>
+          <Button
+            onClick={() => {
+              onOpenChange(false)
+              void run(() => api.addPublicConfigs(), importMessage)
+            }}
+          >
+            {t('Find configs')}
           </Button>
         </DialogFooter>
       </DialogContent>

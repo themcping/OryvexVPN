@@ -209,7 +209,7 @@ class FreeWays(private val context: Context, private val note: (String) -> Unit)
         // Only signing in fails from here: do that one thing through Tor, then go straight to the servers.
         // Opera's API tells Iranian addresses it has no server, whatever the hour; its servers take them.
         note("${kind.label}: signing in from this network gives no server (${e.message}), so Bridge signs in through Tor")
-        o.progress(R.string.progress_sign_in_tor, kind.label)
+        if (!o.cancelled()) o.progress(R.string.progress_sign_in_tor, kind.label)
         val tor = try {
             openTor("", Options(apart = "sign-in-${kind.id}", cancelled = o.cancelled))
         } catch (why: IOException) {
@@ -326,15 +326,29 @@ class FreeWays(private val context: Context, private val note: (String) -> Unit)
      * relay's local SOCKS port (--through; OryvexVPN's small hook inside radiance), and that run keeps its
      * files apart from the one without a relay. As on Windows (openLantern).
      */
+    private fun forgetBrokenLanternServers() {
+        for (name in listOf("servers.json", "servers-detours.json", "debug-box-options.json")) {
+            val f = File(lanternDir, name)
+            runCatching {
+                if (f.exists() && f.readText().contains("bridge-upstream")) {
+                    f.delete()
+                    note("Lantern: dropped stale $name containing bridge-upstream")
+                }
+            }
+        }
+    }
+
     fun openLantern(location: String, o: Options): Opened {
+        val loc = Ways.normalizeLocation(WayKind.Lantern, location)
+        forgetBrokenLanternServers()
         val port = Programs.freePort()
-        note("Lantern: connecting${if (location.isNotEmpty()) ", leaving from $location" else ""}${o.through?.let { " through local SOCKS $it" } ?: ""}")
+        note("Lantern: connecting${if (loc.isNotEmpty()) ", leaving from $loc" else ""}${o.through?.let { " through local SOCKS $it" } ?: ""}")
         val ready = AtomicBoolean(false)
         val problem = AtomicReference("")
         // Its last lines, and a Go crash's first line, for when it stops without saying why.
         val tail = ArrayDeque<String>()
         val crash = AtomicReference("")
-        val args = listOf("--port", "$port", "--timeout", "${LANTERN_READY_MS / 1000}s") + (if (location.isNotEmpty()) listOf("--country", location) else emptyList()) +
+        val args = listOf("--port", "$port", "--timeout", "${LANTERN_READY_MS / 1000}s") + (if (loc.isNotEmpty()) listOf("--country", loc) else emptyList()) +
             (o.through?.let { listOf("--through", "127.0.0.1:$it") } ?: emptyList())
         val p = runLantern(args) { line ->
             if (line.isNotBlank() && !line.startsWith("BRIDGE-LANTERN ")) synchronized(tail) {
@@ -602,6 +616,30 @@ class FreeWays(private val context: Context, private val note: (String) -> Unit)
                 is String -> reasons += r
             }
         }
+        // Automatic WARP fallback bootstrap: if direct/bridges/snowflake/meek all failed on a heavily filtered network,
+        // spin up a local WARP gateway (using Aether's cached gateway or built-in scanner) and bootstrap Tor through it.
+        if (!o.cancelled() && WarpRunner.isAvailable(context)) {
+            note("Tor: direct & bridge transports failed; bootstrapping Tor automatically through local WARP SOCKS5 fallback")
+            val warp = WarpRunner(context, File(context.filesDir, "warp-tor-fallback.log"))
+            try {
+                val outer = warp.openApart(o.cancelled)
+                try {
+                    val viaOpts = Options(through = outer.port, inside = "warp-fallback", apart = o.apart, progress = o.progress, cancelled = o.cancelled)
+                    val inner = startTor(TorWay.Direct, country, viaOpts, TOR_INSIDE_MS)
+                    note("Tor: bootstrapped cleanly through WARP fallback (SOCKS ${inner.port})")
+                    return Opened(inner.port, check = { inner.alive && outer.alive }) {
+                        inner.stop()
+                        outer.stop()
+                    }
+                } catch (e: Exception) {
+                    outer.stop()
+                    reasons += "warp-fallback: ${e.message}"
+                }
+            } catch (e: Exception) {
+                warp.stop()
+                reasons += "warp-fallback: ${e.message}"
+            }
+        }
         throw IOException("Tor could not connect on this network (${reasons.joinToString("; ")})")
     }
 
@@ -632,7 +670,7 @@ class FreeWays(private val context: Context, private val note: (String) -> Unit)
             val at = Regex("Bootstrapped (\\d+)%").find(text)?.groupValues?.get(1)?.toInt()
             if (at != null) {
                 percent = at
-                o.progress(R.string.progress_tor, "$at")
+                if (!o.cancelled()) o.progress(R.string.progress_tor, "$at")
                 if (at % 25 == 0 || at == 15) note("[$tag] ${text.replace(Regex("^\\[\\w+\\] "), "")}")
             } else if (text.startsWith("[warn]") || text.startsWith("[err]")) {
                 problem = text.replace(Regex("^\\[\\w+\\] "), "")

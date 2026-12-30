@@ -199,4 +199,20 @@ export class CloudflareScanner {
     })
     return results.slice(0, 25)
   }
+
+  /**
+   * Lightweight automatic fallback scan triggered ONLY on Connect when the active/cached
+   * WARP endpoint fails, times out, or carries no traffic.
+   */
+  async quickFallbackScan(mode: 'cdn' | 'warp' = 'warp', port = 2408): Promise<CfScanResult | null> {
+    try {
+      const results = await this.scan(
+        { mode, port, maxIps: 16, concurrency: 8, timeoutMs: 1300 },
+        () => {}
+      )
+      return results.length > 0 ? results[0] : null
+    } catch {
+      return null
+    }
+  }
 }

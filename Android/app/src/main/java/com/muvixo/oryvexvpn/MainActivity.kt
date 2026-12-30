@@ -219,7 +219,6 @@ private fun OryvexApp(model: AppModel, page: Screen, onPage: (Screen) -> Unit, o
     var addSheet by remember { mutableStateOf(false) }
     var enterDialog by remember { mutableStateOf(false) }
     var publicDialog by remember { mutableStateOf(false) }
-    var endpointScannerSheet by remember { mutableStateOf(false) }
     var appFilter by rememberSaveable { mutableStateOf("") }
     var log by remember { mutableStateOf("") }
 
@@ -263,18 +262,11 @@ private fun OryvexApp(model: AppModel, page: Screen, onPage: (Screen) -> Unit, o
                 Snackbar(data, containerColor = Color(0xFF131B2E), contentColor = Color(0xFFF8FAFC), actionColor = Oryvex.brand, dismissActionContentColor = Oryvex.mutedForeground, shape = CircleShape)
             }
         },
-        topBar = {
-            OryvexTopBar(
-                running = model.running,
-                busy = model.busy != null,
-                onAutoScan = { endpointScannerSheet = true },
-            )
-        },
         bottomBar = { OryvexBottomBar(page, onPage) },
     ) { inner ->
         Box(Modifier.fillMaxSize()) {
             ConnectedLight(model.running && page == Screen.Home)
-            Column(Modifier.fillMaxSize().padding(inner)) {
+            Column(Modifier.fillMaxSize().statusBarsPadding().padding(inner)) {
                 Spacer(Modifier.height(4.dp))
                 // Tests and updates show in their own lists; only the long search for public configs has a bar.
                 model.busy?.takeIf { it == R.string.public_downloading || it == R.string.public_testing }?.let {
@@ -312,15 +304,6 @@ private fun OryvexApp(model: AppModel, page: Screen, onPage: (Screen) -> Unit, o
             AddServersSheetContent(model, onDone = { addSheet = false }, onEnter = { enterDialog = true }, onPublic = { publicDialog = true }, onScan = onScan)
         }
     }
-    if (endpointScannerSheet) {
-        ModalBottomSheet(onDismissRequest = { endpointScannerSheet = false }, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true), containerColor = Color(0xFF0B0F17)) {
-            CfScannerSheet(
-                onApplyIp = { ip -> OryvexPrefs.setStr(context, "custom_cf_ip", ip) },
-                onDismiss = { endpointScannerSheet = false },
-                autoStartWarp = true,
-            )
-        }
-    }
     if (model.updateSheet) UpdateSheet(model)
     BackgroundPrompt(model)
     TelegramInvite(model)
@@ -348,90 +331,20 @@ private fun OryvexApp(model: AppModel, page: Screen, onPage: (Screen) -> Unit, o
     if (publicDialog) {
         PublicConfigsDialog(onConfirm = {
             publicDialog = false
-            // The public list lives on the Free page.
-            onPage(Screen.Free)
+            // Keep the user inside Nodes (Servers) so Public Configs load in their dedicated box here.
+            onPage(Screen.Servers)
             model.findPublic()
         }, onDismiss = { publicDialog = false })
     }
 }
 
-/** OryvexVPN dedicated top command header (completely distinct from legacy layout). */
-@Composable
-private fun OryvexTopBar(running: Boolean, busy: Boolean, onAutoScan: () -> Unit) {
-    val isFa = PersianDigits.isPersian()
-    val dotColor = when {
-        running -> Color(0xFF10B981)
-        busy -> Color(0xFFF59E0B)
-        else -> Color(0xFF64748B)
-    }
-    val statusText = when {
-        running -> if (isFa) "متصل" else "Protected"
-        busy -> if (isFa) "در حال اتصال" else "Connecting"
-        else -> if (isFa) "آفلاین" else "Offline"
-    }
-    Column(
-        modifier = Modifier
-            .fillMaxWidth()
-            .background(Color(0xFF0B1120))
-            .statusBarsPadding(),
-    ) {
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(horizontal = 16.dp, vertical = 10.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.SpaceBetween,
-        ) {
-            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                Image(
-                    painter = painterResource(R.drawable.ic_launcher_legacy),
-                    contentDescription = "OryvexVPN",
-                    modifier = Modifier.size(30.dp).clip(RoundedCornerShape(8.dp)),
-                )
-                Column {
-                    Text(
-                        text = "OryvexVPN",
-                        color = Color(0xFFF8FAFC),
-                        fontSize = 15.sp,
-                        fontWeight = FontWeight.Bold,
-                    )
-                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(5.dp)) {
-                        Box(Modifier.size(7.dp).clip(CircleShape).background(dotColor))
-                        Text(statusText, color = Color(0xFF94A3B8), fontSize = 11.sp)
-                    }
-                }
-            }
-            Row(
-                modifier = Modifier
-                    .clip(RoundedCornerShape(10.dp))
-                    .background(Color(0xFF162033))
-                    .border(1.dp, Oryvex.primary.copy(alpha = 0.45f), RoundedCornerShape(10.dp))
-                    .clickable { onAutoScan() }
-                    .padding(horizontal = 10.dp, vertical = 7.dp),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(6.dp),
-            ) {
-                Icon(Icons.Zap, contentDescription = null, tint = Oryvex.brand, modifier = Modifier.size(15.dp))
-                Text(
-                    text = if (isFa) "اسکن اندپوینت" else "Auto Scan",
-                    color = Color(0xFFDBEAFE),
-                    fontSize = 11.sp,
-                    fontWeight = FontWeight.SemiBold,
-                )
-            }
-        }
-        Box(Modifier.fillMaxWidth().height(1.dp).background(Color(0xFF1E293B)))
-    }
-}
-
-/** OryvexVPN dedicated full-width bottom dock with top blue indicator bar. */
 @Composable
 private fun OryvexBottomBar(page: Screen, onPage: (Screen) -> Unit) {
     val items: List<Triple<Screen, Int, Pair<ImageVector, ImageVector>>> = listOf(
         Triple(Screen.Home, R.string.nav_home, Icons.ShieldCheck to Icons.ShieldCheckFill),
         Triple(Screen.Free, R.string.nav_free, Icons.PlugsConnected to Icons.PlugsConnectedFill),
         Triple(Screen.Servers, R.string.nav_servers, Icons.Planet to Icons.PlanetFill),
-        Triple(Screen.Share, R.string.nav_share, Icons.Share2 to Icons.Share2),
+        Triple(Screen.Share, R.string.nav_share, Icons.ShareNetwork to Icons.ShareNetworkFill),
         Triple(Screen.Logs, R.string.nav_logs, Icons.TerminalWindow to Icons.TerminalWindowFill),
         Triple(Screen.Settings, R.string.nav_settings, Icons.SlidersHorizontal to Icons.SlidersHorizontalFill),
     )

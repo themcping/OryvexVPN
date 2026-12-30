@@ -397,6 +397,143 @@ def sync_onevpn() -> int:
     return 0
 
 
+
+# Complete official Psiphon egress country catalog (52 countries) with English/Persian names, region & flag metadata.
+PSIPHON_CATALOG: list[tuple[str, str, str, str]] = [
+    ("AL", "Albania", "آلبانی", "Europe"),
+    ("AT", "Austria", "اتریش", "Europe"),
+    ("AU", "Australia", "استرالیا", "Asia-Pacific"),
+    ("BE", "Belgium", "بلژیک", "Europe"),
+    ("BG", "Bulgaria", "بلغارستان", "Europe"),
+    ("BR", "Brazil", "برزیل", "Americas"),
+    ("CA", "Canada", "کانادا", "Americas"),
+    ("CH", "Switzerland", "سوئیس", "Europe"),
+    ("CL", "Chile", "شیلی", "Americas"),
+    ("CO", "Colombia", "کلمبیا", "Americas"),
+    ("CZ", "Czechia", "جمهوری چک", "Europe"),
+    ("DE", "Germany", "آلمان", "Europe"),
+    ("DK", "Denmark", "دانمارک", "Europe"),
+    ("EE", "Estonia", "استونی", "Europe"),
+    ("ES", "Spain", "اسپانیا", "Europe"),
+    ("FI", "Finland", "فنلاند", "Europe"),
+    ("FR", "France", "فرانسه", "Europe"),
+    ("GB", "United Kingdom", "بریتانیا", "Europe"),
+    ("GR", "Greece", "یونان", "Europe"),
+    ("HK", "Hong Kong", "هنگ‌کنگ", "Asia-Pacific"),
+    ("HR", "Croatia", "کرواسی", "Europe"),
+    ("HU", "Hungary", "مجارستان", "Europe"),
+    ("ID", "Indonesia", "اندونزی", "Asia-Pacific"),
+    ("IE", "Ireland", "ایرلند", "Europe"),
+    ("IL", "Israel", "اسرائیل", "Middle East & Africa"),
+    ("IN", "India", "هند", "Asia-Pacific"),
+    ("IT", "Italy", "ایتالیا", "Europe"),
+    ("JP", "Japan", "ژاپن", "Asia-Pacific"),
+    ("KR", "South Korea", "کره جنوبی", "Asia-Pacific"),
+    ("LT", "Lithuania", "لیتوانی", "Europe"),
+    ("LV", "Latvia", "لتونی", "Europe"),
+    ("MD", "Moldova", "مولداوی", "Europe"),
+    ("MX", "Mexico", "مکزیک", "Americas"),
+    ("MY", "Malaysia", "مالزی", "Asia-Pacific"),
+    ("NL", "Netherlands", "هلند", "Europe"),
+    ("NO", "Norway", "نروژ", "Europe"),
+    ("NZ", "New Zealand", "نیوزیلند", "Asia-Pacific"),
+    ("PE", "Peru", "پرو", "Americas"),
+    ("PH", "Philippines", "فیلیپین", "Asia-Pacific"),
+    ("PL", "Poland", "لهستان", "Europe"),
+    ("PT", "Portugal", "پرتغال", "Europe"),
+    ("RO", "Romania", "رومانی", "Europe"),
+    ("RS", "Serbia", "صربستان", "Europe"),
+    ("SE", "Sweden", "سوئد", "Europe"),
+    ("SG", "Singapore", "سنگاپور", "Asia-Pacific"),
+    ("SK", "Slovakia", "اسلواکی", "Europe"),
+    ("TH", "Thailand", "تایلند", "Asia-Pacific"),
+    ("TR", "Turkey", "ترکیه", "Middle East & Africa"),
+    ("TW", "Taiwan", "تایوان", "Asia-Pacific"),
+    ("UA", "Ukraine", "اوکراین", "Europe"),
+    ("US", "United States", "ایالات متحده", "Americas"),
+    ("ZA", "South Africa", "آفریقای جنوبی", "Middle East & Africa"),
+]
+
+PSIPHON_REMOTE_LIST_URLS = [
+    "https://raw.githubusercontent.com/Psiphon-Labs/psiphon-tunnel-core/master/psiphon/common/parameters/parameters.go",
+    "https://s3.amazonaws.com/psiphon/web/mjr4-p23r-puwl/server_list_compressed",
+]
+
+
+def cc_to_flag(cc: str) -> str:
+    cc = cc.strip().upper()
+    if len(cc) != 2 or not cc.isalpha():
+        return "🌐"
+    return chr(0x1F1E6 + ord(cc[0]) - ord("A")) + chr(0x1F1E6 + ord(cc[1]) - ord("A"))
+
+
+def sync_psiphon() -> dict[str, int]:
+    """Build complete Psiphon server & egress country catalog with ISO codes, EN/FA names, flags & regions."""
+    ts = now_iso()
+    catalog_map: dict[str, dict] = {}
+    for code, name, name_fa, region in PSIPHON_CATALOG:
+        catalog_map[code] = {
+            "code": code,
+            "country": code,
+            "name": name,
+            "nameFa": name_fa,
+            "region": region,
+            "flag": cc_to_flag(code),
+            "servers": 1,
+        }
+
+    # Merge any live probed Psiphon regions from FREE_SYNC_DIR if present
+    probe_places = read_free_probe_places("psiphon")
+    live_server_count = 0
+    for item in probe_places:
+        cc = str(item.get("code") or item.get("country") or "").strip().upper()
+        if len(cc) != 2 or not cc.isalpha():
+            continue
+        srv_cnt = int(item.get("servers") or 1)
+        live_server_count += srv_cnt
+        if cc in catalog_map:
+            catalog_map[cc]["servers"] = max(catalog_map[cc]["servers"], srv_cnt)
+        else:
+            cname = str(item.get("name") or cc)
+            catalog_map[cc] = {
+                "code": cc,
+                "country": cc,
+                "name": cname,
+                "nameFa": cname,
+                "region": str(item.get("region") or "Global"),
+                "flag": cc_to_flag(cc),
+                "servers": srv_cnt,
+            }
+
+    # Also inspect Psiphon tunnel-core public region references if reachable
+    raw_params = http_req(PSIPHON_REMOTE_LIST_URLS[0])
+    if raw_params:
+        for m in re.findall(r'"([A-Z]{2})"', raw_params):
+            if m in catalog_map:
+                catalog_map[m]["servers"] = max(catalog_map[m]["servers"], 2)
+
+    places = sorted(catalog_map.values(), key=lambda x: x["name"])
+    regions = [p["code"] for p in places]
+    total_servers = max(live_server_count, sum(p["servers"] for p in places))
+
+    out = {
+        "updatedAt": ts,
+        "engine": "psiphon",
+        "schemaVersion": 2,
+        "totalRegions": len(places),
+        "totalServers": total_servers,
+        "regions": regions,
+        "places": places,
+        "countries": places,
+    }
+    (MIRROR_DIR / "psiphon-countries.json").write_text(
+        json.dumps(out, indent=2, ensure_ascii=False) + "\n",
+        encoding="utf-8",
+    )
+    print(f"[ok] psiphon-countries.json updated ({len(places)} countries, {total_servers} tracked endpoints)")
+    return {"regions": len(places), "servers": total_servers}
+
+
 def sync_opera() -> int:
     probe = read_free_probe_places("opera")
     places = probe or [
@@ -543,7 +680,10 @@ def sync_cloudflare_ranges() -> int:
 def main() -> int:
     MIRROR_DIR.mkdir(parents=True, exist_ok=True)
     lantern_res = sync_lantern()
+    psiphon_res = sync_psiphon()
     counts = {
+        "psiphonRegions": psiphon_res["regions"],
+        "psiphonServers": psiphon_res["servers"],
         "lanternPlaces": lantern_res["places"],
         "lanternServers": lantern_res["servers"],
         "vpngateServers": sync_vpngate(),

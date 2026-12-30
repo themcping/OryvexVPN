@@ -231,6 +231,47 @@ object Ways {
         val pairs = kinds.flatMap { o -> kinds.filter { fits(o, it) }.map { o to it } }.sortedBy { if (it in PRESETS) 0 else 1 }
         return kinds.map { listOf(Hop(it)) } + pairs.map { (o, i) -> listOf(Hop(o), Hop(i)) }
     }
+
+    private val AUTO_TOKENS = setOf(
+        "", "auto", "automatic", "fastest", "any", "recommended",
+        "خودکار", "سریع‌ترین", "سریعترین", "هر کشوری", "پیشنهادی",
+        "авто", "быстрый", "любая", "自动", "最快", "任意",
+    )
+
+    /**
+     * Strictly separates UI display names (in any language) from canonical backend routing codes.
+     * - Auto/Fastest/Any -> "" (or Warp.FASTEST for WARP)
+     * - ISO-2 cores (Lantern, Psiphon, Proton, Tor, VpnGate, Firefox) -> uppercase ISO-2 ("DE", "NL", ...)
+     * - Opera -> uppercase continent code ("EU", "AM", "AS")
+     * - VeePN / OneVPN -> trimmed region code (or canonical ISO-2 if country name was passed)
+     */
+    fun normalizeLocation(kind: WayKind, raw: String): String {
+        val trimmed = raw.trim()
+        if (trimmed.lowercase() in AUTO_TOKENS) {
+            return if (kind == WayKind.Warp) Warp.FASTEST else ""
+        }
+        return when (kind) {
+            WayKind.Warp -> trimmed
+            WayKind.Opera -> {
+                val up = trimmed.uppercase()
+                if (up in OPERA_REGIONS) up else ""
+            }
+            WayKind.Lantern, WayKind.Psiphon, WayKind.Proton, WayKind.Tor, WayKind.VpnGate, WayKind.Firefox -> {
+                if (trimmed.length == 2 && trimmed.all { it.isLetter() }) return trimmed.uppercase()
+                val guessed = Regions.guessCountry(trimmed)
+                if (!guessed.isNullOrEmpty()) guessed.uppercase() else trimmed.uppercase()
+            }
+            WayKind.VeePN, WayKind.OneVPN -> {
+                if (trimmed.length == 2 && trimmed.all { it.isLetter() }) return trimmed.uppercase()
+                val guessed = Regions.guessCountry(trimmed)
+                if (!guessed.isNullOrEmpty() && !trimmed.contains("-") && !trimmed.contains("_") && trimmed.any { it.code > 127 || it == ' ' }) {
+                    guessed.uppercase()
+                } else {
+                    trimmed
+                }
+            }
+        }
+    }
 }
 
 /** A site the full test opens. Refused: it answered, but doesn't serve this exit. Dead: nothing came back. */

@@ -14,6 +14,8 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
+import androidx.compose.ui.res.stringResource
+import com.muvixo.oryvexvpn.R
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -62,7 +64,6 @@ object OryvexPrefs {
 @Composable
 fun OryvexThemePickerSheet(onDismiss: () -> Unit) {
     val ctx = LocalContext.current
-    val isFa = PersianDigits.isPersian()
     val active = OryvexPrefs.currentThemeId
 
     Surface(
@@ -73,12 +74,12 @@ fun OryvexThemePickerSheet(onDismiss: () -> Unit) {
         Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
             Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
                 Text(
-                    if (isFa) "۲۰ تم اختصاصی OryvexVPN" else "20 OryvexVPN Themes",
+                    stringResource(R.string.themes_sheet_title),
                     color = Color.White,
                     fontWeight = FontWeight.Bold,
                     fontSize = 16.sp,
                 )
-                TextButton(onClick = onDismiss) { Text(if (isFa) "بستن" else "Close") }
+                TextButton(onClick = onDismiss) { Text(stringResource(R.string.close)) }
             }
             LazyVerticalGrid(
                 columns = GridCells.Fixed(2),
@@ -106,7 +107,7 @@ fun OryvexThemePickerSheet(onDismiss: () -> Unit) {
                                 .background(Brush.linearGradient(listOf(preset.hi, preset.primary, preset.deep)))
                         )
                         Text(
-                            if (isFa) preset.nameFa else preset.name,
+                            if (PersianDigits.isPersian()) preset.nameFa else preset.name,
                             color = Color.White,
                             fontSize = 12.sp,
                             fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
@@ -122,13 +123,15 @@ fun OryvexThemePickerSheet(onDismiss: () -> Unit) {
 @Composable
 fun AdvancedSettingsSheet(onDismiss: () -> Unit) {
     val ctx = LocalContext.current
-    val isFa = PersianDigits.isPersian()
 
     // WARP Pro & Gool
     var warpMode by remember { mutableStateOf(OryvexPrefs.getStr(ctx, "warp_mode", "auto")) }
     var warpMtu by remember { mutableStateOf(OryvexPrefs.getInt(ctx, "warp_mtu", 1280)) }
     var warpEndpoint by remember { mutableStateOf(OryvexPrefs.getStr(ctx, "warp_custom_endpoint", "")) }
     var warpSni by remember { mutableStateOf(OryvexPrefs.getStr(ctx, "warp_custom_sni", "")) }
+    var warpEch by remember { mutableStateOf(OryvexPrefs.getBool(ctx, "warp_ech", false)) }
+    var warpIpStack by remember { mutableStateOf(OryvexPrefs.getStr(ctx, "warp_ip_stack", "auto")) }
+    var warpNoizeProfile by remember { mutableStateOf(OryvexPrefs.getStr(ctx, "warp_noize_profile", "auto")) }
     var warpReserved by remember { mutableStateOf(OryvexPrefs.getStr(ctx, "warp_reserved", "")) }
     var warpNoise by remember { mutableStateOf(OryvexPrefs.getBool(ctx, "warp_noise", false)) }
     var warpNoiseCount by remember { mutableStateOf(OryvexPrefs.getStr(ctx, "warp_noise_count", "5-10")) }
@@ -154,16 +157,16 @@ fun AdvancedSettingsSheet(onDismiss: () -> Unit) {
     var customCfIp by remember { mutableStateOf(OryvexPrefs.getStr(ctx, "custom_cf_ip", "")) }
 
     val warpModes = listOf(
-        "auto" to (if (isFa) "خودکار (سریع‌ترین)" else "Auto (Fastest)"),
-        "auto_foreign" to (if (isFa) "خارجی خودکار (Gool + MiM)" else "Auto Foreign (Gool + MiM)"),
-        "gool" to (if (isFa) "Gool (وارپ در وارپ H2)" else "Gool (WARP-in-WARP H2)"),
-        "gool_h3" to (if (isFa) "Gool H3 (وارپ در وارپ H3)" else "Gool H3 (WARP-in-WARP H3)"),
-        "mim_h2" to (if (isFa) "MiM H2 (مسک در مسک)" else "MiM H2 (MASQUE-in-MASQUE)"),
+        "auto" to stringResource(R.string.adv_warp_mode_auto),
+        "auto_foreign" to stringResource(R.string.adv_warp_mode_auto_foreign),
+        "gool" to stringResource(R.string.adv_warp_mode_gool),
+        "gool_h3" to stringResource(R.string.adv_warp_mode_gool_h3),
+        "mim_h2" to stringResource(R.string.adv_warp_mode_mim_h2),
         "h3" to "MASQUE HTTP/3",
         "h2" to "MASQUE HTTP/2",
-        "h2_fragment" to (if (isFa) "MASQUE H2 + فرگمنت" else "MASQUE H2 + Fragment"),
-        "h2_hidden" to (if (isFa) "MASQUE H2 با SNI مخفی" else "MASQUE H2 Hidden SNI"),
-        "wireguard" to (if (isFa) "وایرگارد (UDP)" else "WireGuard (UDP)"),
+        "h2_fragment" to stringResource(R.string.adv_warp_mode_h2_fragment),
+        "h2_hidden" to stringResource(R.string.adv_warp_mode_h2_hidden),
+        "wireguard" to stringResource(R.string.adv_warp_mode_wg),
     )
 
     Surface(
@@ -177,17 +180,17 @@ fun AdvancedSettingsSheet(onDismiss: () -> Unit) {
         ) {
             Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
                 Text(
-                    if (isFa) "تنظیمات کامل OryvexVPN و WARP Gool" else "Full OryvexVPN & WARP Gool Settings",
+                    stringResource(R.string.adv_settings_title),
                     color = Color.White,
                     fontWeight = FontWeight.Bold,
                     fontSize = 15.sp,
                 )
-                TextButton(onClick = onDismiss) { Text(if (isFa) "بستن" else "Close") }
+                TextButton(onClick = onDismiss) { Text(stringResource(R.string.close)) }
             }
 
             // Section 1: WARP Engine & Gool
             Text(
-                if (isFa) "موتور WARP و حالت Gool (وارپ در وارپ)" else "WARP Engine & Gool (WARP-in-WARP)",
+                stringResource(R.string.adv_warp_engine),
                 color = OryvexThemes.byId(OryvexPrefs.currentThemeId).hi,
                 fontWeight = FontWeight.SemiBold,
                 fontSize = 13.sp,
@@ -223,27 +226,102 @@ fun AdvancedSettingsSheet(onDismiss: () -> Unit) {
                 }
             }
 
-            Text("${if (isFa) "اندازه MTU وارپ" else "WARP MTU Size"}: ${PersianDigits.format(warpMtu)}", color = Color(0xFFD4D4D8), fontSize = 12.sp)
+            Text("${stringResource(R.string.adv_warp_mtu)}: ${PersianDigits.format(warpMtu)}", color = Color(0xFFD4D4D8), fontSize = 12.sp)
             Slider(value = warpMtu.toFloat(), onValueChange = { warpMtu = it.toInt(); OryvexPrefs.setInt(ctx, "warp_mtu", warpMtu) }, valueRange = 1200f..1420f)
 
             OutlinedTextField(
                 value = warpEndpoint,
                 onValueChange = { warpEndpoint = it.trim(); OryvexPrefs.setStr(ctx, "warp_custom_endpoint", warpEndpoint) },
-                label = { Text(if (isFa) "اندپوینت اختصاصی WARP (IP:Port)" else "Custom WARP Endpoint (IP:Port)") },
+                label = { Text(stringResource(R.string.adv_warp_endpoint)) },
                 singleLine = true,
                 modifier = Modifier.fillMaxWidth(),
             )
             OutlinedTextField(
                 value = warpSni,
                 onValueChange = { warpSni = it.trim(); OryvexPrefs.setStr(ctx, "warp_custom_sni", warpSni) },
-                label = { Text(if (isFa) "SNI اختصاصی WARP" else "Custom WARP SNI") },
+                label = { Text(stringResource(R.string.adv_warp_sni)) },
                 singleLine = true,
                 modifier = Modifier.fillMaxWidth(),
             )
+
+            // ECH (Encrypted ClientHello)
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Text(stringResource(R.string.adv_warp_ech), color = Color(0xFFE2E8F0), fontSize = 13.sp)
+                Switch(checked = warpEch, onCheckedChange = { warpEch = it; OryvexPrefs.setBool(ctx, "warp_ech", it) })
+            }
+
+            // IP Stack (-4 / -6 / --dual)
+            Text(stringResource(R.string.adv_warp_ip_stack), color = Color(0xFF94A3B8), fontSize = 12.sp)
+            val ipStacks = listOf(
+                "auto" to stringResource(R.string.adv_opt_auto),
+                "ipv4" to "IPv4 (-4)",
+                "ipv6" to "IPv6 (-6)",
+                "dual" to stringResource(R.string.adv_opt_dual),
+            )
+            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                ipStacks.forEach { (id, label) ->
+                    val selected = warpIpStack == id
+                    Box(
+                        modifier = Modifier
+                            .weight(1f)
+                            .clip(RoundedCornerShape(10.dp))
+                            .background(if (selected) OryvexThemes.byId(OryvexPrefs.currentThemeId).primary.copy(alpha = 0.22f) else OryvexThemes.canvas)
+                            .border(1.dp, if (selected) OryvexThemes.byId(OryvexPrefs.currentThemeId).hi else OryvexThemes.border, RoundedCornerShape(10.dp))
+                            .clickable {
+                                warpIpStack = id
+                                OryvexPrefs.setStr(ctx, "warp_ip_stack", id)
+                            }
+                            .padding(horizontal = 6.dp, vertical = 8.dp),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        Text(label, color = if (selected) Color.White else Color(0xFFCBD5E1), fontSize = 11.sp, maxLines = 1)
+                    }
+                }
+            }
+
+            // Aether Obfuscation / Noize Profile (--noize)
+            Text(stringResource(R.string.adv_warp_noize_profile), color = Color(0xFF94A3B8), fontSize = 12.sp)
+            val noizeProfiles = listOf(
+                "auto" to stringResource(R.string.adv_opt_auto),
+                "off" to stringResource(R.string.adv_opt_off),
+                "light" to "Light",
+                "firewall" to "Firewall",
+                "balanced" to "Balanced",
+                "gfw" to "GFW",
+                "aggressive" to "Aggressive",
+            )
+            Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                noizeProfiles.chunked(4).forEach { rowItems ->
+                    Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                        rowItems.forEach { (id, label) ->
+                            val selected = warpNoizeProfile == id
+                            Box(
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .clip(RoundedCornerShape(10.dp))
+                                    .background(if (selected) OryvexThemes.byId(OryvexPrefs.currentThemeId).primary.copy(alpha = 0.22f) else OryvexThemes.canvas)
+                                    .border(1.dp, if (selected) OryvexThemes.byId(OryvexPrefs.currentThemeId).hi else OryvexThemes.border, RoundedCornerShape(10.dp))
+                                    .clickable {
+                                        warpNoizeProfile = id
+                                        OryvexPrefs.setStr(ctx, "warp_noize_profile", id)
+                                    }
+                                    .padding(horizontal = 6.dp, vertical = 7.dp),
+                                contentAlignment = Alignment.Center,
+                            ) {
+                                Text(label, color = if (selected) Color.White else Color(0xFFCBD5E1), fontSize = 10.5.sp, maxLines = 1)
+                            }
+                        }
+                    }
+                }
+            }
             OutlinedTextField(
                 value = warpReserved,
                 onValueChange = { warpReserved = it.trim(); OryvexPrefs.setStr(ctx, "warp_reserved", warpReserved) },
-                label = { Text(if (isFa) "بایت‌های Reserved وارپ (مثلاً 12,34,56)" else "WARP Reserved Bytes (e.g. 12,34,56)") },
+                label = { Text(stringResource(R.string.adv_warp_reserved)) },
                 singleLine = true,
                 modifier = Modifier.fillMaxWidth(),
             )
@@ -253,7 +331,7 @@ fun AdvancedSettingsSheet(onDismiss: () -> Unit) {
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                Text(if (isFa) "نویز و پکت‌های جعلی WARP (ضد DPI)" else "WARP Noise / Junk Packets", color = Color(0xFFE4E4E7), fontSize = 13.sp)
+                Text(stringResource(R.string.adv_warp_noise), color = Color(0xFFE4E4E7), fontSize = 13.sp)
                 Switch(checked = warpNoise, onCheckedChange = { warpNoise = it; OryvexPrefs.setBool(ctx, "warp_noise", it) })
             }
             if (warpNoise) {
@@ -261,21 +339,21 @@ fun AdvancedSettingsSheet(onDismiss: () -> Unit) {
                     OutlinedTextField(
                         value = warpNoiseCount,
                         onValueChange = { warpNoiseCount = it; OryvexPrefs.setStr(ctx, "warp_noise_count", it) },
-                        label = { Text(if (isFa) "تعداد" else "Count") },
+                        label = { Text(stringResource(R.string.adv_count)) },
                         singleLine = true,
                         modifier = Modifier.weight(1f),
                     )
                     OutlinedTextField(
                         value = warpNoiseSize,
                         onValueChange = { warpNoiseSize = it; OryvexPrefs.setStr(ctx, "warp_noise_size", it) },
-                        label = { Text(if (isFa) "اندازه" else "Size") },
+                        label = { Text(stringResource(R.string.adv_size)) },
                         singleLine = true,
                         modifier = Modifier.weight(1f),
                     )
                     OutlinedTextField(
                         value = warpNoiseDelay,
                         onValueChange = { warpNoiseDelay = it; OryvexPrefs.setStr(ctx, "warp_noise_delay", it) },
-                        label = { Text(if (isFa) "تاخیر" else "Delay") },
+                        label = { Text(stringResource(R.string.adv_delay)) },
                         singleLine = true,
                         modifier = Modifier.weight(1f),
                     )
@@ -285,36 +363,36 @@ fun AdvancedSettingsSheet(onDismiss: () -> Unit) {
             // Section 2: Core, DNS & Anti-DPI
             Spacer(Modifier.height(4.dp))
             Text(
-                if (isFa) "تنظیمات هسته، DNS و ضد فیلترینگ" else "Core, DNS & Anti-DPI Settings",
+                stringResource(R.string.adv_core_dns_title),
                 color = OryvexThemes.byId(OryvexPrefs.currentThemeId).hi,
                 fontWeight = FontWeight.SemiBold,
                 fontSize = 13.sp,
             )
 
-            Text("${if (isFa) "اندازه MTU" else "MTU Size"}: ${PersianDigits.format(mtu)}", color = Color(0xFFD4D4D8), fontSize = 12.sp)
+            Text("${stringResource(R.string.adv_mtu_size)}: ${PersianDigits.format(mtu)}", color = Color(0xFFD4D4D8), fontSize = 12.sp)
             Slider(value = mtu.toFloat(), onValueChange = { mtu = it.toInt(); OryvexPrefs.setInt(ctx, "mtu", mtu) }, valueRange = 1200f..1500f)
 
-            Text("${if (isFa) "تایم‌اوت اتصال (ثانیه)" else "Dial Timeout (s)"}: ${PersianDigits.format(timeout)}", color = Color(0xFFD4D4D8), fontSize = 12.sp)
+            Text("${stringResource(R.string.adv_dial_timeout)}: ${PersianDigits.format(timeout)}", color = Color(0xFFD4D4D8), fontSize = 12.sp)
             Slider(value = timeout.toFloat(), onValueChange = { timeout = it.toInt(); OryvexPrefs.setInt(ctx, "dial_timeout", timeout) }, valueRange = 3f..25f)
 
             OutlinedTextField(
                 value = customCfIp,
                 onValueChange = { customCfIp = it.trim(); OryvexPrefs.setStr(ctx, "custom_cf_ip", customCfIp) },
-                label = { Text(if (isFa) "آی‌پی تمیز اختصاصی کلودفلر" else "Custom Cloudflare Clean IP") },
+                label = { Text(stringResource(R.string.adv_cf_clean_ip)) },
                 singleLine = true,
                 modifier = Modifier.fillMaxWidth(),
             )
             OutlinedTextField(
                 value = remoteDns,
                 onValueChange = { remoteDns = it.trim(); OryvexPrefs.setStr(ctx, "remote_dns", remoteDns) },
-                label = { Text(if (isFa) "DNS ریموت (DoH / UDP)" else "Remote DNS (DoH / UDP)") },
+                label = { Text(stringResource(R.string.adv_remote_dns)) },
                 singleLine = true,
                 modifier = Modifier.fillMaxWidth(),
             )
             OutlinedTextField(
                 value = directDns,
                 onValueChange = { directDns = it.trim(); OryvexPrefs.setStr(ctx, "direct_dns", directDns) },
-                label = { Text(if (isFa) "DNS مستقیم" else "Direct DNS") },
+                label = { Text(stringResource(R.string.adv_direct_dns)) },
                 singleLine = true,
                 modifier = Modifier.fillMaxWidth(),
             )
@@ -322,29 +400,29 @@ fun AdvancedSettingsSheet(onDismiss: () -> Unit) {
                 OutlinedTextField(
                     value = fragLen,
                     onValueChange = { fragLen = it; OryvexPrefs.setStr(ctx, "tls_frag_len", it) },
-                    label = { Text(if (isFa) "طول فرگمنت" else "Fragment Length") },
+                    label = { Text(stringResource(R.string.adv_frag_length)) },
                     singleLine = true,
                     modifier = Modifier.weight(1f),
                 )
                 OutlinedTextField(
                     value = fragInt,
                     onValueChange = { fragInt = it; OryvexPrefs.setStr(ctx, "tls_frag_int", it) },
-                    label = { Text(if (isFa) "بازه فرگمنت (ms)" else "Fragment Interval") },
+                    label = { Text(stringResource(R.string.adv_frag_interval)) },
                     singleLine = true,
                     modifier = Modifier.weight(1f),
                 )
             }
 
             val toggles = listOf(
-                Triple(if (isFa) "باز کردن سریع TCP (Fast Open)" else "TCP Fast Open", tfo) { v: Boolean -> tfo = v; OryvexPrefs.setBool(ctx, "tfo", v) },
-                Triple(if (isFa) "فرگمنت TLS" else "TLS Fragment", frag) { v: Boolean -> frag = v; OryvexPrefs.setBool(ctx, "tls_frag", v) },
-                Triple(if (isFa) "مالتی‌پلکس (Mux)" else "Multiplexing (Mux)", mux) { v: Boolean -> mux = v; OryvexPrefs.setBool(ctx, "mux", v) },
-                Triple(if (isFa) "تشخیص ترافیک (Sniffing)" else "Traffic Sniffing", sniffing) { v: Boolean -> sniffing = v; OryvexPrefs.setBool(ctx, "sniffing", v) },
-                Triple(if (isFa) "دور زدن شبکه محلی (Bypass LAN)" else "Bypass LAN", bypassLan) { v: Boolean -> bypassLan = v; OryvexPrefs.setBool(ctx, "bypass_lan", v) },
-                Triple(if (isFa) "اتصال مجدد خودکار" else "Auto Reconnect", autoRec) { v: Boolean -> autoRec = v; OryvexPrefs.setBool(ctx, "auto_reconnect", v) },
-                Triple(if (isFa) "کیل‌سوئیچ / مسیریابی سخت‌گیرانه" else "Kill Switch / Strict Route", strict) { v: Boolean -> strict = v; OryvexPrefs.setBool(ctx, "strict_route", v) },
-                Triple(if (isFa) "پذیرش گواهی ناامن (Allow Insecure)" else "Allow Insecure TLS", insecure) { v: Boolean -> insecure = v; OryvexPrefs.setBool(ctx, "allow_insecure", v) },
-                Triple(if (isFa) "نمایش وضعیت در Discord RPC" else "Discord RPC", discordRpc) { v: Boolean -> discordRpc = v; OryvexPrefs.setBool(ctx, "discord_rpc", v) },
+                Triple(stringResource(R.string.adv_tcp_fast_open), tfo) { v: Boolean -> tfo = v; OryvexPrefs.setBool(ctx, "tfo", v) },
+                Triple(stringResource(R.string.adv_tls_fragment), frag) { v: Boolean -> frag = v; OryvexPrefs.setBool(ctx, "tls_frag", v) },
+                Triple(stringResource(R.string.adv_mux), mux) { v: Boolean -> mux = v; OryvexPrefs.setBool(ctx, "mux", v) },
+                Triple(stringResource(R.string.adv_sniffing), sniffing) { v: Boolean -> sniffing = v; OryvexPrefs.setBool(ctx, "sniffing", v) },
+                Triple(stringResource(R.string.adv_bypass_lan), bypassLan) { v: Boolean -> bypassLan = v; OryvexPrefs.setBool(ctx, "bypass_lan", v) },
+                Triple(stringResource(R.string.adv_auto_reconnect), autoRec) { v: Boolean -> autoRec = v; OryvexPrefs.setBool(ctx, "auto_reconnect", v) },
+                Triple(stringResource(R.string.adv_strict_route), strict) { v: Boolean -> strict = v; OryvexPrefs.setBool(ctx, "strict_route", v) },
+                Triple(stringResource(R.string.adv_allow_insecure), insecure) { v: Boolean -> insecure = v; OryvexPrefs.setBool(ctx, "allow_insecure", v) },
+                Triple(stringResource(R.string.adv_discord_rpc), discordRpc) { v: Boolean -> discordRpc = v; OryvexPrefs.setBool(ctx, "discord_rpc", v) },
             )
             toggles.forEach { (label, checked, onToggle) ->
                 Row(

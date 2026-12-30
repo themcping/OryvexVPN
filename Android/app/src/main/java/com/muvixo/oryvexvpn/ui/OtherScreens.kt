@@ -376,6 +376,13 @@ fun SettingsPage(model: AppModel, onOpenApps: () -> Unit) {
             }
             SetGroup(stringResource(R.string.appearance)) {
                 LinkRow(Icons.Languages, stringResource(R.string.language), null, languages.getValue(chosenLanguage)) { sheet = SettingsSheet.Language }
+                HorizontalDivider(color = Oryvex.border)
+                val themeTitle = OryvexThemes.byId(OryvexPrefs.currentThemeId).let { if (com.muvixo.oryvexvpn.PersianDigits.isPersian()) it.nameFa else it.nameEn }
+                LinkRow(Icons.Sparkles, stringResource(R.string.settings_color_theme), null, themeTitle) { sheet = SettingsSheet.Themes }
+                HorizontalDivider(color = Oryvex.border)
+                LinkRow(Icons.SlidersHorizontal, stringResource(R.string.adv_settings_title), stringResource(R.string.settings_advanced_hint)) { sheet = SettingsSheet.Advanced }
+                HorizontalDivider(color = Oryvex.border)
+                LinkRow(Icons.Zap, stringResource(R.string.cf_scanner_title), stringResource(R.string.settings_cf_scanner_hint)) { sheet = SettingsSheet.CfScanner }
             }
             SetGroup(stringResource(R.string.about)) {
                 LinkRow(Icons.Info, stringResource(R.string.version, BuildConfig.VERSION_NAME), stringResource(R.string.licenses)) { sheet = SettingsSheet.Credits }

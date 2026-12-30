@@ -2,12 +2,19 @@
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
     android:width="108dp"
     android:height="108dp"
-    android:viewportWidth="100"
-    android:viewportHeight="100">
+    android:viewportWidth="512"
+    android:viewportHeight="512">
+    <!-- OryvexVPN legacy launcher icon (Android < 8) -->
     <path
-        android:fillColor="@color/primary"
-        android:pathData="M22,0 L78,0 Q100,0 100,22 L100,78 Q100,100 78,100 L22,100 Q0,100 0,78 L0,22 Q0,0 22,0 Z" />
+        android:fillColor="#2563EB"
+        android:pathData="M114,0 L398,0 Q512,0 512,114 L512,398 Q512,512 398,512 L114,512 Q0,512 0,398 L0,114 Q0,0 114,0 Z" />
+    <path
+        android:fillColor="#00000000"
+        android:strokeColor="#FFFFFFFF"
+        android:strokeWidth="78"
+        android:strokeLineCap="round"
+        android:pathData="M361.93,263.82 A118,118 0 1,1 248.18,150.07" />
     <path
         android:fillColor="#FFFFFFFF"
-        android:pathData="M34.7,29.5 L39.3,29.5 A10.7,10.7 0 0 0 60.7,29.5 L65.3,29.5 A10.7,10.7 0 0 0 76,40.2 L76,45.2 A10.7,10.7 0 0 0 65.3,55.9 L60.7,55.9 A10.7,10.7 0 0 0 39.3,55.9 L34.7,55.9 A10.7,10.7 0 0 0 24,45.2 L24,40.2 A10.7,10.7 0 0 0 34.7,29.5 Z M34.7,55.9 L39.2,55.9 L39.2,70.3 L34.7,70.3 Z M60.8,55.9 L65.3,55.9 L65.3,70.3 L60.8,70.3 Z" />
+        android:pathData="M368.45,97.55 A46,46 0 1,0 368.45,189.55 A46,46 0 1,0 368.45,97.55 Z" />
 </vector>

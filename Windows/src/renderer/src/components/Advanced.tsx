@@ -302,7 +302,7 @@ export function AdvancedPath(props: Props) {
 export function leaveAdvanced(state: AppState): Promise<void> {
   const hops = state.servers.find((s) => s.protocol === 'chain')?.way?.hops
   const tunnel = hops?.[hops.length - 1]
-  if (!tunnel) return Promise.resolve()
+  if (!tunnel) return api.addWarpServer()
   if (tunnel.kind === 'warp') return api.addWarpServer()
   if (tunnel.kind === 'server' || tunnel.kind === 'firefox') {
     const s = state.servers.find((x) => (tunnel.kind === 'server' ? x.id === tunnel.serverId : x.firefox))

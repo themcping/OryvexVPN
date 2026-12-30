@@ -118,19 +118,7 @@ export function Free({ state, status, run, tab }: PageProps) {
 
         <FullTestCard servers={state.servers} connected={connected} run={run} />
 
-        <FreeConfigs
-          sub={publicSub}
-          servers={publicSub ? byPublicScore(state.servers.filter((s) => s.subscriptionId === publicSub.id)) : []}
-          all={state.servers}
-          through={state.settings.through ?? ''}
-          selectedId={state.selectedServerId}
-          pinging={state.pinging}
-          status={state.publicStatus}
-          testing={testing}
-          onTest={testPublic}
-          onAdd={() => setPublicOpen(true)}
-          run={run}
-        />
+        {/* Public Configs live in their dedicated box inside the Nodes (Servers) page. */}
 
         {state.settings.cutoffWays && (
           <>

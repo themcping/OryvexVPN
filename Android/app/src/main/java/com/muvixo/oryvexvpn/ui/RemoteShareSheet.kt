@@ -50,6 +50,8 @@ import androidx.compose.ui.unit.sp
 import com.muvixo.oryvexvpn.AppModel
 import com.muvixo.oryvexvpn.R
 import com.muvixo.oryvexvpn.RemoteShare
+import com.muvixo.oryvexvpn.RemoteShareCrypto
+import com.muvixo.oryvexvpn.PersianDigits
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -89,6 +91,62 @@ private fun RemoteShareBody(model: AppModel) {
                 .padding(bottom = 28.dp),
             verticalArrangement = Arrangement.spacedBy(14.dp),
         ) {
+            // Cloudflared RS- Invite Code (Guest Connect)
+            var rsInput by remember { mutableStateOf("") }
+            var rsCleanIp by remember { mutableStateOf("") }
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clip(RoundedCornerShape(16.dp))
+                    .background(Oryvex.card)
+                    .border(1.dp, Oryvex.border, RoundedCornerShape(16.dp))
+                    .padding(14.dp),
+                verticalArrangement = Arrangement.spacedBy(10.dp),
+            ) {
+                Text(
+                    stringResource(R.string.rs_invite_title),
+                    style = MaterialTheme.typography.titleSmall,
+                    color = Oryvex.foreground,
+                )
+                CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
+                    OutlinedTextField(
+                        value = rsInput,
+                        onValueChange = { rsInput = it },
+                        placeholder = { Text("RS-...", fontSize = 13.sp) },
+                        singleLine = true,
+                        modifier = Modifier.fillMaxWidth(),
+                    )
+                    OutlinedTextField(
+                        value = rsCleanIp,
+                        onValueChange = { rsCleanIp = it },
+                        placeholder = { Text(stringResource(R.string.rs_clean_ip_hint), fontSize = 13.sp) },
+                        singleLine = true,
+                        modifier = Modifier.fillMaxWidth(),
+                    )
+                }
+                Button(
+                    onClick = {
+                        runCatching {
+                            val invite = RemoteShareCrypto.decode(rsInput)
+                            val uri = RemoteShareCrypto.buildGuestVlessUri(invite, rsCleanIp.ifBlank { null })
+                            model.addText(uri)
+                            rsInput = ""
+                            OryvexToast.show(
+                                context.getString(R.string.rs_invite_imported, invite.fullHost),
+                                OryvexToastKind.Success,
+                            )
+                        }.onFailure { err ->
+                            OryvexToast.show(err.message ?: "Invalid RS- code", OryvexToastKind.Error)
+                        }
+                    },
+                    enabled = rsInput.trim().startsWith("RS-", ignoreCase = true),
+                    modifier = Modifier.fillMaxWidth(),
+                    colors = ButtonDefaults.buttonColors(containerColor = Oryvex.primary),
+                ) {
+                    Text(stringResource(R.string.rs_invite_import_btn))
+                }
+            }
+
             Text(
                 text = stringResource(R.string.remote_share_title),
                 style = MaterialTheme.typography.titleLarge,

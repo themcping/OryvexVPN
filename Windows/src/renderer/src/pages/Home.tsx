@@ -194,7 +194,6 @@ export function Home({ state, status, stats, run, go }: PageProps) {
                       <span>
                         {status.progress ? progressText(status.progress) : t('Connecting')}
                         {status.connectingAt && <span className="tabular text-muted-foreground/70"> · <Since from={status.connectingAt} seconds /> s</span>}
-                        {usual !== undefined && usual >= 3 && <span className="text-muted-foreground/70"> · {t('usually about {n} s', { n: toLocalizedDigits(usual) })}</span>}
                       </span>
                     ) : (
                       <span>{server ? t('Press the button to connect') : t('Choose a server')}</span>
@@ -398,12 +397,18 @@ function exitChoice(state: AppState, status: CoreStatus, run: PageProps['run']):
  */
 function ConnectionPanel({ state, status, run }: { state: AppState; status: CoreStatus; run: PageProps['run'] }) {
   const { servers, settings } = state
-  const [pro, setPro] = useState(false)
+  const persistedPro = Boolean(settings.proMode)
+  const [proOverride, setProOverride] = useState<boolean | null>(null)
+  useEffect(() => {
+    setProOverride(null)
+  }, [persistedPro])
+  const pro = proOverride ?? persistedPro
   const picked = settings.autoServer ? undefined : servers.find((s) => s.id === state.selectedServerId)?.protocol
   const advanced = picked === 'chain'
   // Emergency mode and the ways the user set up have no parts to choose.
   const whole = picked === 'emergency' || (!!picked && isOwnKind(picked))
-  const editing = !whole && (pro || advanced)
+  // Pro/Advanced section is strictly controlled by the Pro Mode toggle so turning it OFF immediately hides it.
+  const editing = !whole && pro
   const on = status.state === 'running'
   const perApp = settings.mode === 'per-app'
   return (
@@ -415,7 +420,8 @@ function ConnectionPanel({ state, status, run }: { state: AppState; status: Core
           <Switch
             checked={editing}
             onCheckedChange={(v) => {
-              setPro(v)
+              setProOverride(v)
+              void run(() => api.updateSettings({ proMode: v }))
               if (!v && advanced) void run(() => leaveAdvanced(state))
             }}
           />

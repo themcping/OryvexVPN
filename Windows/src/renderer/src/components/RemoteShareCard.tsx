@@ -35,6 +35,8 @@ export function RemoteShareCard({ status, mixedPort }: RemoteShareCardProps) {
   const [showPass, setShowPass] = useState(false)
   const [copied, setCopied] = useState<string | null>(null)
   const [busy, setBusy] = useState(false)
+  const [guestRsCode, setGuestRsCode] = useState('')
+  const [guestCleanIp, setGuestCleanIp] = useState('')
 
   useEffect(() => {
     void api.getRemoteShare().then((s) => {
@@ -246,7 +248,22 @@ export function RemoteShareCard({ status, mixedPort }: RemoteShareCardProps) {
             {running ? t('Stop Remote Share') : t('Start Remote Share')}
           </Button>
         </div>
-      </CardContent>
+      
+          {share?.rsCode && (
+            <div className="rounded-xl border border-primary/40 bg-[#0B1220] p-3.5 space-y-2">
+              <div className="flex items-center justify-between gap-2">
+                <span className="text-xs font-semibold text-brand">{t('Cloudflared Remote Share (RS- Invite)')}</span>
+                <Button size="sm" variant="outline" onClick={() => void copyText('rsCode', share.rsCode!)}>
+                  {copied === 'rsCode' ? <Check className="size-3.5" /> : <Copy className="size-3.5" />}
+                  {t('Copy')}
+                </Button>
+              </div>
+              <div dir="ltr" className="font-mono text-xs break-all text-slate-200 select-all rounded-lg bg-[#080C14] p-2.5 border border-border">
+                {share.rsCode}
+              </div>
+            </div>
+          )}
+        </CardContent>
     </Card>
   )
 }

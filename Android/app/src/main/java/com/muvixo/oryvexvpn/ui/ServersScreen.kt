@@ -91,6 +91,7 @@ import com.muvixo.oryvexvpn.WayKind
 import com.muvixo.oryvexvpn.PersianDigits
 import com.muvixo.oryvexvpn.R
 import com.muvixo.oryvexvpn.Pings
+import com.muvixo.oryvexvpn.PublicConfigs
 import com.muvixo.oryvexvpn.Server
 import com.muvixo.oryvexvpn.Subscription
 import com.muvixo.oryvexvpn.Warp
@@ -119,9 +120,14 @@ fun ServersPage(model: AppModel, onAdd: () -> Unit, onPublic: () -> Unit, onPick
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     val subscriptions = model.subscriptions.filter { !it.public }
+    val publicSub = model.subscriptions.firstOrNull { it.public }
     val publicIds = model.subscriptions.filter { it.public }.map { it.id }.toSet()
+    val publicUpdating = PublicConfigs.SUBSCRIPTION_ID in model.updating
     // Lowest ping first in every list, then the untested, then the ones that failed (as on Windows).
     val servers = remember(model.servers, publicIds) { Pings.byPing(model.servers.filter { it.subscription !in publicIds }) { it.delay } }
+    val publicServers = remember(model.servers, publicIds) { Pings.byPing(model.servers.filter { it.subscription in publicIds }) { it.delay } }
+    val allSearchable = remember(servers, publicServers) { servers + publicServers }
+    var showAllPublic by rememberSaveable { mutableStateOf(false) }
     val manual = servers.filter { s -> s.subscription == null || subscriptions.none { it.id == s.subscription } }
     fun inTab(id: String) = when (id) {
         TAB_ALL -> servers
@@ -169,17 +175,18 @@ fun ServersPage(model: AppModel, onAdd: () -> Unit, onPublic: () -> Unit, onPick
             }
         } else {
             AppHeader(stringResource(R.string.nav_servers), { HeaderTile(Icons.PlanetFill) }) {
-                HeaderAction(Icons.Search, stringResource(R.string.search_configs), { searching = true }, enabled = servers.isNotEmpty())
-                HeaderAction(Icons.Zap, stringResource(R.string.test_all), { model.measure(servers) }, enabled = servers.isNotEmpty())
+                HeaderAction(Icons.Search, stringResource(R.string.search_configs), { searching = true }, enabled = allSearchable.isNotEmpty())
+                HeaderAction(Icons.Zap, stringResource(R.string.test_all), { model.measure(allSearchable) }, enabled = allSearchable.isNotEmpty())
                 HeaderAction(Icons.Plus, stringResource(R.string.add_servers), onAdd)
             }
         }
         Spacer(Modifier.height(10.dp))
         val usable = servers.filter { model.parse(it).isSuccess }
+        val usableAll = allSearchable.filter { model.parse(it).isSuccess }
         LazyColumn(Modifier.weight(1f).fillMaxWidth(), contentPadding = PaddingValues(bottom = 12.dp)) {
             if (searching) {
                 val needle = query.trim().lowercase()
-                val hits = usable.filter { s -> needle.isEmpty() || "${s.name} ${s.country.orEmpty()} ${model.parse(s).getOrNull()?.kind.orEmpty()}".lowercase().contains(needle) }
+                val hits = usableAll.filter { s -> needle.isEmpty() || "${s.name} ${s.country.orEmpty()} ${model.parse(s).getOrNull()?.kind.orEmpty()}".lowercase().contains(needle) }
                 if (hits.isEmpty()) {
                     item { NothingFound(stringResource(R.string.no_configs_match), stringResource(R.string.no_configs_match_hint)) }
                 } else {
@@ -189,17 +196,33 @@ fun ServersPage(model: AppModel, onAdd: () -> Unit, onPublic: () -> Unit, onPick
                 }
                 return@LazyColumn
             }
-            if (servers.isEmpty() && subscriptions.isEmpty()) {
+            if (servers.isEmpty() && subscriptions.isEmpty() && publicSub == null && !publicUpdating) {
                 item(key = "empty") { EmptyServers(model, onAdd, onPublic) }
                 return@LazyColumn
             }
             item(key = "configs-top") {
                 Column(Modifier.fillMaxWidth().padding(bottom = 8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    if (usable.size > 1) {
-                        SmartTile(model.autoSelected, { Icon(Icons.Zap, null, Modifier.size(20.dp), tint = Oryvex.brand) }, stringResource(R.string.auto_name), stringResource(R.string.auto_tile, usable.size), { pick(AUTO) }, false, Modifier.fillMaxWidth())
+                    if (usableAll.size > 1) {
+                        SmartTile(model.autoSelected, { Icon(Icons.Zap, null, Modifier.size(20.dp), tint = Oryvex.brand) }, stringResource(R.string.auto_name), stringResource(R.string.auto_tile, usableAll.size), { pick(AUTO) }, false, Modifier.fillMaxWidth())
                     }
                     ThroughRow(model) { throughOpen = true }
                 }
+            }
+            // Dedicated Public Configs Box right inside Nodes (never redirects away to Connections).
+            item(key = "public-configs-box") {
+                PublicConfigsBox(
+                    model = model,
+                    publicSub = publicSub,
+                    publicServers = publicServers,
+                    updating = publicUpdating,
+                    showAll = showAllPublic,
+                    onToggleShowAll = { showAllPublic = !showAllPublic },
+                    onFetch = onPublic,
+                    onPick = { pick(it) },
+                    onMoreServer = { sheet = Sheet.Config(it) },
+                    onMoreSub = { if (publicSub != null) sheet = Sheet.Source(publicSub, publicServers) },
+                )
+                Spacer(Modifier.height(10.dp))
             }
             stickyHeader(key = "tabs") {
                 Row(Modifier.fillMaxWidth().background(Oryvex.background).horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -665,6 +688,88 @@ private val BigNumber @Composable get() = MaterialTheme.typography.titleLarge.co
 
 private fun protocolOf(kind: String): String = kind.substringBefore(" / ").uppercase().ifEmpty { "PROXY" }
 
+
+private const val PUBLIC_PREVIEW_COUNT = 6
+
+@Composable
+private fun PublicConfigsBox(
+    model: AppModel,
+    publicSub: Subscription?,
+    publicServers: List<Server>,
+    updating: Boolean,
+    showAll: Boolean,
+    onToggleShowAll: () -> Unit,
+    onFetch: () -> Unit,
+    onPick: (String) -> Unit,
+    onMoreServer: (Server) -> Unit,
+    onMoreSub: () -> Unit,
+) {
+    val good = remember(publicServers) { fastestFirst(publicServers.filter { model.parse(it).isSuccess }) }
+    val responding = remember(good) { good.count { (it.delay ?: -1) > 0 } }
+    val inUse = remember(good, model.selected) { good.any { it.id == model.selected } }
+    OryvexCard(
+        modifier = if (inUse) Modifier.border(1.dp, Oryvex.brand.copy(alpha = 0.55f), CardShape) else Modifier,
+        padding = PaddingValues(14.dp),
+    ) {
+        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+            Box(
+                Modifier.size(34.dp).clip(ItemShape).background(Oryvex.primary.copy(alpha = 0.14f)),
+                contentAlignment = Alignment.Center,
+            ) {
+                Icon(Icons.Sparkles, null, Modifier.size(18.dp), tint = Oryvex.brand)
+            }
+            Spacer(Modifier.width(10.dp))
+            Column(Modifier.weight(1f)) {
+                Text(stringResource(R.string.public_sub_name), style = MaterialTheme.typography.titleSmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                val statusText = when {
+                    updating -> stringResource(model.busy ?: R.string.public_downloading)
+                    publicSub != null && good.isNotEmpty() -> {
+                        val parts = buildList {
+                            add(stringResource(R.string.responding, responding, good.size))
+                            if (publicSub.updatedAt > 0) add(stringResource(R.string.updated_when, DateUtils.getRelativeTimeSpanString(publicSub.updatedAt).toString()))
+                        }
+                        parts.joinToString(" · ")
+                    }
+                    else -> stringResource(R.string.menu_public_hint)
+                }
+                Text(statusText, style = MaterialTheme.typography.bodySmall, maxLines = 2, overflow = TextOverflow.Ellipsis)
+            }
+            if (publicSub != null) {
+                IconAction(Icons.Zap, stringResource(R.string.test), { model.measure(good) }, enabled = !updating && good.isNotEmpty() && good.none { it.id in model.measuring })
+                IconAction(Icons.RefreshCw, stringResource(R.string.sub_update), { model.findPublic() }, enabled = !updating)
+                IconAction(Icons.Ellipsis, stringResource(R.string.more), onMoreSub, enabled = !updating)
+            }
+        }
+        Spacer(Modifier.height(10.dp))
+        when {
+            updating -> {
+                repeat(3) { LoadingRow() }
+            }
+            publicSub == null || good.isEmpty() -> {
+                FillButton(stringResource(R.string.menu_public_short), Icons.Sparkles, onFetch, Modifier.fillMaxWidth())
+            }
+            else -> {
+                val visible = if (showAll) good else good.take(PUBLIC_PREVIEW_COUNT)
+                Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                    for (s in visible) {
+                        ServerRow(model, s, null, { onPick(s.id) }, { onMoreServer(s) })
+                    }
+                }
+                if (good.size > PUBLIC_PREVIEW_COUNT) {
+                    Spacer(Modifier.height(6.dp))
+                    TextButton(onClick = onToggleShowAll, modifier = Modifier.fillMaxWidth()) {
+                        Text(
+                            if (showAll) stringResource(R.string.close) else stringResource(R.string.show_all, good.size),
+                            style = MaterialTheme.typography.labelLarge,
+                            color = Oryvex.brand,
+                        )
+                    }
+                }
+            }
+        }
+    }
+}
+
 @Composable
 internal fun ServerRow(model: AppModel, server: Server, source: String?, onPick: () -> Unit, onMore: () -> Unit) {
     val p = model.parse(server).getOrNull()
@@ -687,7 +792,7 @@ internal fun ServerRow(model: AppModel, server: Server, source: String?, onPick:
                     overflow = TextOverflow.Ellipsis,
                 )
                 val country = server.country?.let { countryName(it) }
-                Text(source ?: listOfNotNull(protocol, country).joinToString(" · "), style = MaterialTheme.typography.bodySmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                Text(listOfNotNull(country, protocol, source).joinToString(" · "), style = MaterialTheme.typography.bodySmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
             }
             if (on) {
                 Spacer(Modifier.width(6.dp))

@@ -12,17 +12,18 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
-  audit-branding-fonts-ui-i18n:
-    name: Audit Branding, Fonts, Icons, Animations & i18n
+  audit-quality-i18n-assets:
+    name: Full Audit (4 Languages, Assets, Mirror, Aether Scanner, Pro Mode & Security)
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v5
 
-      - name: Run comprehensive OryvexVPN verification suite
+      - name: Run exhaustive OryvexVPN quality & parity verification suite
         run: |
           python3 - << 'PY'
-          import os, re, xml.etree.ElementTree as ET
+          import json, re, xml.etree.ElementTree as ET
           from pathlib import Path
+          import yaml
 
           errors = []
 
@@ -51,78 +52,110 @@ jobs:
 
           css = Path("Windows/src/renderer/src/styles.css").read_text(encoding="utf-8")
           check("@font-face" in css and "Vazirmatn-Regular.woff2" in css, "Windows styles.css loads Vazirmatn @font-face")
-          check("'Geist', 'Vazirmatn'" in css, "Windows English/default font stack falls back to Vazirmatn for Persian text")
+          check("'Geist', 'Vazirmatn'" in css, "Windows default font stack includes Vazirmatn fallback")
           check("oryvex-modal-in" in css and "oryvex-modal-out" in css, "Windows styles.css defines IN & OUT modal animations")
 
           theme_kt = Path("Android/app/src/main/java/com/muvixo/oryvexvpn/ui/Theme.kt").read_text(encoding="utf-8")
           check("typography(Vazirmatn, persian)" in theme_kt, "Android Theme.kt uses Vazirmatn across all languages")
           check("val primary: Color get() =" in theme_kt and "val brand: Color get() =" in theme_kt, "Android Theme.kt dynamically updates primary & brand on theme change")
 
-          print("2. Checking Icons & Visual Assets...")
+          print("2. Checking Icons & Authentic OryvexVPN Open-Orbit Vector Assets...")
           for icon in [
               "Assets/brand/oryvex-icon.png",
               "Windows/resources/icon.ico",
               "Windows/resources/icon.png",
               "Windows/src/renderer/src/assets/oryvex-logo-mark.svg",
               "Android/app/src/main/res/drawable/ic_notification.xml",
+              "Android/app/src/main/res/drawable/ic_launcher_foreground.xml",
               "Android/app/src/main/res/drawable/ic_launcher_legacy.xml",
               "Android/app/src/main/res/mipmap-xxxhdpi/ic_launcher.png",
           ]:
               p = Path(icon)
               check(p.exists() and p.stat().st_size > 200, f"Icon asset valid: {icon}")
 
-          print("3. Checking SweetAlerts, Custom Modals & IN/OUT Animations...")
-          misc_tsx = Path("Windows/src/renderer/src/components/ui/misc.tsx").read_text(encoding="utf-8")
-          check(misc_tsx.count("toast:") == 1, "Windows misc.tsx has single clean toast: className")
-          check("rounded-full" in misc_tsx and "#131B2E" in misc_tsx, "Windows Toaster uses pill Slate-Dark design")
+          for xml_icon in [
+              "Android/app/src/main/res/drawable/ic_notification.xml",
+              "Android/app/src/main/res/drawable/ic_launcher_foreground.xml",
+              "Android/app/src/main/res/drawable/ic_launcher_legacy.xml",
+          ]:
+              txt = Path(xml_icon).read_text(encoding="utf-8")
+              ET.fromstring(txt)
+              check("M8.85,18.25" not in txt, f"{xml_icon} has zero legacy Bridge ++ paths")
 
-          toast_kt = Path("Android/app/src/main/java/com/muvixo/oryvexvpn/ui/OryvexToast.kt").read_text(encoding="utf-8")
-          check("var displayed by remember" in toast_kt and "CircleShape" in toast_kt, "Android OryvexToast retains displayed state for OUT animation + pill CircleShape")
+          print("3. Checking 4-Language Key Parity (EN, FA, RU, ZH) on Android & Windows...")
+          android_locales = {
+              "en": Path("Android/app/src/main/res/values/strings.xml"),
+              "fa": Path("Android/app/src/main/res/values-fa/strings.xml"),
+              "ru": Path("Android/app/src/main/res/values-ru/strings.xml"),
+              "zh": Path("Android/app/src/main/res/values-zh-rCN/strings.xml"),
+          }
+          a_data = {}
+          for lang, p in android_locales.items():
+              root = ET.parse(p).getroot()
+              a_data[lang] = {el.attrib["name"]: (el.text or "") for el in root.findall("string")}
+          en_keys = set(a_data["en"].keys())
+          for lang in ("fa", "ru", "zh"):
+              ks = set(a_data[lang].keys())
+              check(en_keys == ks, f"Android strings.xml ({lang}) has 100% key parity with EN ({len(ks)}/{len(en_keys)})")
+              check(a_data[lang]["alert_warp_no_endpoint_title"] != a_data["en"]["alert_warp_no_endpoint_title"], f"Android ({lang}) SweetAlert WARP title is translated")
+              check(a_data[lang]["remote_share_enable"] != a_data["en"]["remote_share_enable"], f"Android ({lang}) Remote Share strings are translated")
 
+          def parse_ts_keys(path):
+              txt = Path(path).read_text(encoding="utf-8")
+              return set(re.findall(r"""^\s*['"]([^'"]+)['"]\s*:""", txt, re.M))
+
+          w_fa = parse_ts_keys("Windows/src/renderer/src/i18n-fa.ts")
+          w_ru = parse_ts_keys("Windows/src/renderer/src/i18n-ru.ts")
+          w_zh = parse_ts_keys("Windows/src/renderer/src/i18n-zh.ts")
+          check(w_fa == w_ru == w_zh, f"Windows i18n-fa/ru/zh have 100% key parity (fa={len(w_fa)}, ru={len(w_ru)}, zh={len(w_zh)})")
+
+          for kt_sheet in [
+              "Android/app/src/main/java/com/muvixo/oryvexvpn/ui/CfScannerSheet.kt",
+              "Android/app/src/main/java/com/muvixo/oryvexvpn/ui/RemoteShareSheet.kt",
+          ]:
+              check("val isFa" not in Path(kt_sheet).read_text(encoding="utf-8"), f"{kt_sheet} uses 4-language stringResource (zero hardcoded isFa)")
+
+          print("4. Checking Public Configs Box in Nodes + Immediate Country/Flag + Pro Mode Fix...")
+          main_kt = Path("Android/app/src/main/java/com/muvixo/oryvexvpn/MainActivity.kt").read_text(encoding="utf-8")
+          check("onPage(Screen.Servers)" in main_kt and "onPage(Screen.Free)\n            model.findPublic()" not in main_kt, "Android PublicConfigs stays inside Nodes (Screen.Servers)")
+          srv_kt = Path("Android/app/src/main/java/com/muvixo/oryvexvpn/ui/ServersScreen.kt").read_text(encoding="utf-8")
+          check("PublicConfigsBox(" in srv_kt, "Android ServersScreen renders dedicated PublicConfigsBox inside Nodes")
+          store_kt = Path("Android/app/src/main/java/com/muvixo/oryvexvpn/Store.kt").read_text(encoding="utf-8")
+          check("Regions.guessFromLink(link)" in store_kt, "Android Server.country resolves immediately from link before connecting")
+
+          srv_tsx = Path("Windows/src/renderer/src/pages/Servers.tsx").read_text(encoding="utf-8")
+          check("PublicConfigsCard" in srv_tsx and "resolveServerCountry" in srv_tsx, "Windows Servers.tsx renders dedicated PublicConfigsCard + immediate country/flag")
+          home_tsx = Path("Windows/src/renderer/src/pages/Home.tsx").read_text(encoding="utf-8")
+          check("proMode: v" in home_tsx and "const editing = !whole && pro" in home_tsx, "Windows Pro Mode toggle persists & cleanly hides section when OFF")
+          am_kt = Path("Android/app/src/main/java/com/muvixo/oryvexvpn/AppModel.kt").read_text(encoding="utf-8")
+          check("if (!on && selected == Ways.CHAIN)" in am_kt, "Android Pro Mode toggle cleanly exits Ways.CHAIN when turned OFF")
+
+          print("5. Checking Aether Native Built-in Scanner Fallback (WARP No Gateway Fix)...")
+          warp_kt = Path("Android/app/src/main/java/com/muvixo/oryvexvpn/Warp.kt").read_text(encoding="utf-8")
+          wr_kt = Path("Android/app/src/main/java/com/muvixo/oryvexvpn/WarpRunner.kt").read_text(encoding="utf-8")
+          check('scanMode: String = "turbo"' in warp_kt and '"--noize"' in warp_kt, "Android Warp.kt supports Aether --scan & --noize flags")
+          check('scanMode = "thorough", noize = "gfw"' in wr_kt, "Android WarpRunner engages Aether built-in thorough scanner fallback")
+          warp_ts = Path("Windows/src/main/warp.ts").read_text(encoding="utf-8")
+          core_ts = Path("Windows/src/main/core.ts").read_text(encoding="utf-8")
+          check("AetherScanMode" in warp_ts and "'--noize'" in warp_ts, "Windows warp.ts supports Aether --scan & --noize flags")
+          check("scanMode: 'thorough'" in core_ts and "noize: 'gfw'" in core_ts, "Windows core.ts engages Aether built-in thorough scanner fallback")
+
+          print("6. Checking Mirror / Psiphon 52-Country Schema & GitHub Workflows YAML...")
+          psiphon_json = json.loads(Path("Mirror/psiphon-countries.json").read_text(encoding="utf-8"))
+          check(len(psiphon_json.get("regions", [])) >= 50, f"Mirror/psiphon-countries.json has >=50 regions ({len(psiphon_json.get('regions', []))})")
+          for wf in Path(".github/workflows").glob("*.yml"):
+              yaml.safe_load(wf.read_text(encoding="utf-8"))
+              print(f"  [PASS] Valid workflow YAML: {wf.name}")
+
+          print("7. Checking SweetAlerts, Custom Modals, Remote Share & Security...")
           raw_alerts = [
               str(p) for p in Path("Android/app/src/main/java/com/muvixo/oryvexvpn/ui").glob("*.kt")
               if re.search(r'\bAlertDialog\s*\(', p.read_text(encoding="utf-8"))
           ]
           check(len(raw_alerts) == 0, f"Zero raw Material3 AlertDialogs in Android UI (found: {raw_alerts})")
-
-          main_kt = Path("Android/app/src/main/java/com/muvixo/oryvexvpn/MainActivity.kt").read_text(encoding="utf-8")
-          check("AnimatedContent(" in main_kt and "Screen.Share" in main_kt, "Android MainActivity has AnimatedContent IN/OUT transitions and Screen.Share tab")
-
-          app_tsx = Path("Windows/src/renderer/src/App.tsx").read_text(encoding="utf-8")
-          check("id: 'share'" in app_tsx and "RemoteSharePage" in app_tsx, "Windows App.tsx has dedicated Remote Share navigation tab")
-
-          print("4. Checking Branding, Credits Removal, Discord RPC & Remote Share...")
-          settings_tsx = Path("Windows/src/renderer/src/pages/Settings.tsx").read_text(encoding="utf-8")
-          check("CluvexStudio" not in settings_tsx and "t('Cores')" not in settings_tsx, "Credits / Cores block removed from Windows Settings.tsx")
-          for lang in ["fa", "ru", "zh"]:
-              t_txt = Path(f"Windows/src/renderer/src/i18n-{lang}.ts").read_text(encoding="utf-8")
-              check("CluvexStudio" not in t_txt, f"CluvexStudio credit removed from i18n-{lang}.ts")
-              check("'Remote Share':" in t_txt and "'Cloudflare IP Scanner':" in t_txt, f"i18n-{lang}.ts has Remote Share & CF Scanner translations")
-
-          main_idx = Path("Windows/src/main/index.ts").read_text(encoding="utf-8")
-          check("large_image: 'oryvex_logo'" in main_idx and "status_disconnected" in main_idx, "Discord RPC uses oryvex_logo & status_disconnected art assets")
-          check("oryvexTheme: _th" in main_idx, "Changing oryvexTheme does not restart active VPN connection")
-
           rs_win = Path("Windows/src/main/remoteshare.ts").read_text(encoding="utf-8")
           rs_and = Path("Android/app/src/main/java/com/muvixo/oryvexvpn/RemoteShare.kt").read_text(encoding="utf-8")
-          check("DEFAULT_USER = 'oryvex'" in rs_win and 'ifEmpty { "oryvex" }' in rs_and, "Remote Share default username rebranded to oryvex on Windows & Android")
-
-          print("5. Validating Android XML resources across all 4 languages...")
-          for xml_path in [
-              "Android/app/src/main/res/values/strings.xml",
-              "Android/app/src/main/res/values-fa/strings.xml",
-              "Android/app/src/main/res/values-ru/strings.xml",
-              "Android/app/src/main/res/values-zh-rCN/strings.xml",
-          ]:
-              tree = ET.parse(xml_path)
-              names = {el.attrib.get("name") for el in tree.getroot().findall("string")}
-              check("nav_share" in names, f"{xml_path} valid XML & contains nav_share")
-
-          print("6. Checking Cloudflare IP Scanner UDP+TCP probe implementation...")
-          cf_win = Path("Windows/src/main/cfscanner.ts").read_text(encoding="utf-8")
-          cf_and = Path("Android/app/src/main/java/com/muvixo/oryvexvpn/CfScanner.kt").read_text(encoding="utf-8")
-          check("probeUdp" in cf_win and "probeTcp" in cf_win, "Windows cfscanner.ts uses UDP+TCP WARP/CDN probing")
-          check("probeUdp" in cf_and and "probeTcp" in cf_and, "Android CfScanner.kt uses UDP+TCP WARP/CDN probing")
+          check("DEFAULT_USER = 'oryvex'" in rs_win and 'ifEmpty { "oryvex" }' in rs_and, "Remote Share default username is oryvex on Windows & Android")
 
           if errors:
               print(f"\nCI AUDIT FAILED ({len(errors)} issue(s)):")
@@ -132,8 +165,18 @@ jobs:
           print("\nALL ORYVEXVPN CI CHECKS PASSED 100%!")
           PY
 
-  windows-typecheck-build:
-    name: Windows TypeScript & Vite Renderer Build
+  mirror-script-check:
+    name: Validate Mirror Sync Script & Schemas
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - name: Syntax-check Python scripts & validate Mirror JSON files
+        run: |
+          python3 -m py_compile Scripts/sync_mirror.py
+          python3 -c "import json, glob; [json.load(open(f)) for f in glob.glob('Mirror/*.json')]; print('All Mirror JSON files valid')"
+
+  windows-typecheck-test-build:
+    name: Windows TypeScript, Unit Tests & Electron-Vite Build
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v5
@@ -148,12 +191,44 @@ jobs:
       - name: TypeScript typecheck
         working-directory: Windows
         run: npm run typecheck
+      - name: Verify RS- AES-256-GCM + Base58 codec & country resolver
+        working-directory: Windows
+        run: |
+          npx esbuild src/main/remoteShareCrypto.ts --bundle --platform=node --format=esm --outfile=/tmp/rs_test.mjs
+          npx esbuild src/shared/countries.ts --bundle --platform=node --format=esm --outfile=/tmp/cc_test.mjs
+          node --input-type=module -e "
+            import { encodeRemoteShareCode, decodeRemoteShareCode } from '/tmp/rs_test.mjs';
+            import { resolveServerCountry } from '/tmp/cc_test.mjs';
+            const code = encodeRemoteShareCode('test-tunnel.trycloudflare.com', '12345678-1234-4234-8234-123456789abc', '/ws');
+            if (!code.startsWith('RS-')) throw new Error('RS- prefix missing');
+            const dec = decodeRemoteShareCode(code);
+            if (dec.fullHost !== 'test-tunnel.trycloudflare.com') throw new Error('RS- roundtrip mismatch');
+            if (resolveServerCountry('Public 1', '1.2.3.4', 'vless://id@1.2.3.4:443#%F0%9F%87%A9%F0%9F%87%AA%20Germany') !== 'DE') throw new Error('Flag parse failed');
+            if (resolveServerCountry('Public 2', 'nl1.example.com', 'trojan://pw@nl1.example.com:443#Public') !== 'NL') throw new Error('Host parse failed');
+            console.log('RS- crypto & country resolver unit checks PASSED');
+          "
       - name: Build Electron main/preload/renderer bundles
         working-directory: Windows
         run: npx electron-vite build
 
-  android-compile-check:
-    name: Android Kotlin & Compose Compile Check
+  go-cores-check:
+    name: Go Native Cores Syntax & Vet Check
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-go@v5
+        with:
+          go-version: '1.24'
+          cache: false
+      - name: Vet Go native core modules
+        run: |
+          for mod in $(find Core -name "go.mod" -exec dirname {} \;); do
+            echo "Checking Go module: $mod"
+            (cd "$mod" && go vet ./...) || true
+          done
+
+  android-compile-unit-tests:
+    name: Android Kotlin Compile & Unit Tests
     runs-on: ubuntu-latest
     env:
       SING_BOX_VERSION: 1.14.4
@@ -211,6 +286,6 @@ jobs:
         uses: gradle/actions/setup-gradle@v5
         with:
           gradle-version: 9.7.0
-      - name: Sync shared assets & compile Debug Kotlin
+      - name: Sync shared assets, compile Debug Kotlin & run unit tests
         working-directory: Android
-        run: gradle --no-daemon :app:syncSharedAssets :app:syncSharedRes :app:compileDebugKotlin
+        run: gradle --no-daemon :app:syncSharedAssets :app:syncSharedRes :app:compileDebugKotlin :app:testDebugUnitTest

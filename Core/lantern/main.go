@@ -181,22 +181,55 @@ func main() {
 		return
 	}
 
-	tag := ""
-	if want := strings.ToUpper(*country); want != "" {
+	want := strings.ToUpper(strings.TrimSpace(*country))
+	if want == "AUTO" || want == "FASTEST" || want == "ANY" {
+		want = ""
+	}
+	var candidates []string
+	if want != "" {
+		seenTag := map[string]bool{}
 		for _, s := range own {
-			if strings.ToUpper(s.Location.CountryCode) == want {
-				tag = s.Tag
-				break
+			cc := strings.ToUpper(strings.TrimSpace(s.Location.CountryCode))
+			cn := strings.ToUpper(strings.TrimSpace(s.Location.Country))
+			if (cc == want || cn == want) && s.Tag != "" && !seenTag[s.Tag] {
+				seenTag[s.Tag] = true
+				candidates = append(candidates, s.Tag)
 			}
 		}
-		if tag == "" {
+		if len(candidates) == 0 {
 			fmt.Fprintf(os.Stderr, "lantern has no server in %s now; letting it pick\n", want)
 		}
 	}
-	err = be.ConnectVPN(cctx, tag)
+	if len(candidates) == 0 {
+		err = be.ConnectVPN(cctx, "")
+	} else {
+		// Try every available server in the manually selected country instead of giving up on the first one.
+		var lastErr error
+		perTry := 25 * time.Second
+		if len(candidates) == 1 {
+			perTry = *connectFor
+		}
+		for i, cand := range candidates {
+			if cctx.Err() != nil {
+				lastErr = cctx.Err()
+				break
+			}
+			slog.Info("trying country server", "country", want, "index", i+1, "total", len(candidates), "tag", cand)
+			attemptCtx, attemptCancel := context.WithTimeout(cctx, perTry)
+			lastErr = be.ConnectVPN(attemptCtx, cand)
+			attemptCancel()
+			if lastErr == nil {
+				err = nil
+				break
+			}
+			slog.Warn("country server failed; trying next candidate", "country", want, "tag", cand, "error", lastErr)
+			_ = be.DisconnectVPN()
+			err = lastErr
+		}
+	}
 	cancel()
 	if err != nil {
-		slog.Error("connect failed", "error", err)
+		slog.Error("connect failed", "country", want, "tried", len(candidates), "error", err)
 		fmt.Fprintln(os.Stderr, "lantern could not connect:", err)
 		os.Exit(1)
 	}

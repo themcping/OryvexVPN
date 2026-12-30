@@ -177,6 +177,15 @@ func (v *VeePN) Locations(ctx context.Context) ([]Location, error) {
 }
 
 func (v *VeePN) Servers(ctx context.Context, region string) ([]Server, error) {
+	region = strings.TrimSpace(region)
+	if locs, err := v.Locations(ctx); err == nil && region != "" {
+		for _, l := range locs {
+			if strings.EqualFold(l.Code, region) || strings.EqualFold(l.Country, region) {
+				region = l.Code
+				break
+			}
+		}
+	}
 	var r []struct {
 		User      string   `json:"username"`
 		Password  string   `json:"password"`

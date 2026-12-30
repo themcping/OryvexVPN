@@ -9,6 +9,9 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
+import com.muvixo.oryvexvpn.R
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -29,7 +32,7 @@ fun CfScannerSheet(
     autoStartWarp: Boolean = false,
 ) {
     val scope = rememberCoroutineScope()
-    val isFa = PersianDigits.isPersian()
+    val ctx = LocalContext.current
     var mode by remember { mutableStateOf("warp") }
     var progress by remember { mutableStateOf(CfScanProgress()) }
     var appliedIp by remember { mutableStateOf("") }
@@ -46,8 +49,7 @@ fun CfScannerSheet(
                     appliedIp = best.ip
                     onApplyIp(best.ip)
                     OryvexToast.show(
-                        if (isFa) "بهترین اندپوینت اعمال شد: ${best.ip} (${best.rttMs}ms)"
-                        else "Best endpoint applied: ${best.ip} (${best.rttMs}ms)",
+                        ctx.getString(R.string.cf_scanner_applied_best, best.ip, PersianDigits.format(best.rttMs)),
                         OryvexToastKind.Success,
                     )
                 }
@@ -64,13 +66,13 @@ fun CfScannerSheet(
         Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
             Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
                 Text(
-                    text = if (isFa) "اسکنر خودکار اندپوینت WARP" else "Auto Endpoint Scanner",
+                    text = stringResource(R.string.cf_scanner_title),
                     color = Color.White,
                     fontWeight = FontWeight.Bold,
                     fontSize = 16.sp,
                 )
                 TextButton(onClick = { CfScanner.stop(); onDismiss() }) {
-                    Text(if (isFa) "بستن" else "Close", color = Color(0xFF93C5FD))
+                    Text(stringResource(R.string.close), color = Color(0xFF93C5FD))
                 }
             }
 
@@ -107,8 +109,7 @@ fun CfScannerSheet(
                                         appliedIp = best.ip
                                         onApplyIp(best.ip)
                                         OryvexToast.show(
-                                            if (isFa) "بهترین اندپوینت اعمال شد: ${best.ip} (${best.rttMs}ms)"
-                                            else "Best endpoint applied: ${best.ip} (${best.rttMs}ms)",
+                                            ctx.getString(R.string.cf_scanner_applied_best, best.ip, PersianDigits.format(best.rttMs)),
                                             OryvexToastKind.Success,
                                         )
                                     }
@@ -121,8 +122,7 @@ fun CfScannerSheet(
                     colors = ButtonDefaults.buttonColors(containerColor = if (progress.running) Color(0xFFDC2626) else Color(0xFF2563EB)),
                 ) {
                     Text(
-                        if (progress.running) (if (isFa) "توقف اسکن" else "Stop Scan")
-                        else (if (isFa) "اسکن خودکار و اعمال سریع‌ترین" else "Auto Scan & Apply Best")
+                        if (progress.running) stringResource(R.string.cf_scanner_stop) else stringResource(R.string.cf_scanner_start)
                     )
                 }
             }
@@ -131,8 +131,7 @@ fun CfScannerSheet(
                 val frac = (progress.tested.toFloat() / progress.total.coerceAtLeast(1)).coerceIn(0f, 1f)
                 LinearProgressIndicator(progress = { frac }, modifier = Modifier.fillMaxWidth(), color = Color(0xFF2563EB))
                 Text(
-                    text = if (isFa) "تست‌شده: ${PersianDigits.format(progress.tested)} / ${PersianDigits.format(progress.total)} • یافت‌شده: ${PersianDigits.format(progress.results.size)}"
-                    else "Tested: ${progress.tested}/${progress.total} • Found: ${progress.results.size}",
+                    text = stringResource(R.string.cf_scanner_progress, PersianDigits.format(progress.tested), PersianDigits.format(progress.total), PersianDigits.format(progress.results.size)),
                     color = Color(0xFF94A3B8),
                     fontSize = 12.sp,
                 )
@@ -162,12 +161,12 @@ fun CfScannerSheet(
                             appliedIp = item.ip
                             onApplyIp(item.ip)
                             OryvexToast.show(
-                                if (isFa) "اندپوینت ${item.ip} اعمال شد" else "Endpoint ${item.ip} applied",
+                                ctx.getString(R.string.cf_scanner_applied_one, item.ip),
                                 OryvexToastKind.Success,
                             )
                         }) {
                             Text(
-                                if (appliedIp == item.ip) (if (isFa) "اعمال شد" else "Applied") else (if (isFa) "اعمال" else "Apply"),
+                                if (appliedIp == item.ip) stringResource(R.string.cf_scanner_applied_btn) else stringResource(R.string.cf_scanner_apply_btn),
                                 color = if (appliedIp == item.ip) Color(0xFF34D399) else Color(0xFF60A5FA),
                             )
                         }

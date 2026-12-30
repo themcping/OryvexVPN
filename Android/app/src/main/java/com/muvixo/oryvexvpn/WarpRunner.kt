@@ -96,6 +96,20 @@ class WarpRunner(private val context: Context, private val log: File) {
     private fun customWarpSni(): String =
         (context.getSharedPreferences("oryvex_advanced_prefs", Context.MODE_PRIVATE).getString("warp_custom_sni", "") ?: "").trim()
 
+    private fun customWarpEndpoint(): String =
+        (context.getSharedPreferences("oryvex_advanced_prefs", Context.MODE_PRIVATE).getString("warp_custom_endpoint", "") ?: "").trim()
+
+    private fun warpEch(): Boolean =
+        context.getSharedPreferences("oryvex_advanced_prefs", Context.MODE_PRIVATE).getBoolean("warp_ech", false)
+
+    private fun warpIpStack(): String =
+        (context.getSharedPreferences("oryvex_advanced_prefs", Context.MODE_PRIVATE).getString("warp_ip_stack", "auto") ?: "auto").trim()
+
+    private fun warpNoizeProfile(): String? {
+        val raw = (context.getSharedPreferences("oryvex_advanced_prefs", Context.MODE_PRIVATE).getString("warp_noize_profile", "auto") ?: "auto").trim()
+        return if (raw.isEmpty() || raw == "auto") null else raw
+    }
+
     private fun methods(): List<Warp.Method> {
         val base = listOf(Warp.Method.H3, Warp.Method.H2, Warp.Method.H2_FRAGMENT, Warp.Method.H2_IPV6, Warp.Method.H2_HIDDEN)
             .filter { it != Warp.Method.H2_HIDDEN || hello.exists() }
@@ -134,16 +148,34 @@ class WarpRunner(private val context: Context, private val log: File) {
         // The way and gateway that worked last time on this network go first, alone and without a
         // scan: that takes seconds. Only if they don't work any more is every way tried.
         val last = knownWay()?.takeIf { !overIpv6 || it.method in Warp.IPV6_NAME_METHODS }
-        val won = last?.let { way ->
+        val customPeer = customWarpEndpoint().ifEmpty { null }
+        val userNoize = warpNoizeProfile()
+        val won = (if (customPeer != null) {
+            note("Free WARP: trying custom endpoint $customPeer")
+            try {
+                race(methods(), psiphon, region, progress, sni, peer = customPeer, timeoutMs = if (psiphon) QUICK_MS * 2 else QUICK_MS, noize = userNoize)
+            } catch (e: WarpException) {
+                note("Free WARP: custom endpoint $customPeer did not respond; falling back to automatic gateways")
+                null
+            }
+        } else null) ?: last?.let { way ->
             note("Free WARP: trying ${way.method.label}${way.gateway?.let { " on $it" } ?: ""}, which worked last time on this network")
             try {
-                race(listOf(way.method), psiphon, region, progress, sni, way.gateway, if (psiphon) QUICK_MS * 2 else QUICK_MS, style = way.style)
+                race(listOf(way.method), psiphon, region, progress, sni, way.gateway, if (psiphon) QUICK_MS * 2 else QUICK_MS, style = way.style, noize = userNoize)
             } catch (e: WarpException) {
                 note("Free WARP: it doesn't work now; looking for another way")
                 forgetWay()
                 null
             }
-        } ?: (if (overIpv6) ipv6First(psiphon, region, progress, sni) else null) ?: race(methods(), psiphon, region, progress, sni)
+        } ?: (if (overIpv6) ipv6First(psiphon, region, progress, sni) else null) ?: try {
+            race(methods(), psiphon, region, progress, sni, noize = userNoize)
+        } catch (e: WarpException) {
+            checkCancelled()
+            // Fast/cached gateways failed ("no gateway to connect"): engage Aether's native built-in thorough scanner + GFW obfuscation.
+            note("Free WARP: no fast gateway responded; engaging Aether built-in thorough scanner (--scan thorough --no-quick-reconnect --noize ${userNoize ?: "gfw"})")
+            val deepMethods = (methods() + listOf(Warp.Method.H2, Warp.Method.H2_FRAGMENT, Warp.Method.H3, Warp.Method.WIREGUARD)).distinct()
+            race(deepMethods, psiphon, region, progress, sni, peer = null, timeoutMs = ATTEMPT_MS + 30_000L, fresh = true, scanMode = "thorough", noize = userNoize ?: "gfw", skipHardcodedGateways = true)
+        }
         val port = keep(won, onDied, sni)
         if (won.psiphonPort == null) return port
         progress(R.string.progress_psiphon)
@@ -274,7 +306,40 @@ class WarpRunner(private val context: Context, private val log: File) {
         halt = over
         dir.mkdirs()
         ensureAccount {}
-        val won = race(listOf(Warp.Method.H3, Warp.Method.H2_HIDDEN, Warp.Method.H2).filter { it in methods() }, false, null, {}, names().current, timeoutMs = APART_MS, fresh = true)
+        val sni = customWarpSni().ifEmpty { names().current }
+        val customPeer = customWarpEndpoint().ifEmpty { null }
+        val userNoize = warpNoizeProfile()
+        val selectedMethods = methods().ifEmpty {
+            listOf(Warp.Method.H2, Warp.Method.H3, Warp.Method.H2_FRAGMENT, Warp.Method.WIREGUARD)
+        }
+        // 1. Reuse verified/cached gateway from direct WARP (or user custom endpoint) first so chaining succeeds immediately.
+        val last = knownWay()
+        val won = (if (customPeer != null) {
+            note("Free WARP (via-WARP chain): trying custom endpoint $customPeer")
+            runCatching {
+                race(selectedMethods, false, null, {}, sni, peer = customPeer, timeoutMs = QUICK_MS, fresh = false, noize = userNoize)
+            }.getOrNull()
+        } else null) ?: last?.let { way ->
+            note("Free WARP (via-WARP chain): reusing verified ${way.method.label}${way.gateway?.let { " on $it" } ?: ""}")
+            try {
+                race(listOf(way.method), false, null, {}, sni, peer = way.gateway, timeoutMs = QUICK_MS, style = way.style, fresh = false, noize = userNoize)
+            } catch (_: WarpException) {
+                note("Free WARP (via-WARP chain): cached gateway did not respond; scanning other ways")
+                null
+            }
+        } ?: try {
+            // 2. Race full user-selected methods (never dropping H2_FRAGMENT/H2_IPV6/GOOL/WIREGUARD).
+            race(selectedMethods, false, null, {}, sni, timeoutMs = APART_MS, fresh = true, noize = userNoize)
+        } catch (_: WarpException) {
+            checkCancelled()
+            if (over()) throw IOException("cancelled")
+            // 3. Fallback to Aether's native built-in thorough endpoint scanner + GFW obfuscation.
+            note("Free WARP (via-WARP chain): engaging Aether built-in thorough scanner (--scan thorough --no-quick-reconnect --noize ${userNoize ?: "gfw"})")
+            val deepMethods = (selectedMethods + listOf(Warp.Method.H2, Warp.Method.H2_FRAGMENT, Warp.Method.H3, Warp.Method.WIREGUARD)).distinct()
+            race(deepMethods, false, null, {}, sni, peer = null, timeoutMs = APART_MS + 30_000L, fresh = true, scanMode = "thorough", noize = userNoize ?: "gfw", skipHardcodedGateways = true)
+        }
+        saveWay(Warp.Way(won.method, won.gateway, won.style))
+        note("Free WARP (via-WARP chain): ready via ${won.method.label}${won.gateway?.let { " on $it" } ?: ""} (local SOCKS ${won.port})")
         return Opened(won.port, won.process) { stop() }
     }
 
@@ -823,6 +888,9 @@ class WarpRunner(private val context: Context, private val log: File) {
         ports: List<Int>? = null,
         through: Int? = null,
         fresh: Boolean = false,
+        scanMode: String = "turbo",
+        noize: String? = null,
+        skipHardcodedGateways: Boolean = false,
         check: ((Int) -> Boolean)? = null,
     ): Won {
         val results = LinkedBlockingQueue<Any>()
@@ -836,13 +904,15 @@ class WarpRunner(private val context: Context, private val log: File) {
                 var reason = "didn't connect"
                 // On a gateway of its own, then on another, and what time is left on the ones Aether's scan
                 // finds. A hidden name is tried the other way round on the second.
-                val tries = if (peer == null && through == null && method.takesGateway) listOf(Warp.takeGateway() to style, Warp.takeGateway() to 1 - style, null to style) else listOf(peer to style)
+                val tries = if (peer == null && through == null && method.takesGateway && !skipHardcodedGateways) listOf(Warp.takeGateway() to style, Warp.takeGateway() to 1 - style, null to style) else listOf(peer to style)
                 for ((gateway, hidden) in tries) {
                     val left = deadline - System.currentTimeMillis()
                     if (over.get() || cancelled || left <= 0) break
                     val limit = if (tries.size > 1 && gateway != null) minOf(left, Warp.OWN_GATEWAY_MS) else left
                     val one = try {
-                        attempt(method, psiphon, region, sni, gateway, limit, handoff, hidden, ports?.get(i), through, fresh, mine) { over.get() }
+                        val effectiveScan = if (gateway == null && scanMode == "turbo") "balanced" else scanMode
+                        val effectiveFresh = fresh || (gateway == null && tries.size > 1)
+                        attempt(method, psiphon, region, sni, gateway, limit, handoff, hidden, ports?.get(i), through, effectiveFresh, effectiveScan, noize, mine) { over.get() }
                     } catch (e: IOException) {
                         Lost(method, e.message ?: "stopped")
                     }
@@ -901,13 +971,15 @@ class WarpRunner(private val context: Context, private val log: File) {
         fixedPort: Int?,
         through: Int?,
         fresh: Boolean,
+        scanMode: String,
+        noize: String?,
         mine: MutableSet<Process>,
         over: () -> Boolean,
     ): Any {
         val relay = if (method == Warp.Method.H2_HIDDEN) startRelay(style).also { mine += it.second } else null
         val port = fixedPort ?: freePort()
         val psiphonPort = if (psiphon) freePort() else null
-        val args = Warp.args(method, port, config, psiphonPort?.let { Warp.Psiphon(psiphonBin.path, it, region) }, peer, sni, handoff, relay?.first ?: through, fresh)
+        val args = Warp.args(method, port, config, psiphonPort?.let { Warp.Psiphon(psiphonBin.path, it, region) }, peer, sni, handoff, relay?.first ?: through, fresh, scanMode, noize ?: warpNoizeProfile(), warpEch(), warpIpStack())
         val said = LinkedBlockingQueue<String>()
         var won = false
         var gateway: String? = null

@@ -49,6 +49,8 @@ export class FirefoxVpn {
   private starting?: Promise<void>
   private token = ''
   private panelPort = 10820
+  private attachedExternal = false
+  private lastFailedAt = 0
 
   constructor(
     private readonly exe: string | undefined,
@@ -60,19 +62,62 @@ export class FirefoxVpn {
     return !!this.exe && existsSync(this.exe)
   }
 
+  private async tryAttachExisting(tokenFile: string): Promise<boolean> {
+    if (!existsSync(tokenFile)) return false
+    const existingToken = readFileSync(tokenFile, 'utf8').trim()
+    if (!existingToken) return false
+    try {
+      const config = JSON.parse(readFileSync(join(this.dataDir, 'config.json'), 'utf8')) as { dashboard?: { listen?: string } }
+      this.panelPort = portOf(config.dashboard?.listen, 10820)
+    } catch {
+      this.panelPort = 10820
+    }
+    this.token = existingToken
+    if (await this.call('GET', '/api/status', undefined, 2_500).then(() => true, () => false)) {
+      this.child = undefined
+      this.attachedExternal = true
+      this.log(`Attached to running Firefox VPN core (local API port ${this.panelPort})`, 'info')
+      await this.clearStaleRelay()
+      return true
+    }
+    this.token = ''
+    return false
+  }
+
+  private async clearStaleRelay(): Promise<void> {
+    await this.call<{ config?: { network?: { upstream_proxy_enabled?: boolean } } }>('GET', '/api/settings')
+      .then(async (r) => {
+        const config = r.config
+        if (!config?.network?.upstream_proxy_enabled) return
+        await this.call('PUT', '/api/settings', { config: { ...config, network: { ...config.network, upstream_proxy_enabled: false, upstream_proxy: '' } } })
+      })
+      .catch(() => undefined)
+  }
+
   /** Starts the core if it isn't running, and waits until its control API answers. */
-  ensure(): Promise<void> {
-    if (this.child && this.child.exitCode === null && this.token) return Promise.resolve()
-    this.starting ??= this.start().finally(() => (this.starting = undefined))
+  async ensure(): Promise<void> {
+    if (this.child && this.child.exitCode === null && this.token) return
+    if (this.attachedExternal && this.token && (await this.call('GET', '/api/status', undefined, 2_000).then(() => true, () => false))) return
+    this.attachedExternal = false
+    const sinceFail = Date.now() - this.lastFailedAt
+    if (this.lastFailedAt > 0 && sinceFail >= 0 && sinceFail < 3_000) {
+      await new Promise((r) => setTimeout(r, 3_000 - sinceFail))
+    }
+    this.starting ??= this.start()
+      .then(() => { this.lastFailedAt = 0 })
+      .catch((err) => { this.lastFailedAt = Date.now(); throw err })
+      .finally(() => (this.starting = undefined))
     return this.starting
   }
 
-  private async start(): Promise<void> {
+  private async start(retried = false): Promise<void> {
     if (!this.installed) throw new Error('The Firefox VPN core (bridge-fox.exe) is missing; reinstall OryvexVPN')
     mkdirSync(this.dataDir, { recursive: true })
     const tokenFile = join(this.dataDir, 'local-api.token')
+    if (await this.tryAttachExisting(tokenFile)) return
     const before = existsSync(tokenFile) ? statSync(tokenFile).mtimeMs : 0
     this.token = ''
+    this.attachedExternal = false
     // "-app": the core lives as long as its stdin stays open, so it ends with Bridge.
     const child = spawn(this.exe!, ['-app', '-data-dir', this.dataDir], { stdio: ['pipe', 'pipe', 'pipe'], windowsHide: true })
     this.child = child
@@ -94,14 +139,39 @@ export class FirefoxVpn {
     }
     child.once('exit', (code) => {
       if (this.child === child) this.child = undefined
-      this.token = ''
+      // Never clear an attached external instance's token on exit code 3 (already_running).
+      if (code !== 3 && !this.attachedExternal) this.token = ''
       if (code) this.log(`Firefox VPN core stopped (exit code ${code})`, code === 3 ? 'info' : 'warn')
     })
     const deadline = Date.now() + START_MS
+    let alreadyRunningAttempts = 0
     while (Date.now() < deadline) {
-      // Exit code 3: another copy already serves this folder (left over from before); its API still works.
+      // Exit code 3: another copy already serves this folder (or stale lock exists).
       if (child.exitCode !== null && child.exitCode !== 3) throw new Error(`The Firefox VPN core could not start${failure ? `: ${failure}` : ''}`)
-      if (existsSync(tokenFile) && (statSync(tokenFile).mtimeMs > before || child.exitCode === 3)) {
+      if (child.exitCode === 3) {
+        if (await this.tryAttachExisting(tokenFile)) return
+        alreadyRunningAttempts++
+        if (alreadyRunningAttempts >= 3) {
+          this.log('Firefox VPN core reported already_running (exit code 3) but local API is unreachable; clearing stale lock files', 'warn')
+          try {
+            for (const f of readdirSync(this.dataDir)) {
+              if (f.endsWith('.lock') || f.endsWith('.pid') || f === 'instance.lock') {
+                unlinkSync(join(this.dataDir, f))
+              }
+            }
+          } catch {
+            // ignore cleanup errors
+          }
+          if (!retried) {
+            await new Promise((r) => setTimeout(r, 500))
+            return this.start(true)
+          }
+          throw new Error('Firefox VPN core lock is busy (exit code 3); please retry in a moment')
+        }
+        await new Promise((r) => setTimeout(r, 450))
+        continue
+      }
+      if (existsSync(tokenFile) && statSync(tokenFile).mtimeMs > before) {
         this.token = readFileSync(tokenFile, 'utf8').trim()
         try {
           const config = JSON.parse(readFileSync(join(this.dataDir, 'config.json'), 'utf8')) as { dashboard?: { listen?: string } }
@@ -110,14 +180,7 @@ export class FirefoxVpn {
           this.panelPort = 10820
         }
         if (await this.call('GET', '/api/status').then(() => true, () => false)) {
-          // A relay saved in its settings outlives Bridge: its port is gone now, and every request would be refused.
-          await this.call<{ config?: { network?: { upstream_proxy_enabled?: boolean } } }>('GET', '/api/settings')
-            .then(async (r) => {
-              const config = r.config
-              if (!config?.network?.upstream_proxy_enabled) return
-              await this.call('PUT', '/api/settings', { config: { ...config, network: { ...config.network, upstream_proxy_enabled: false, upstream_proxy: '' } } })
-            })
-            .catch(() => undefined)
+          await this.clearStaleRelay()
           return
         }
       }

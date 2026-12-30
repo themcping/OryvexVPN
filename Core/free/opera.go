@@ -177,6 +177,7 @@ func (o *Opera) Renew(s Server) Server {
 }
 
 func (o *Opera) Servers(ctx context.Context, region string) ([]Server, error) {
+	region = strings.ToUpper(strings.TrimSpace(region))
 	serial := sha1Hex(o.guest.DeviceID)
 	var r struct {
 		IPs []struct {

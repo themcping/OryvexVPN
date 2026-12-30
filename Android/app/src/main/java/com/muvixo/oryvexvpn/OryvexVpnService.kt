@@ -97,7 +97,8 @@ class OryvexVpnService : VpnService(), PlatformInterface, CommandServerHandler {
         stopping = false
         recovery = WarpRecovery()
         VpnState.set(VpnState.Status.Starting)
-        showNotification()
+        OryvexTileService.requestSync(this)
+        runCatching { showNotification() }.onFailure { Log.e(TAG, "Foreground notification failed", it) }
         // Connecting again after the SNI finder: its lines stay in the log, above this connection.
         val keepLogs = intent.getBooleanExtra(EXTRA_KEEP_LOGS, false)
         Thread { startVpn(again = keepLogs) }.start()
@@ -153,7 +154,7 @@ class OryvexVpnService : VpnService(), PlatformInterface, CommandServerHandler {
             if (Ways.isWay(store.selected)) {
                 programEnded = false
                 val opening = Tunnels(this, warpLog) { stopping }.also { tunnels = it }
-                opening.progress = { VpnState.progress(it.res, it.args, it.hops) }
+                opening.progress = { if (!stopping && VpnState.status == VpnState.Status.Starting) VpnState.progress(it.res, it.args, it.hops) }
                 way = try {
                     opening.connect(store.selected, store) { programEnded = true }
                 } catch (e: FoxException) {
@@ -181,7 +182,7 @@ class OryvexVpnService : VpnService(), PlatformInterface, CommandServerHandler {
                 val name = relayServer?.name ?: Ways.kindOf(through)?.label ?: getString(R.string.auto_free_name)
                 programEnded = false
                 val opening = Tunnels(this, warpLog) { stopping }.also { tunnels = it }
-                opening.progress = { VpnState.progress(it.res, it.args, it.hops) }
+                opening.progress = { if (!stopping && VpnState.status == VpnState.Status.Starting) VpnState.progress(it.res, it.args, it.hops) }
                 val carrier = try {
                     if (relayServer != null) opening.ownServer(through, store) else opening.connect(through, store) { programEnded = true }
                 } catch (e: Exception) {
@@ -234,6 +235,8 @@ class OryvexVpnService : VpnService(), PlatformInterface, CommandServerHandler {
             if (stopping) return@synchronized
             VpnState.session = VpnState.Session(clash, proxy, built.tags, way?.hops.orEmpty(), way?.relayed == true, way?.failed.orEmpty(), way?.note)
             VpnState.set(VpnState.Status.Running)
+            OryvexTileService.requestSync(this)
+            runCatching { getSystemService(NotificationManager::class.java)?.notify(NOTIFICATION_ID, notification(getString(R.string.status_on))) }
             showSpeed(clash)
             markProven(clash)
             // The account a public starter one stood in for, made through the tunnel now that it works.
@@ -353,6 +356,7 @@ class OryvexVpnService : VpnService(), PlatformInterface, CommandServerHandler {
         runCatching { nameFinder?.stop() }
         ServiceCompat.stopForeground(this, ServiceCompat.STOP_FOREGROUND_REMOVE)
         VpnState.set(VpnState.Status.Stopped, error)
+        OryvexTileService.requestSync(this)
         stopSelf()
     }
 
@@ -593,7 +597,7 @@ class OryvexVpnService : VpnService(), PlatformInterface, CommandServerHandler {
         val open = PendingIntent.getActivity(this, 0, Intent(this, MainActivity::class.java), flags)
         val stop = PendingIntent.getService(this, 1, Intent(this, OryvexVpnService::class.java).setAction(ACTION_STOP), flags)
         return NotificationCompat.Builder(this, CHANNEL)
-            .setContentTitle(getString(if (VpnState.session != null) R.string.status_on else R.string.status_starting))
+            .setContentTitle(getString(if (VpnState.status == VpnState.Status.Running || VpnState.session != null) R.string.status_on else R.string.status_starting))
             .setContentText(text)
             .setSmallIcon(R.drawable.ic_notification)
             .setContentIntent(open)
