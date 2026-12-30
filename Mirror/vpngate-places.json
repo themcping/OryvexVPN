@@ -1,17 +1,12 @@
 {
-  "updatedAt": "2026-12-30T12:18:50Z",
+  "updatedAt": "2026-12-30T13:17:42Z",
   "engine": "vpngate",
   "serverCount": 98,
   "places": [
     {
-      "code": "AU",
-      "country": "AU",
-      "name": "Australia"
-    },
-    {
-      "code": "ID",
-      "country": "ID",
-      "name": "Indonesia"
+      "code": "IN",
+      "country": "IN",
+      "name": "India"
     },
     {
       "code": "JP",

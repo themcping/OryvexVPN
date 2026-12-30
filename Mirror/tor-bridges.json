@@ -5,8 +5,8 @@
         "type": "webtunnel",
         "source": "bridgedb",
         "bridge_strings": [
-          "webtunnel [2001:db8:929a:f114:7397:d30f:209a:7b6e]:443 BB59258FDCC8EC43E9E19EDC1CF3CA708B400C6B url=https://creedence.musickitten.net/wmTdL8XuH3PubiUKsuHPupqS ver=0.0.5",
-          "webtunnel [2001:db8:9104:8b70:4935:d8f4:ed3:5855]:443 AE436F0E55D0F2010A6BBDAA75F5FA3F01F11808 url=https://cdn02.prevails.org/2efce1871e41c052 ver=0.0.4"
+          "webtunnel [2001:db8:ebd7:4e21:7a53:d580:14c9:5107]:443 EC5D81F5424592F966649E677D4F5D03F7E3074E url=https://1edpopr8.yyo.moe/iksmk0b9 ver=0.0.5",
+          "webtunnel [2001:db8:929a:f114:7397:d30f:209a:7b6e]:443 BB59258FDCC8EC43E9E19EDC1CF3CA708B400C6B url=https://creedence.musickitten.net/wmTdL8XuH3PubiUKsuHPupqS ver=0.0.5"
         ]
       }
     },
@@ -25,12 +25,12 @@
         "type": "obfs4",
         "source": "bridgedb",
         "bridge_strings": [
-          "obfs4 91.98.155.245:45291 211C0177C19C907EAE0D56EDE08C793327ED501A cert=ONX2YCrspbqE6puY3nsXX1KVTTCgvrRknttEYCNKsBnyHmxiXvoWNJbIhQr9smWxvkvRUg iat-mode=0",
-          "obfs4 1.65.182.188:12421 69CE4F1D2BCA3A54078B28A83ECC83DCB07BD1DF cert=N/GH2JYOHAOaqekFqzDLfMxrbdRjVqRWYd4Lz7tbvzyIUqbAP0bK7Qj46hCPZeamORu4Fg iat-mode=0"
+          "obfs4 217.160.248.45:4432 EA7254DC81B7FB0ADA2D4FF552A8D3E8B670D78C cert=QGP5G83LC7e5m4TQB3vCW0WDI84VJJm4zdz2ohkoOkMf6RBqS77fzGNyCJjSI6kusg4OLA iat-mode=0",
+          "obfs4 218.102.233.229:12421 69CE4F1D2BCA3A54078B28A83ECC83DCB07BD1DF cert=N/GH2JYOHAOaqekFqzDLfMxrbdRjVqRWYd4Lz7tbvzyIUqbAP0bK7Qj46hCPZeamORu4Fg iat-mode=0"
         ]
       }
     }
   ],
   "country": "ir",
-  "updatedAt": "2026-12-30T12:18:53Z"
+  "updatedAt": "2026-12-30T13:17:45Z"
 }
