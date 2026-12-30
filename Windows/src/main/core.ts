@@ -1,3 +1,4 @@
+import type { AetherIpStack } from './warp'
 import { normalizeLocationCode } from '../shared/countries'
 import { CloudflareScanner } from './cfscanner'
 // Runs sing-box as a child process and talks to it through its Clash API.
@@ -861,10 +862,10 @@ export class Core extends EventEmitter {
       const abroad = opts.fresh || method !== 'h3' ? undefined : this.handoff
       const handoff = opts.firefox?.use === 'start' ? { proxyPort: opts.firefox.port } : abroad
       const adv = this.settings
-      const advNoize = adv?.warpNoizeProfile && adv.warpNoizeProfile !== 'auto' ? adv.warpNoizeProfile : undefined
+      const advNoize = adv?.warpNoizeProfile && adv.warpNoizeProfile !== 'auto' ? (adv.warpNoizeProfile as AetherNoizeProfile) : undefined
       const effectiveNoize = opts.noize ?? advNoize
       const effectiveEch = Boolean(adv?.warpEch)
-      const effectiveIpStack = adv?.warpIpStack ?? 'auto'
+      const effectiveIpStack = (adv?.warpIpStack ?? 'auto') as AetherIpStack
       const effectivePeer = opts.peer || (adv?.warpCustomEndpoint?.trim() || undefined)
       const effectiveSni = adv?.warpCustomSni?.trim() || name
       const child = this.spawnAether(warpArgs(method, port, account.config, effectivePeer, opts.fresh, account.verify, psiphon, effectiveSni, handoff, opts.firefox?.use === 'all' ? opts.firefox.port : relay?.port, opts.scanMode, effectiveNoize, effectiveEch, effectiveIpStack), `warp ${method}`, (text) => {
@@ -2141,7 +2142,7 @@ export class Core extends EventEmitter {
       }
       if (!won && !stopped()) {
         // Engage Aether's native built-in thorough endpoint scanner (--scan thorough --no-quick-reconnect --noize gfw) before giving up on via-WARP chaining.
-        const deepNoize = this.settings?.warpNoizeProfile && this.settings.warpNoizeProfile !== 'auto' ? this.settings.warpNoizeProfile : 'gfw'
+        const deepNoize: AetherNoizeProfile = this.settings?.warpNoizeProfile && this.settings.warpNoizeProfile !== 'auto' ? (this.settings.warpNoizeProfile as AetherNoizeProfile) : 'gfw'
         this.log(`Free WARP (via-WARP chain): fast gateways did not answer; engaging Aether built-in thorough scanner (--scan thorough --no-quick-reconnect --noize ${deepNoize})`)
         const deepMethods: WarpMethod[] = [...new Set([...methods, 'h2', 'h2-fragment', 'h3', 'wireguard'])] as WarpMethod[]
         const deepOpts: WarpLaunch = { ...opts, peer: undefined, fresh: true, scanMode: 'thorough', noize: deepNoize, timeoutMs: WARP_ATTEMPT_MS + 30_000 }
