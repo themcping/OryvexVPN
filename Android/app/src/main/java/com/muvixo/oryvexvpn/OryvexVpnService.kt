@@ -124,7 +124,7 @@ class OryvexVpnService : VpnService(), PlatformInterface, CommandServerHandler {
             return START_NOT_STICKY
         }
         VpnState.set(VpnState.Status.Starting)
-        warpNote("The phone closed Bridge while it was connected (${KeepUp.reason(this)}), so it connects again")
+        warpNote("The phone closed OryvexVPN while it was connected (${KeepUp.reason(this)}), so it connects again")
         Thread { startVpn(again = true) }.start()
         return START_STICKY
     }
@@ -193,6 +193,10 @@ class OryvexVpnService : VpnService(), PlatformInterface, CommandServerHandler {
                 }
                 if (stopping) return@synchronized
                 warpNote("Your configs go through ${carrier.hops.joinToString(" › ") { it.kind.label }.ifEmpty { name }} (local SOCKS ${carrier.port})")
+                if (relayServer == null) {
+                    way = carrier
+                    warp = carrier.warp
+                }
                 input = input.copy(throughPort = carrier.port)
             }
             VpnState.progress(R.string.progress_starting)
@@ -404,7 +408,11 @@ class OryvexVpnService : VpnService(), PlatformInterface, CommandServerHandler {
             fun asleep() = SystemClock.elapsedRealtime() - SystemClock.uptimeMillis()
             var asleepAtOk = asleep()
             var again = false
-            fun ended() = !endSeen && (programEnded || tunnels?.alive == false)
+            fun localPortAlive(port: Int): Boolean = runCatching {
+                java.net.Socket().use { s -> s.connect(java.net.InetSocketAddress("127.0.0.1", port), 500) }
+                true
+            }.getOrDefault(false)
+            fun ended() = !endSeen && (programEnded || tunnels?.alive == false || !localPortAlive(inUse))
             if (runner != null) keepNameReserve(runner)
             while (true) {
                 val until = SystemClock.elapsedRealtime() + if (again) 0 else WarpRecovery.CHECK_EVERY_MS
@@ -426,8 +434,8 @@ class OryvexVpnService : VpnService(), PlatformInterface, CommandServerHandler {
                     runner?.proven()
                 }
                 if (!ok && runner != null) keepNameReserve(runner)
-                // A program that ended isn't coming back, so there is nothing to wait for.
-                val now = gone && recovery.tries == 0 && internetWorks()
+                // A program that exited or closed its local SOCKS port can't heal on its own: recover immediately.
+                val now = gone && recovery.tries <= 2 && internetWorks()
                 if (!now && !recovery.afterCheck(ok, SystemClock.elapsedRealtime(), ::internetWorks, slept) { runner?.hasOtherName(lived) == true }) continue
                 programEnded = false
                 again = false
@@ -446,7 +454,7 @@ class OryvexVpnService : VpnService(), PlatformInterface, CommandServerHandler {
                     }
                 }
                 val tries = recovery.tries
-                warpNote("${way.hops.last().kind.label} stopped carrying traffic, so Bridge connects it again${if (tries > 1) " (try $tries)" else ""}")
+                warpNote("${way.hops.last().kind.label} stopped carrying traffic, so OryvexVPN connects it again${if (tries > 1) " (try $tries)" else ""}")
                 Tunnels.died(way.hops)
                 Tunnels.autoDied(this, Store(this))?.let { warpNote("Auto: ${it.label} stopped carrying traffic on this network, so it goes after the others that work here next time") }
                 connectAgain(clash)

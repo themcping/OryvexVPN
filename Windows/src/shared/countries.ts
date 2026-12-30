@@ -115,11 +115,12 @@ function decodeBase64Safe(b64: string): string | undefined {
   try {
     const norm = b64.replace(/-/g, '+').replace(/_/g, '/')
     const pad = norm.length % 4 ? '='.repeat(4 - (norm.length % 4)) : ''
-    if (typeof Buffer !== 'undefined') return Buffer.from(norm + pad, 'base64').toString('utf8')
-    if (typeof atob !== 'undefined') {
+    if (typeof atob === 'function') {
       const bin = atob(norm + pad)
       return new TextDecoder().decode(Uint8Array.from(bin, (c) => c.charCodeAt(0)))
     }
+    const nodeBuf = (globalThis as { Buffer?: { from(s: string, enc: string): { toString(enc: string): string } } }).Buffer
+    if (nodeBuf) return nodeBuf.from(norm + pad, 'base64').toString('utf8')
   } catch {
     return undefined
   }

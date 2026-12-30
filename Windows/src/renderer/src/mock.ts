@@ -828,10 +828,9 @@ export function createMockOryvex(): OryvexApi {
     cfScanStart: async () => [],
     cfScanStop: async () => true,
     mirrorManifest: async () => null,
-    mirrorSync: async () => ({ ok: true, syncedFiles: 7, totalFiles: 7, syncedAt: Date.now(), sourceUsed: 'https://raw.githubusercontent.com/TheMcPing/OryvexVPN/main/Mirror' }),
+    mirrorSync: async (_customUrl?: string) => ({ ok: true, syncedFiles: 7, totalFiles: 7, syncedAt: Date.now(), sourceUsed: 'https://raw.githubusercontent.com/TheMcPing/OryvexVPN/main/Mirror', manifestUpdatedAt: new Date().toISOString() }),
     cfApplyIp: async () => ({} as any),
     onCfScanProgress: () => () => undefined,
-    mirrorManifest: async () => null,
     stopRemoteShare: async () => ({
       state: 'idle',
       config: { mode: 'tunnel', port: 2081, requireAuth: true, username: 'bridge', password: 'mockpassword', relayHost: '' },

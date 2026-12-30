@@ -169,6 +169,7 @@ class FoxCore private constructor(private val context: Context) {
     private var panelPort = 10820
     @Volatile private var attachedExternal = false
     @Volatile private var lastFailedAt = 0L
+    @Volatile private var failStreak = 0
 
     val installed get() = exe.exists()
 
@@ -178,15 +179,23 @@ class FoxCore private constructor(private val context: Context) {
         if (running && token.isNotEmpty()) return
         if (attachedExternal && token.isNotEmpty() && runCatching { call("GET", "/api/status", timeoutMs = 2_000) }.isSuccess) return
         attachedExternal = false
+        val backoffMs = when {
+            failStreak <= 0 -> 0L
+            failStreak == 1 -> 3_000L
+            failStreak == 2 -> 10_000L
+            else -> 25_000L
+        }
         val sinceFail = System.currentTimeMillis() - lastFailedAt
-        if (lastFailedAt > 0L && sinceFail in 0 until 3_000L) {
-            runCatching { Thread.sleep(3_000L - sinceFail) }
+        if (backoffMs > 0L && lastFailedAt > 0L && sinceFail in 0 until backoffMs) {
+            throw FoxException(R.string.fox_could_not_start, "Firefox VPN core is cooling down before retry")
         }
         try {
             start()
             lastFailedAt = 0L
+            failStreak = 0
         } catch (e: Exception) {
             lastFailedAt = System.currentTimeMillis()
+            failStreak = (failStreak + 1).coerceAtMost(5)
             throw e
         }
     }
@@ -320,22 +329,22 @@ class FoxCore private constructor(private val context: Context) {
             // Exit code 3: another copy already serves this folder (or stale lock exists).
             if (code != null && code != 3) throw FoxException(R.string.fox_could_not_start, "The Firefox VPN core could not start${if (failure.isNotEmpty()) ": $failure" else ""} (exit code $code)")
             if (code == 3) {
+                // Another copy already serves this folder (or a stale lock exists): try attaching up to 3 times before cleaning lock files once.
                 if (tryAttachExisting(tokenFile)) return
                 alreadyRunningAttempts++
-                if (alreadyRunningAttempts >= 3) {
-                    // Stale lock/token without a responsive local API: clean stale lock files once instead of spinning forever.
-                    note("Firefox core reported already_running (exit code 3) but local API is unreachable; clearing stale lock files")
-                    runCatching {
-                        dir.listFiles { f -> f.name.endsWith(".lock") || f.name.endsWith(".pid") || f.name == "instance.lock" }?.forEach { it.delete() }
-                    }
-                    if (!again) {
-                        Thread.sleep(500)
-                        return start(again = true)
-                    }
-                    throw FoxException(R.string.fox_could_not_start, "Firefox VPN core lock is busy (exit code 3); please retry in a moment")
+                if (alreadyRunningAttempts < 3) {
+                    Thread.sleep(450)
+                    continue
                 }
-                Thread.sleep(450)
-                continue
+                note("Firefox core reported already_running (exit code 3) but local API is unreachable; clearing stale lock files")
+                runCatching {
+                    dir.listFiles { f -> f.name.contains("lock", ignoreCase = true) || f.name.endsWith(".pid") }?.forEach { it.delete() }
+                }
+                if (!again) {
+                    Thread.sleep(600)
+                    return start(again = true)
+                }
+                throw FoxException(R.string.fox_could_not_start, "Firefox VPN core lock is busy (exit code 3); please retry in a moment")
             }
             if (tokenFile.exists() && tokenFile.lastModified() > before) {
                 token = tokenFile.readText().trim()

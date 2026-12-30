@@ -1252,7 +1252,6 @@ export const zh: Record<string, string> = {
   'IP Stack': 'IP 协议栈',
   'Dual Stack': '双栈 (Dual)',
   'Obfuscation Profile (Noize)': '混淆配置 (Noize)',
-  'Off': '关闭',
   'Dynamic exit': '动态出口',
   'Mirror Sync & Updates': 'Mirror 同步与更新',
   'OryvexVPN syncs Psiphon countries, WARP endpoints, SNI lists, Tor bridges, and public configs from Mirror.': 'OryvexVPN 从 Mirror 同步 Psiphon 国家、WARP 节点、SNI 列表、Tor 网桥与公共配置。',

@@ -1255,7 +1255,6 @@ export const fa: Record<string, string> = {
   'IP Stack': 'استک IP',
   'Dual Stack': 'دوگانه (Dual)',
   'Obfuscation Profile (Noize)': 'پروفایل مبهم‌سازی (Noize)',
-  'Off': 'خاموش',
   'Dynamic exit': 'خروج خودکار',
   'Mirror Sync & Updates': 'همگام‌سازی و آپدیت Mirror',
   'OryvexVPN syncs Psiphon countries, WARP endpoints, SNI lists, Tor bridges, and public configs from Mirror.': 'اوریوکس وی‌پی‌ان لیست کشورهای Psiphon، اندپوینت‌های WARP، لیست SNI، پل‌های Tor و کانفیگ‌های عمومی را از Mirror دریافت می‌کند.',

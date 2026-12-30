@@ -1252,7 +1252,6 @@ export const ru: Record<string, string> = {
   'IP Stack': 'Стек IP',
   'Dual Stack': 'Двойной стек',
   'Obfuscation Profile (Noize)': 'Профиль обфускации (Noize)',
-  'Off': 'Выкл',
   'Dynamic exit': 'Динамический выход',
   'Mirror Sync & Updates': 'Синхронизация и обновление Mirror',
   'OryvexVPN syncs Psiphon countries, WARP endpoints, SNI lists, Tor bridges, and public configs from Mirror.': 'OryvexVPN загружает страны Psiphon, эндпоинты WARP, списки SNI, мосты Tor и публичные конфиги из Mirror.',

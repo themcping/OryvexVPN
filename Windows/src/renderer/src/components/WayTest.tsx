@@ -1,8 +1,8 @@
 // The Servers page's full test: every way in, opened on the user's own internet, and the best one picked.
 import { useEffect, useState } from 'react'
 import { ChevronDown, Globe, LoaderCircle, Phone, Play, Square } from 'lucide-react'
-import type { ServerProfile } from '../../../shared/types'
-import { resolveExitLocation, wayScore, type FreeKind, type Hop, type PlacesKind, type WayTest, type WayTry } from '../../../shared/ways'
+import type { PlacesKind, ServerProfile } from '../../../shared/types'
+import { resolveExitLocation, wayScore, type FreeKind, type Hop, type WayTest, type WayTry } from '../../../shared/ways'
 import { api, type PageProps } from '../App'
 import { ago } from '../format'
 import { cn } from '@/lib/utils'

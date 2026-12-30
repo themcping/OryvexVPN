@@ -709,6 +709,7 @@ export interface OryvexApi {
   cfApplyIp: (ip: string) => Promise<Settings>
   onCfScanProgress: (fn: (p: CfScanProgress) => void) => () => void
   mirrorManifest: () => Promise<{ updatedAt?: string; files?: string[] } | null>
+  mirrorSync: (customUrl?: string) => Promise<{ ok: boolean; syncedFiles: number; totalFiles: number; syncedAt: number; sourceUsed?: string; manifestUpdatedAt?: string; error?: string }>
   getState(): Promise<AppState>
   getStatus(): Promise<CoreStatus>
   getLogs(): Promise<LogLine[]>
@@ -945,6 +946,7 @@ export interface RemoteShareStatus {
   httpLink?: string
   socksLink?: string
   shareLink?: string
+  rsCode?: string
   startedAt?: number
   error?: string
 }
