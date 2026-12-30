@@ -222,3 +222,6 @@ export function buildHostXrayConfig(opts: {
     }
   }
 }
+
+export const encodeRemoteShareCode = encodeRsInvite
+export const decodeRemoteShareCode = decodeRsInvite

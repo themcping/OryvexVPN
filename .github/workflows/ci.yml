@@ -197,11 +197,11 @@ jobs:
           npx esbuild src/main/remoteShareCrypto.ts --bundle --platform=node --format=esm --outfile=/tmp/rs_test.mjs
           npx esbuild src/shared/countries.ts --bundle --platform=node --format=esm --outfile=/tmp/cc_test.mjs
           node --input-type=module -e "
-            import { encodeRemoteShareCode, decodeRemoteShareCode } from '/tmp/rs_test.mjs';
+            import { encodeRsInvite, decodeRsInvite } from '/tmp/rs_test.mjs';
             import { resolveServerCountry } from '/tmp/cc_test.mjs';
-            const code = encodeRemoteShareCode('test-tunnel.trycloudflare.com', '12345678-1234-4234-8234-123456789abc', '/ws');
+            const code = encodeRsInvite('test-tunnel.trycloudflare.com', '12345678-1234-4234-8234-123456789abc', '/ws');
             if (!code.startsWith('RS-')) throw new Error('RS- prefix missing');
-            const dec = decodeRemoteShareCode(code);
+            const dec = decodeRsInvite(code);
             if (dec.fullHost !== 'test-tunnel.trycloudflare.com') throw new Error('RS- roundtrip mismatch');
             if (resolveServerCountry('Public 1', '1.2.3.4', 'vless://id@1.2.3.4:443#%F0%9F%87%A9%F0%9F%87%AA%20Germany') !== 'DE') throw new Error('Flag parse failed');
             if (resolveServerCountry('Public 2', 'nl1.example.com', 'trojan://pw@nl1.example.com:443#Public') !== 'NL') throw new Error('Host parse failed');

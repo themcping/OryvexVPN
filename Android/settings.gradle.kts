@@ -12,5 +12,5 @@ dependencyResolutionManagement {
         mavenCentral()
     }
 }
-rootProject.name = "bridge-android"
+rootProject.name = "oryvexvpn-android"
 include(":app")
