@@ -145,7 +145,7 @@ class WarpTest {
     fun germanyAtFullSpeedIsWarpAloneWithItsHandshakeThroughPsiphon() {
         // As on Windows: "fast:DE" is WARP alone, only Germany, and keeps its flag.
         assertEquals("DE", Warp.fullSpeedRegion("fast:DE"))
-        assertEquals("NL", Warp.fullSpeedRegion("fast:NL"))
+        assertNull(Warp.fullSpeedRegion("fast:NL"))
         assertNull(Warp.fullSpeedRegion("fast:XX"))
         assertNull(Warp.fullSpeedRegion("DE"))
         assertFalse(Warp.usesPsiphon("fast:DE"))

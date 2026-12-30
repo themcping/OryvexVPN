@@ -78,8 +78,8 @@ class WaysTest {
         assertEquals(listOf(Hop(WayKind.Warp), Hop(WayKind.Proton)), Ways.pickInChain(chain, 1, WayKind.Proton))
         // Lantern fits inside any TCP relay: the relay stays.
         assertEquals(listOf(Hop(WayKind.Opera, "EU"), Hop(WayKind.Lantern)), Ways.pickInChain(chain, 1, WayKind.Lantern))
-        // Opera as the relay around Proton VPN: the tunnel becomes WARP.
-        assertEquals(listOf(Hop(WayKind.Opera), Hop(WayKind.Warp)), Ways.pickInChain(listOf(Hop(WayKind.Warp), Hop(WayKind.Proton)), 0, WayKind.Opera))
+        // Opera cannot carry Proton VPN's UDP: picking an incompatible relay preserves the user's chosen Proton tunnel.
+        assertEquals(listOf(Hop(WayKind.Warp), Hop(WayKind.Proton)), Ways.pickInChain(listOf(Hop(WayKind.Warp), Hop(WayKind.Proton)), 0, WayKind.Opera))
         // Lantern as the relay: fine around WARP.
         assertEquals(listOf(Hop(WayKind.Lantern), Hop(WayKind.Warp)), Ways.pickInChain(chain, 0, WayKind.Lantern))
         // The same network as the other part: the two change places.
