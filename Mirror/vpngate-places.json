@@ -1,17 +1,22 @@
 {
-  "updatedAt": "2026-12-30T13:17:42Z",
+  "updatedAt": "2026-12-30T16:03:59Z",
   "engine": "vpngate",
-  "serverCount": 98,
+  "serverCount": 96,
   "places": [
     {
-      "code": "IN",
-      "country": "IN",
-      "name": "India"
+      "code": "AU",
+      "country": "AU",
+      "name": "Australia"
     },
     {
       "code": "JP",
       "country": "JP",
       "name": "Japan"
+    },
+    {
+      "code": "KZ",
+      "country": "KZ",
+      "name": "Kazakhstan"
     },
     {
       "code": "KR",
@@ -29,9 +34,9 @@
       "name": "Thailand"
     },
     {
-      "code": "VN",
-      "country": "VN",
-      "name": "Viet Nam"
+      "code": "US",
+      "country": "US",
+      "name": "United States"
     }
   ]
 }
