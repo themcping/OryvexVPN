@@ -102,7 +102,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.withContext
 
-enum class Screen { Home, Free, Servers, Share, Share, Apps, Logs, Settings }
+enum class Screen { Home, Free, Servers, Share, Apps, Logs, Settings }
 
 class MainActivity : AppCompatActivity() {
     private val model by lazy { App.model(this) }
