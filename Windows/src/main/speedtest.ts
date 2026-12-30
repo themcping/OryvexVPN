@@ -452,7 +452,11 @@ export function tlsScreen(host: string, port: number, servername: string, deadli
 }
 
 /** What a tunnel is asked for: a page of a few bytes from Google, or from Cloudflare. */
-const SMALL_PAGES = { google: { host: 'www.google.com', path: '/generate_204' }, cloudflare: { host: 'www.cloudflare.com', path: '/cdn-cgi/trace' } }
+const SMALL_PAGES = {
+  google: { host: 'www.google.com', path: '/generate_204' },
+  cloudflare: { host: 'www.cloudflare.com', path: '/cdn-cgi/trace' },
+  cp: { host: 'cp.cloudflare.com', path: '/generate_204' }
+}
 
 /** One small HTTPS request through the local SOCKS port: how long it took in ms, or undefined when nothing answered. */
 export async function quickPing(port: number, deadlineMs = 6000, from: keyof typeof SMALL_PAGES = 'google'): Promise<number | undefined> {
@@ -482,7 +486,7 @@ export async function answers(port: number, ms: number, halt: () => boolean = ()
   for (let next = 0; Date.now() < until && !ok && !halt(); await new Promise((r) => setTimeout(r, 50))) {
     if (Date.now() < next || (open && until - Date.now() < 1500)) continue
     next = Date.now() + ANSWERS_AGAIN_MS
-    for (const from of ['google', 'cloudflare'] as const) {
+    for (const from of ['google', 'cloudflare', 'cp'] as const) {
       open++
       void quickPing(port, until - Date.now(), from).then((t) => {
         open--
@@ -501,12 +505,12 @@ const ANSWERS_AGAIN_MS = 3000
  * filtering often lets the handshake and a first request pass and then holds everything after them.
  */
 export async function provesItself(port: number, ms: number, halt: () => boolean = () => false): Promise<boolean> {
-  const load = quickGet(port, QUICK_SOURCES[0].host, `/__down?bytes=${PROOF_BYTES}`, 2500).catch(() => undefined)
+  // Wait for the first clean HTTPS answer before sending bulk bytes so freshly-opened MASQUE streams aren't choked.
   if (!(await answers(port, ms, halt)) || halt()) return false
-  await withDeadline(load, 3000).catch(() => undefined)
-  return !halt() && answers(port, 6000, halt)
+  await withDeadline(quickGet(port, QUICK_SOURCES[0].host, `/__down?bytes=${PROOF_BYTES}`, 2500).catch(() => undefined), 2800).catch(() => undefined)
+  return !halt() && answers(port, Math.max(8000, ms), halt)
 }
-const PROOF_BYTES = 200_000
+const PROOF_BYTES = 65_536
 
 /** Download only, for trying many servers, in Mbps. A server that goes quiet just gives no reading. */
 export async function quickDown(port: number, bytes: number, deadlineMs: number): Promise<number | undefined> {

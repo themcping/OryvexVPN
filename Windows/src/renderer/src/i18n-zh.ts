@@ -1265,4 +1265,10 @@ export const zh: Record<string, string> = {
   'Last synced': '上次同步',
   'Mirror sync failed': 'Mirror 同步失败',
   'Fetches the latest Mirror manifest, Psiphon countries, WARP endpoints, SNI list, and Tor bridges.': '获取最新的 Mirror 清单、Psiphon 国家、WARP 节点、SNI 列表与 Tor 网桥。',
+  'Live route': '实时路由',
+  'Standby': '待机',
+  'Routing…': '正在路由…',
+  'Direct tunnel': '直连隧道',
+  'Multi-hop': '多跳路由',
+  'WARP tunnel': 'WARP 隧道',
 }

@@ -1268,4 +1268,10 @@ export const fa: Record<string, string> = {
   'Last synced': 'آخرین همگام‌سازی',
   'Mirror sync failed': 'خطا در همگام‌سازی Mirror',
   'Fetches the latest Mirror manifest, Psiphon countries, WARP endpoints, SNI list, and Tor bridges.': 'آخرین مانیفست Mirror، کشورهای Psiphon، اندپوینت‌های WARP، لیست SNI و پل‌های Tor را دریافت می‌کند.',
+  'Live route': 'مسیر زنده',
+  'Standby': 'آماده به کار',
+  'Routing…': 'در حال مسیریابی…',
+  'Direct tunnel': 'تونل مستقیم',
+  'Multi-hop': 'چندمرحله‌ای',
+  'WARP tunnel': 'تونل WARP',
 }

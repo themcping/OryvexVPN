@@ -6,7 +6,7 @@ import { randomUUID } from 'node:crypto'
 import { join } from 'node:path'
 import { Core } from './core'
 import { DiscordPresence, type DiscordActivity } from './discord'
-import { fetcherVia, fetchTextVia, lookupExit } from './geo'
+import { fetcherVia, fetchTextVia, lookupExit, lookupHostCountry } from './geo'
 import { SNI_LIST_FETCH_MS, SniList } from './snilist'
 import { describeLink, extractLinks, parseLink } from './parser'
 import { choosePublicCandidates, fetchPublicLinks, PUBLIC_KEEP, publicKey, publicRefusal } from './publicconfigs'
@@ -115,22 +115,65 @@ async function ping(targets: ServerProfile[]): Promise<void> {
   const ids = targets.map((s) => s.id)
   for (const id of ids) pinging.add(id)
   pushState()
-  // Each server shows its result as soon as it has one, not all of them when the slowest is done.
+  // Each server shows its delay and resolved country flag progressively as soon as each arrives.
   let shown: NodeJS.Timeout | undefined
-  const onResult = (id: string, ms: number) => {
-    pinging.delete(id)
-    // Saved to disk once, when all are done: writing the whole state for each server would be slow.
-    const server = store.state.servers.find((x) => x.id === id)
-    if (server) server.latency = ms
+  const schedulePush = () => {
     shown ??= setTimeout(() => {
       shown = undefined
       pushState()
-    }, 300)
+    }, 260)
+  }
+  const geoResolved = new Map<string, string>()
+  const geoQueue: ServerProfile[] = []
+  const geoSeen = new Set<string>()
+  let geoWorkers = 0
+  const pumpGeo = () => {
+    while (geoWorkers < 3 && geoQueue.length > 0) {
+      const target = geoQueue.shift()!
+      geoWorkers++
+      void lookupHostCountry(target.server)
+        .then((cc) => {
+          if (cc) {
+            geoResolved.set(target.id, cc)
+            const cur = store.state.servers.find((x) => x.id === target.id)
+            if (cur && !cur.country) {
+              cur.country = cc
+              schedulePush()
+            }
+          }
+        })
+        .finally(() => {
+          geoWorkers--
+          pumpGeo()
+        })
+    }
+  }
+  const onResult = (id: string, ms: number) => {
+    pinging.delete(id)
+    const server = store.state.servers.find((x) => x.id === id)
+    if (server) {
+      server.latency = ms
+      if (ms > 0 && !server.country && !geoSeen.has(id)) {
+        geoSeen.add(id)
+        geoQueue.push(server)
+        pumpGeo()
+      }
+    }
+    schedulePush()
   }
   try {
     const results = await core.testLatency(targets, store.state.settings.testUrl, { onResult })
+    // Wait briefly for in-flight progressive country lookups to settle before persisting
+    const geoDeadline = Date.now() + 4500
+    while ((geoWorkers > 0 || geoQueue.length > 0) && Date.now() < geoDeadline) {
+      await new Promise((r) => setTimeout(r, 120))
+    }
     store.update((s) => {
-      for (const server of s.servers) if (results.has(server.id)) server.latency = results.get(server.id)
+      for (const server of s.servers) {
+        if (results.has(server.id)) server.latency = results.get(server.id)
+        const cc = geoResolved.get(server.id)
+        if (cc && !server.country) server.country = cc
+      }
     })
   } finally {
     clearTimeout(shown)

@@ -581,6 +581,9 @@
     <string name="created_by_muvixo">Created by Muvixo • TheMcPing/OryvexVPN</string>
     <string name="nav_share">Share</string>
     <string name="cf_scanner_title">Auto Endpoint Scanner</string>
+    <string name="cf_mode_warp">WARP Endpoint</string>
+    <string name="cf_mode_cdn">Cloudflare Clean IP</string>
+    <string name="adv_network_section">Advanced Network &amp; Anti-DPI</string>
     <string name="cf_scanner_stop">Stop Scan</string>
     <string name="cf_scanner_start">Auto Scan &amp; Apply Best</string>
     <string name="cf_scanner_progress">Tested: %1$s / %2$s · Found: %3$s</string>
@@ -651,4 +654,11 @@
     <string name="mirror_last_sync">Last synced: %1$s</string>
     <string name="mirror_sync_failed">Mirror sync failed: %1$s</string>
     <string name="mirror_save">Save</string>
+    <string name="map_live_route">Live route</string>
+    <string name="map_ready">Standby</string>
+    <string name="map_connecting">Routing…</string>
+    <string name="map_direct_tunnel">Direct tunnel</string>
+    <string name="map_multihop_tunnel">Multi-hop</string>
+    <string name="map_warp_tunnel">WARP tunnel</string>
+    <string name="map_origin_you">You</string>
 </resources>

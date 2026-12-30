@@ -7,6 +7,7 @@ import { ago, bytes, duration, speed } from '../format'
 import { cn } from '@/lib/utils'
 import { t } from '@/i18n'
 import { ConnectButton } from '@/components/ConnectButton'
+import { OryvexRouteMap } from '@/components/OryvexRouteMap'
 import { AppsTable, busiestApps } from '@/components/AppsTable'
 import { AppIcon, FirefoxMark, countryName, Flag, LatencyPill, RoundFlag, StatusDot, WarpMark, warpLocation } from '@/components/common'
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/misc'
@@ -272,6 +273,15 @@ export function Home({ state, status, stats, run, go }: PageProps) {
             </div>
           </div>
         </section>
+        <OryvexRouteMap
+          connected={running}
+          connecting={status.state === 'starting'}
+          exitCountry={running ? status.exit?.countryCode : undefined}
+          exitCity={running ? status.exit?.city : undefined}
+          delayMs={running ? status.health?.server?.latency : undefined}
+          isWarp={viaWarp}
+          isMultiHop={(status.hops?.length ?? 0) > 1}
+        />
 
         {status.state === 'stopped' && status.error && <ConnectError error={status.error} firefox={state.servers.some((s) => s.firefox)} onRetry={() => run(() => api.connect())} onEmergency={server?.protocol === 'emergency' ? undefined : () => run(startEmergency)} onLogs={() => go('logs')} onNames={() => go('tools')} />}
 

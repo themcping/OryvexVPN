@@ -578,6 +578,9 @@
     <string name="remote_share_off_summary">已关闭 · 点击与其他设备共享 VPN</string>
     <string name="nav_share">共享</string>
     <string name="cf_scanner_title">WARP 节点自动扫描器</string>
+    <string name="cf_mode_warp">WARP 节点</string>
+    <string name="cf_mode_cdn">Cloudflare 优选 IP</string>
+    <string name="adv_network_section">高级网络与抗 DPI</string>
     <string name="cf_scanner_stop">停止扫描</string>
     <string name="cf_scanner_start">自动扫描并应用最快节点</string>
     <string name="cf_scanner_progress">已测试：%1$s / %2$s · 已发现：%3$s</string>
@@ -648,4 +651,11 @@
     <string name="mirror_last_sync">上次同步：%1$s</string>
     <string name="mirror_sync_failed">Mirror 同步失败：%1$s</string>
     <string name="mirror_save">保存</string>
+    <string name="map_live_route">实时路由</string>
+    <string name="map_ready">待机</string>
+    <string name="map_connecting">正在路由…</string>
+    <string name="map_direct_tunnel">直连隧道</string>
+    <string name="map_multihop_tunnel">多跳路由</string>
+    <string name="map_warp_tunnel">WARP 隧道</string>
+    <string name="map_origin_you">本机</string>
 </resources>

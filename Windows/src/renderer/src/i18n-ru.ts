@@ -1265,4 +1265,10 @@ export const ru: Record<string, string> = {
   'Last synced': 'Последняя синхронизация',
   'Mirror sync failed': 'Ошибка синхронизации Mirror',
   'Fetches the latest Mirror manifest, Psiphon countries, WARP endpoints, SNI list, and Tor bridges.': 'Загружает последний манифест Mirror, страны Psiphon, эндпоинты WARP, список SNI и мосты Tor.',
+  'Live route': 'Живой маршрут',
+  'Standby': 'Ожидание',
+  'Routing…': 'Маршрутизация…',
+  'Direct tunnel': 'Прямой туннель',
+  'Multi-hop': 'Мультихоп',
+  'WARP tunnel': 'Туннель WARP',
 }

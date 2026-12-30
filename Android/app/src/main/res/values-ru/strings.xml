@@ -578,6 +578,9 @@
     <string name="remote_share_off_summary">Выкл. · нажмите, чтобы поделиться VPN с другими устройствами</string>
     <string name="nav_share">Доступ</string>
     <string name="cf_scanner_title">Автосканер точек WARP</string>
+    <string name="cf_mode_warp">Точка WARP</string>
+    <string name="cf_mode_cdn">Чистый IP Cloudflare</string>
+    <string name="adv_network_section">Расширенная сеть и Anti-DPI</string>
     <string name="cf_scanner_stop">Остановить скан</string>
     <string name="cf_scanner_start">Автоскан и выбор лучшего</string>
     <string name="cf_scanner_progress">Проверено: %1$s / %2$s · Найдено: %3$s</string>
@@ -648,4 +651,11 @@
     <string name="mirror_last_sync">Последняя синхронизация: %1$s</string>
     <string name="mirror_sync_failed">Ошибка синхронизации Mirror: %1$s</string>
     <string name="mirror_save">Сохранить</string>
+    <string name="map_live_route">Живой маршрут</string>
+    <string name="map_ready">Ожидание</string>
+    <string name="map_connecting">Маршрутизация…</string>
+    <string name="map_direct_tunnel">Прямой туннель</string>
+    <string name="map_multihop_tunnel">Мультихоп</string>
+    <string name="map_warp_tunnel">Туннель WARP</string>
+    <string name="map_origin_you">Вы</string>
 </resources>

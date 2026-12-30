@@ -36,14 +36,23 @@ var page string
 //go:embed ui/fonts/Geist-Variable.woff2
 var geist []byte
 
-//go:embed ui/fonts/Vazirmatn-Regular.ttf
+//go:embed ui/fonts/GeistMono-Variable.woff2
+var geistMono []byte
+
+//go:embed ui/fonts/Vazirmatn-Regular.woff2
 var vazirRegular []byte
 
-//go:embed ui/fonts/Vazirmatn-Bold.ttf
+//go:embed ui/fonts/Vazirmatn-Medium.woff2
+var vazirMedium []byte
+
+//go:embed ui/fonts/Vazirmatn-SemiBold.woff2
+var vazirSemiBold []byte
+
+//go:embed ui/fonts/Vazirmatn-Bold.woff2
 var vazirBold []byte
 
 // The window's size in the page's pixels; scaled to the screen.
-const width, height = 440, 600
+const width, height = 472, 608
 
 const (
 	// Asks a new copy of Bridge Setup to try WebView2 with a folder outside %TEMP%.
@@ -197,8 +206,11 @@ func html() string {
 	}
 	return strings.NewReplacer(
 		"{{GEIST}}", data(geist, "font/woff2"),
-		"{{VAZIR_REGULAR}}", data(vazirRegular, "font/ttf"),
-		"{{VAZIR_BOLD}}", data(vazirBold, "font/ttf"),
+		"{{GEIST_MONO}}", data(geistMono, "font/woff2"),
+		"{{VAZIR_REGULAR}}", data(vazirRegular, "font/woff2"),
+		"{{VAZIR_MEDIUM}}", data(vazirMedium, "font/woff2"),
+		"{{VAZIR_SEMIBOLD}}", data(vazirSemiBold, "font/woff2"),
+		"{{VAZIR_BOLD}}", data(vazirBold, "font/woff2"),
 	).Replace(page)
 }
 

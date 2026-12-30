@@ -68,3 +68,52 @@ export async function lookupExit(probePort: number): Promise<ExitLocation | unde
   }
   return undefined
 }
+
+import { lookup as dnsLookup } from 'node:dns/promises'
+import { isIP } from 'node:net'
+
+const hostCountryCache = new Map<string, string>()
+
+/**
+ * Resolves a server host/IP to its 2-letter ISO country code over HTTPS with IP caching.
+ * Mirrors Android Net.lookupHostCountry() so flags appear progressively while scanning.
+ */
+export async function lookupHostCountry(host: string, timeoutMs = 3500): Promise<string | undefined> {
+  const clean = host.trim().replace(/^\[|\]$/g, '')
+  if (!clean) return undefined
+  let ip = clean
+  if (!isIP(ip)) {
+    try {
+      ip = (await dnsLookup(clean)).address
+    } catch {
+      return undefined
+    }
+  }
+  if (/^(10\.|127\.|192\.168\.|169\.254\.|::1$)/.test(ip)) return undefined
+  if (hostCountryCache.has(ip)) return hostCountryCache.get(ip) || undefined
+
+  const valid = (raw: unknown): string | undefined => {
+    if (typeof raw !== 'string') return undefined
+    const cc = raw.trim().toUpperCase()
+    return /^[A-Z]{2}$/.test(cc) && cc !== 'IR' && cc !== 'XX' && cc !== 'T1' ? cc : undefined
+  }
+  const endpoints: { url: string; text?: boolean; parse: (data: any) => string | undefined }[] = [
+    { url: `https://api.country.is/${ip}`, parse: (j) => valid(j?.country) },
+    { url: `https://ipwho.is/${ip}`, parse: (j) => (j?.success ? valid(j?.country_code) : undefined) },
+    { url: `https://ipinfo.io/${ip}/country`, text: true, parse: (t: string) => valid(t) }
+  ]
+  for (const ep of endpoints) {
+    try {
+      const res = await withTimeout(fetch(ep.url, { headers: { 'User-Agent': 'OryvexVPN' } }), timeoutMs)
+      if (!res.ok) continue
+      const cc = ep.parse(ep.text ? await res.text() : await res.json())
+      if (cc) {
+        hostCountryCache.set(ip, cc)
+        return cc
+      }
+    } catch {
+      // try next GeoIP provider
+    }
+  }
+  return undefined
+}

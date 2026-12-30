@@ -358,6 +358,15 @@ class Store(context: Context) {
         servers = servers.map { s -> delays[s.id]?.let { s.copy(delay = it) } ?: s }
     }
 
+    @Synchronized
+    fun setCountries(countries: Map<String, String>) {
+        if (countries.isEmpty()) return
+        servers = servers.map { s ->
+            val cc = countries[s.id]?.trim()?.uppercase()?.takeIf { it.length == 2 && it != "IR" && it != "XX" && it != "T1" }
+            if (cc != null && s.country != cc) s.copy(country = cc) else s
+        }
+    }
+
     /** Subscriptions saved before 0.4.2 still list their traffic-and-days configs as servers. */
     private fun dropInfoConfigs() {
         val all = servers

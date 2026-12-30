@@ -6,8 +6,8 @@ import type { ButtonStyle } from '../../../shared/types'
 export type ConnectState = 'off' | 'busy' | 'on'
 
 /**
- * OryvexVPN flat Shield Power Control — dynamically adapts to ALL 20 OryvexVPN themes.
- * Flat Slate-Dark surfaces, solid theme primary/emerald accents, zero gradients, zero neon glow.
+ * OryvexVPN Circular Orbital Power Core — dynamically adapts to ALL 20 OryvexVPN themes.
+ * Clean matte Slate-Dark concentric rings, solid theme primary / emerald accents, zero neon glow.
  */
 export function ConnectButton({ look = 'dashboard', ...props }: { look?: ButtonStyle; state: ConnectState; label: string; disabled: boolean; onClick: () => void }) {
   return look === 'classic' ? <ShieldTileButton {...props} /> : <CommandPowerButton {...props} />
@@ -17,72 +17,88 @@ function CommandPowerButton({ state, label, disabled, onClick }: { state: Connec
   const on = state === 'on'
   const busy = state === 'busy'
   return (
-    <div
-      className={cn(
-        'relative flex shrink-0 items-center justify-center rounded-[28px] border p-2.5 transition-colors duration-200',
-        on
-          ? 'border-[#10B981]/50 bg-[#0B1720]'
-          : busy
-            ? 'border-primary/60 bg-[#0F172A]'
-            : 'border-border bg-background'
-      )}
-    >
-      <button
-        onClick={onClick}
-        disabled={disabled}
-        aria-label={on ? t('Disconnect') : busy ? label : t('Connect')}
-        aria-pressed={on}
+    <div className="flex shrink-0 flex-col items-center gap-3">
+      <div
         className={cn(
-          'group relative flex h-40 w-44 cursor-pointer flex-col items-center justify-center gap-3 rounded-[22px] border outline-none transition-all duration-200',
-          'focus-visible:ring-2 focus-visible:ring-ring active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-50',
+          'relative flex size-44 items-center justify-center rounded-full border-2 p-3 transition-all duration-200',
           on
-            ? 'border-[#10B981] bg-[#10B981] text-white'
+            ? 'border-[#10B981]/60 bg-[#0B1720]'
             : busy
-              ? 'border-primary bg-muted text-brand'
-              : 'border-border bg-card text-foreground hover:border-primary hover:bg-muted'
+              ? 'border-primary/70 bg-[#0F172A]'
+              : 'border-border bg-background hover:border-primary/50'
+        )}
+      >
+        {busy && (
+          <svg className="pointer-events-none absolute inset-0 size-full animate-spin" viewBox="0 0 176 176">
+            <circle
+              cx="88"
+              cy="88"
+              r="85"
+              fill="none"
+              stroke="currentColor"
+              strokeWidth="3"
+              strokeLinecap="round"
+              strokeDasharray="110 430"
+              className="text-primary"
+            />
+          </svg>
+        )}
+        <button
+          onClick={onClick}
+          disabled={disabled}
+          aria-label={on ? t('Disconnect') : busy ? label : t('Connect')}
+          aria-pressed={on}
+          className={cn(
+            'group relative flex size-full cursor-pointer flex-col items-center justify-center gap-2 rounded-full border outline-none transition-all duration-200',
+            'focus-visible:ring-2 focus-visible:ring-ring active:scale-[0.96] disabled:cursor-not-allowed disabled:opacity-50',
+            on
+              ? 'border-[#10B981] bg-[#10B981] text-white'
+              : busy
+                ? 'border-primary/60 bg-card text-brand'
+                : 'border-border bg-card text-foreground hover:border-primary hover:bg-muted'
+          )}
+        >
+          <div
+            className={cn(
+              'flex size-14 items-center justify-center rounded-full transition-colors duration-200',
+              on
+                ? 'bg-white/20 text-white'
+                : busy
+                  ? 'bg-primary/20 text-brand'
+                  : 'bg-primary text-white group-hover:opacity-90'
+            )}
+          >
+            {busy ? (
+              <Loader2 className="size-7 animate-spin" strokeWidth={2.25} />
+            ) : on ? (
+              <ShieldCheck className="size-8" strokeWidth={2.1} />
+            ) : (
+              <Power className="size-7" strokeWidth={2.25} />
+            )}
+          </div>
+          <span className="text-xs font-bold tracking-tight">{label}</span>
+        </button>
+      </div>
+
+      <span
+        aria-hidden
+        className={cn(
+          'flex items-center gap-1.5 rounded-full border px-3 py-1 text-[10.5px] font-semibold tracking-wider uppercase',
+          on
+            ? 'border-[#10B981]/40 bg-[#10B981]/15 text-[#34D399]'
+            : busy
+              ? 'border-primary/40 bg-primary/15 text-brand'
+              : 'border-border bg-card text-muted-foreground'
         )}
       >
         <span
-          aria-hidden
           className={cn(
-            'flex items-center gap-1.5 rounded-full px-2.5 py-0.5 text-[10px] font-semibold tracking-wider uppercase',
-            on
-              ? 'bg-white/20 text-white'
-              : busy
-                ? 'bg-primary/20 text-brand'
-                : 'bg-secondary text-muted-foreground'
+            'size-1.5 rounded-full',
+            on ? 'bg-[#34D399]' : busy ? 'animate-pulse bg-brand' : 'bg-muted-foreground'
           )}
-        >
-          <span
-            className={cn(
-              'size-1.5 rounded-full',
-              on ? 'bg-white' : busy ? 'animate-pulse bg-brand' : 'bg-muted-foreground'
-            )}
-          />
-          {on ? t('Protected') : busy ? t('Connecting') : t('Ready')}
-        </span>
-
-        <div
-          className={cn(
-            'flex size-14 items-center justify-center rounded-2xl transition-colors duration-200',
-            on
-              ? 'bg-white/15 text-white'
-              : busy
-                ? 'bg-primary/20 text-brand'
-                : 'bg-primary text-white group-hover:opacity-90'
-          )}
-        >
-          {busy ? (
-            <Loader2 className="size-7 animate-spin" strokeWidth={2.25} />
-          ) : on ? (
-            <ShieldCheck className="size-8" strokeWidth={2.1} />
-          ) : (
-            <Power className="size-7" strokeWidth={2.25} />
-          )}
-        </div>
-
-        <span className="text-xs font-semibold tracking-tight">{label}</span>
-      </button>
+        />
+        {on ? t('Protected') : busy ? t('Connecting') : t('Ready')}
+      </span>
     </div>
   )
 }
@@ -97,8 +113,8 @@ function ShieldTileButton({ state, label, disabled, onClick }: { state: ConnectS
       aria-label={on ? t('Disconnect') : busy ? label : t('Connect')}
       aria-pressed={on}
       className={cn(
-        'group relative flex h-40 w-44 cursor-pointer flex-col items-center justify-center gap-3 rounded-3xl border-2 outline-none transition-all duration-200',
-        'focus-visible:ring-2 focus-visible:ring-ring active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-50',
+        'group relative flex size-44 cursor-pointer flex-col items-center justify-center gap-3 rounded-full border-2 outline-none transition-all duration-200',
+        'focus-visible:ring-2 focus-visible:ring-ring active:scale-[0.96] disabled:cursor-not-allowed disabled:opacity-50',
         on
           ? 'border-primary bg-primary text-white'
           : busy

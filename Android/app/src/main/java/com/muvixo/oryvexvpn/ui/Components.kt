@@ -383,94 +383,170 @@ fun ConnectKey(
     val busy = state == KeyState.Busy
     val interaction = remember { MutableInteractionSource() }
     val pressed by interaction.collectIsPressedAsState()
-    val outerShape = androidx.compose.foundation.shape.RoundedCornerShape((34 * k).dp)
-    val innerShape = androidx.compose.foundation.shape.RoundedCornerShape((26 * k).dp)
+    val emerald = Color(0xFF10B981)
+    val emeraldHi = Color(0xFF34D399)
     val statusColor = when {
-        on -> Color(0xFF10B981)
-        busy -> Oryvex.primary
-        else -> Color(0xFF64748B)
+        on -> emeraldHi
+        busy -> Oryvex.brand
+        else -> Oryvex.mutedForeground
     }
-    Box(
-        modifier
-            .size(side)
-            .clip(outerShape)
-            .background(if (on) Color(0xFF0B1720) else Color(0xFF0B0F17))
-            .border(1.5.dp, if (on) Color(0xFF10B981).copy(alpha = 0.5f) else if (busy) Oryvex.primary.copy(alpha = 0.6f) else Color(0xFF1E293B), outerShape)
-            .padding((12 * k).dp),
-        contentAlignment = Alignment.Center,
+    Column(
+        modifier = modifier,
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.spacedBy((12 * k).dp),
     ) {
-        if (busy) {
-            val arc by rememberInfiniteTransition(label = "key").animateFloat(0f, 360f, infiniteRepeatable(tween(1200, easing = androidx.compose.animation.core.LinearEasing)), label = "arc")
-            androidx.compose.foundation.Canvas(Modifier.fillMaxSize()) {
-                val w = 2.dp.toPx()
-                drawArc(
-                    Oryvex.primary,
-                    startAngle = arc,
-                    sweepAngle = 80f,
-                    useCenter = false,
-                    topLeft = Offset(w / 2, w / 2),
-                    size = androidx.compose.ui.geometry.Size(size.width - w, size.height - w),
-                    style = androidx.compose.ui.graphics.drawscope.Stroke(width = w, cap = androidx.compose.ui.graphics.StrokeCap.Round),
-                )
-            }
-        }
-        Column(
+        Box(
             Modifier
-                .fillMaxSize()
-                .scale(if (pressed) 0.97f else 1f)
-                .clip(innerShape)
+                .size(side)
+                .clip(CircleShape)
                 .background(
                     when {
-                        on -> Color(0xFF10B981)
-                        busy -> Color(0xFF162033)
-                        else -> Color(0xFF111827)
+                        on -> Color(0xFF0B1720)
+                        busy -> Color(0xFF0F172A)
+                        else -> Oryvex.background
                     },
                 )
-                .border(1.dp, if (on) Color(0xFF10B981) else if (busy) Oryvex.primary else Color(0xFF1E293B), innerShape)
-                .clickable(interactionSource = interaction, indication = null, enabled = enabled, onClick = onClick)
-                .alpha(if (enabled) 1f else 0.5f)
-                .padding((12 * k).dp),
-            horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.Center,
-        ) {
-            // Flat status pill
-            Row(
-                Modifier
-                    .clip(CircleShape)
-                    .background(if (on) Color.White.copy(alpha = 0.2f) else Color(0xFF1E293B))
-                    .padding(horizontal = (10 * k).dp, vertical = (3 * k).dp),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy((5 * k).dp),
-            ) {
-                Box(Modifier.size((6 * k).dp).clip(CircleShape).background(if (on) Color.White else statusColor))
-                Text(
-                    text = if (on) (if (com.muvixo.oryvexvpn.PersianDigits.isPersian()) "متصل" else "PROTECTED") else if (busy) (if (com.muvixo.oryvexvpn.PersianDigits.isPersian()) "در حال اتصال" else "CONNECTING") else (if (com.muvixo.oryvexvpn.PersianDigits.isPersian()) "آماده" else "READY"),
-                    style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold, fontSize = (10 * k).sp),
-                    color = if (on) Color.White else Color(0xFF94A3B8),
-                    maxLines = 1,
+                .border(
+                    width = 2.dp,
+                    color = when {
+                        on -> emerald.copy(alpha = 0.6f)
+                        busy -> Oryvex.primary.copy(alpha = 0.7f)
+                        else -> Oryvex.border
+                    },
+                    shape = CircleShape,
                 )
+                .padding((12 * k).dp),
+            contentAlignment = Alignment.Center,
+        ) {
+            if (busy) {
+                val arc by rememberInfiniteTransition(label = "key").animateFloat(
+                    0f,
+                    360f,
+                    infiniteRepeatable(tween(1150, easing = androidx.compose.animation.core.LinearEasing)),
+                    label = "arc",
+                )
+                androidx.compose.foundation.Canvas(Modifier.fillMaxSize()) {
+                    val w = 3.dp.toPx()
+                    drawArc(
+                        Oryvex.primary,
+                        startAngle = arc,
+                        sweepAngle = 95f,
+                        useCenter = false,
+                        topLeft = Offset(w / 2, w / 2),
+                        size = Size(size.width - w, size.height - w),
+                        style = androidx.compose.ui.graphics.drawscope.Stroke(
+                            width = w,
+                            cap = androidx.compose.ui.graphics.StrokeCap.Round,
+                        ),
+                    )
+                }
             }
-            Spacer(Modifier.height((12 * k).dp))
-            Box(
+            Column(
                 Modifier
-                    .size((58 * k).dp)
-                    .clip(androidx.compose.foundation.shape.RoundedCornerShape((18 * k).dp))
-                    .background(if (on) Color.White.copy(alpha = 0.16f) else if (busy) Oryvex.primary.copy(alpha = 0.2f) else Oryvex.primary),
-                contentAlignment = Alignment.Center,
+                    .fillMaxSize()
+                    .scale(if (pressed) 0.96f else 1f)
+                    .clip(CircleShape)
+                    .background(
+                        when {
+                            on -> emerald
+                            busy -> Oryvex.card
+                            else -> Oryvex.card
+                        },
+                    )
+                    .border(
+                        width = 1.dp,
+                        color = when {
+                            on -> emerald
+                            busy -> Oryvex.primary.copy(alpha = 0.65f)
+                            else -> Oryvex.border
+                        },
+                        shape = CircleShape,
+                    )
+                    .clickable(interactionSource = interaction, indication = null, enabled = enabled, onClick = onClick)
+                    .alpha(if (enabled) 1f else 0.5f)
+                    .padding((12 * k).dp),
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.Center,
             ) {
-                Icon(icon, contentDescription, Modifier.size((32 * k).dp), tint = if (busy) Oryvex.brand else Color.White)
+                Box(
+                    Modifier
+                        .size((64 * k).dp)
+                        .clip(CircleShape)
+                        .background(
+                            when {
+                                on -> Color.White.copy(alpha = 0.2f)
+                                busy -> Oryvex.primary.copy(alpha = 0.2f)
+                                else -> Oryvex.primary
+                            },
+                        ),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Icon(
+                        icon,
+                        contentDescription,
+                        Modifier.size((34 * k).dp),
+                        tint = if (busy) Oryvex.brand else Color.White,
+                    )
+                }
+                Spacer(Modifier.height((10 * k).dp))
+                Text(
+                    label,
+                    style = MaterialTheme.typography.labelMedium.copy(
+                        fontWeight = FontWeight.Bold,
+                        fontSize = (14.5f * k).sp,
+                        lineHeight = (18 * k).sp,
+                    ),
+                    color = when {
+                        on -> Color.White
+                        busy -> Oryvex.brand
+                        else -> Oryvex.foreground
+                    },
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+                if (note != null) {
+                    Spacer(Modifier.height((3 * k).dp))
+                    KeyNote(note, k, if (on) Color.White.copy(alpha = 0.9f) else Oryvex.mutedForeground)
+                }
             }
-            Spacer(Modifier.height((10 * k).dp))
+        }
+        Row(
+            Modifier
+                .clip(CircleShape)
+                .background(
+                    when {
+                        on -> emerald.copy(alpha = 0.15f)
+                        busy -> Oryvex.primary.copy(alpha = 0.15f)
+                        else -> Oryvex.card
+                    },
+                )
+                .border(
+                    width = 1.dp,
+                    color = when {
+                        on -> emerald.copy(alpha = 0.4f)
+                        busy -> Oryvex.primary.copy(alpha = 0.4f)
+                        else -> Oryvex.border
+                    },
+                    shape = CircleShape,
+                )
+                .padding(horizontal = (12 * k).dp, vertical = (4 * k).dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy((6 * k).dp),
+        ) {
+            Box(Modifier.size((6 * k).dp).clip(CircleShape).background(statusColor))
             Text(
-                label,
-                style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.SemiBold, fontSize = (15 * k).sp, lineHeight = (19 * k).sp),
-                color = if (on) Color.White else if (busy) Oryvex.brand else Color(0xFFF1F5F9),
+                text = when {
+                    on -> if (com.muvixo.oryvexvpn.PersianDigits.isPersian()) "متصل و ایمن" else "PROTECTED"
+                    busy -> if (com.muvixo.oryvexvpn.PersianDigits.isPersian()) "در حال اتصال" else "CONNECTING"
+                    else -> if (com.muvixo.oryvexvpn.PersianDigits.isPersian()) "آماده اتصال" else "READY"
+                },
+                style = MaterialTheme.typography.labelSmall.copy(
+                    fontWeight = FontWeight.SemiBold,
+                    fontSize = (10.5f * k).sp,
+                ),
+                color = statusColor,
                 maxLines = 1,
             )
-            if (note != null) {
-                Spacer(Modifier.height((3 * k).dp))
-                KeyNote(note, k, if (on) Color.White.copy(alpha = 0.9f) else Oryvex.mutedForeground)
-            }
         }
     }
 }

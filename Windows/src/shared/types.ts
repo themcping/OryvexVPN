@@ -19,6 +19,8 @@ export interface ServerProfile {
   subscriptionId?: string
   /** Last measured latency in ms; -1 means the test failed, undefined means never tested. */
   latency?: number
+  /** Resolved 2-letter ISO country code (populated progressively during scan/ping). */
+  country?: string
   /**
    * Which core talks to this server. "xray" is chosen automatically for configs only
    * Xray understands (xhttp, VLESS Encryption...); the user can also switch manually.

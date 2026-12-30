@@ -88,7 +88,7 @@ fun HomeScreen(model: AppModel, onConnect: () -> Unit, onOpenServers: () -> Unit
     }
     BoxWithConstraints(Modifier.fillMaxSize().padding(horizontal = 16.dp)) {
         // The map gives way first on a short phone, so the key and the numbers keep their room.
-        val mapHeight = (maxHeight - 48.dp - 170.dp - 118.dp - (if (model.waySelected) 128.dp else 72.dp) - 34.dp).coerceIn(0.dp, 128.dp).let { if (it < 48.dp) 0.dp else it }
+        val mapHeight = (maxHeight - 48.dp - 168.dp - 116.dp - (if (model.waySelected) 126.dp else 72.dp) - 30.dp).coerceIn(0.dp, 140.dp).let { if (it < 64.dp) 0.dp else it }
         Column(Modifier.fillMaxSize()) {
             AppHeader("OryvexVPN", { LogoTile() }) {
                 HeaderAction(Icons.Plus, stringResource(R.string.add_servers), onAdd)
@@ -211,6 +211,19 @@ private fun ConnectionCard(model: AppModel, canConnect: Boolean, mapHeight: Dp) 
                     Text(stringResource(R.string.exit_finding), style = MaterialTheme.typography.bodyMedium, color = Oryvex.mutedForeground, modifier = Modifier.weight(1f))
                 }
             }
+        }
+        if (mapHeight > 0.dp && error == null) {
+            HorizontalDivider(color = Oryvex.border)
+            OryvexRouteMap(
+                connected = running,
+                connecting = status == VpnState.Status.Starting,
+                exitCountry = health.country,
+                exitCity = health.city,
+                delayMs = health.delay.takeIf { it > 0 },
+                isWarp = model.throughWarp,
+                isMultiHop = model.pro && model.waySelected,
+                height = mapHeight,
+            )
         }
         HorizontalDivider(color = Oryvex.border)
         Meters(model, running)

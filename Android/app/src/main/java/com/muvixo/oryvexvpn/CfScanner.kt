@@ -7,7 +7,6 @@ import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.sync.Semaphore
 import kotlinx.coroutines.sync.withPermit
 import kotlinx.coroutines.withContext
-import org.json.JSONObject
 import java.net.DatagramPacket
 import java.net.DatagramSocket
 import java.net.InetAddress
@@ -15,6 +14,7 @@ import java.net.InetSocketAddress
 import java.net.Socket
 import java.util.concurrent.atomic.AtomicBoolean
 import java.util.concurrent.atomic.AtomicInteger
+import java.util.concurrent.atomic.AtomicLong
 import kotlin.math.abs
 import kotlin.random.Random
 
@@ -34,7 +34,7 @@ data class CfScanProgress(
     val results: List<CfScanItem> = emptyList(),
 )
 
-/** Concurrent Cloudflare CDN & WARP Clean IP Scanner with UDP+TCP edge probing. */
+/** Concurrent Cloudflare CDN & WARP Clean IP Scanner with non-blocking IO & Main-thread progress dispatch. */
 object CfScanner {
     private val stopFlag = AtomicBoolean(false)
 
@@ -45,7 +45,7 @@ object CfScanner {
     )
     private val CURATED_WARP = listOf(
         "162.159.192.0/24", "162.159.193.0/24", "162.159.195.0/24", "162.159.198.0/24",
-        "188.114.96.0/24", "188.114.97.0/24", "188.114.98.0/24", "188.114.99.0/24",
+        "162.159.199.0/24", "188.114.96.0/24", "188.114.97.0/24", "188.114.98.0/24",
     )
 
     // RFC 5389 STUN Binding Request (20 bytes)
@@ -115,42 +115,37 @@ object CfScanner {
 
     private fun probeEndpoint(ip: String, port: Int, mode: String, timeoutMs: Int): Int? {
         if (mode == "warp") {
-            probeUdp(ip, port, timeoutMs.coerceAtMost(900))?.let { return it }
-            return probeTcp(ip, 443, timeoutMs)
+            // Try TCP 443 first (fast MASQUE H2 probe) then UDP 2408/4500
+            probeTcp(ip, 443, timeoutMs.coerceAtMost(1100))?.let { return it }
+            return probeUdp(ip, port, timeoutMs.coerceAtMost(850))
         }
         return probeTcp(ip, port, timeoutMs)
     }
 
     suspend fun scan(
         mode: String = "warp",
-        port: Int = if (mode == "warp") 2408 else 443,
-        maxIps: Int = 50,
-        concurrency: Int = 12,
-        timeoutMs: Int = 2000,
+        port: Int = if (mode == "warp") 443 else 443,
+        maxIps: Int = 36,
+        concurrency: Int = 8,
+        timeoutMs: Int = 1200,
         onProgress: (CfScanProgress) -> Unit,
     ): List<CfScanItem> = withContext(Dispatchers.IO) {
         stopFlag.set(false)
-        val baseCidrs = if (mode == "warp") CURATED_WARP else CURATED_CDN
-        val cidrs = try {
-            val json = JSONObject(MirrorClient.fetchText("cloudflare-ip-ranges.json", 6000))
-            val key = if (mode == "warp") "warp_cidrs" else "ipv4_cidrs"
-            val arr = json.optJSONArray(key)
-            if (arr != null && arr.length() > 0) {
-                (baseCidrs + (0 until arr.length()).map { arr.getString(it) }).distinct()
-            } else baseCidrs
-        } catch (_: Exception) {
-            baseCidrs
-        }
-
+        val cidrs = if (mode == "warp") CURATED_WARP else CURATED_CDN
         val perCidr = (maxIps / cidrs.size.coerceIn(1, 16)).coerceAtLeast(3)
         val candidates = cidrs.flatMap { sampleCidr(it, perCidr) }.distinct().take(maxIps)
         val tested = AtomicInteger(0)
+        val lastEmit = AtomicLong(0L)
         val results = mutableListOf<CfScanItem>()
         val sem = Semaphore(concurrency)
 
+        withContext(Dispatchers.Main.immediate) {
+            onProgress(CfScanProgress(running = true, tested = 0, total = candidates.size, results = emptyList()))
+        }
+
         coroutineScope {
             candidates.map { ip ->
-                async {
+                async(Dispatchers.IO) {
                     if (stopFlag.get()) return@async
                     sem.withPermit {
                         if (stopFlag.get()) return@withPermit
@@ -167,16 +162,24 @@ object CfScanner {
                                 results.add(CfScanItem(ip, port, avg, jitter, loss, mode))
                                 results.sortWith(compareBy<CfScanItem> { it.lossPct }.thenBy { it.rttMs })
                             }
-                            results.take(25)
+                            results.take(20)
                         }
-                        onProgress(CfScanProgress(running = true, tested = done, total = candidates.size, results = snapshot))
+                        val now = System.currentTimeMillis()
+                        if (done == candidates.size || now - lastEmit.get() >= 150L) {
+                            lastEmit.set(now)
+                            withContext(Dispatchers.Main.immediate) {
+                                onProgress(CfScanProgress(running = true, tested = done, total = candidates.size, results = snapshot))
+                            }
+                        }
                     }
                 }
             }.awaitAll()
         }
 
-        val finalList = synchronized(results) { results.take(25) }
-        onProgress(CfScanProgress(running = false, tested = tested.get(), total = candidates.size, results = finalList))
+        val finalList = synchronized(results) { results.take(20) }
+        withContext(Dispatchers.Main.immediate) {
+            onProgress(CfScanProgress(running = false, tested = tested.get(), total = candidates.size, results = finalList))
+        }
         finalList
     }
 
@@ -186,9 +189,9 @@ object CfScanner {
      */
     fun quickScanSync(
         mode: String = "warp",
-        port: Int = if (mode == "warp") 2408 else 443,
+        port: Int = 443,
         maxIps: Int = 18,
-        timeoutMs: Int = 1300,
+        timeoutMs: Int = 1100,
     ): CfScanItem? = runCatching {
         val baseCidrs = if (mode == "warp") CURATED_WARP else CURATED_CDN
         val perCidr = (maxIps / baseCidrs.size.coerceAtLeast(1)).coerceAtLeast(2)

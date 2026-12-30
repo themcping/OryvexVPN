@@ -273,7 +273,7 @@ const WARP_HANDOFF_STANDIN_MS = 30_000
 /** Once HTTP/2 works, how long Auto still waits for HTTP/3 (about twice as fast). */
 const WARP_PREFER_H3_MS = 5_000
 /** How long a tunnel that just opened gets for its first answers (see Core.proven). */
-const WARP_PROOF_MS = 10_000
+const WARP_PROOF_MS = 15_000
 /** How long a gateway that held a tunnel's traffic is left alone. */
 const WARP_CHOKED_MS = 10 * 60_000
 /** How long the ways known to work here go before the others start beside them. */
@@ -2383,11 +2383,19 @@ export class Core extends EventEmitter {
     if (!cancelled()) {
       this.log('Free WARP: primary endpoint unhealthy/timed out; running automatic background endpoint scan')
       const autoScanner = new CloudflareScanner()
-      const scanned = await autoScanner.quickFallbackScan('warp', 2408)
+      const scanned = await autoScanner.quickFallbackScan('warp', 443)
       if (scanned && !cancelled()) {
-        this.log(`Free WARP: automatic fallback scanner found healthy edge ${scanned.ip}:${scanned.port} (${scanned.rttMs} ms); retrying direct WARP`)
-        const retried = await own()
-        if (retried) return retried
+        const scannedPeer = `${scanned.ip}:${scanned.port}`
+        this.log(`Free WARP: automatic fallback scanner found healthy edge ${scannedPeer} (${scanned.rttMs} ms); retrying direct WARP`)
+        const scannedServer: ServerProfile = { ...server, warp: { ...(server.warp ?? { method: 'auto' as const }), method: server.warp?.method ?? 'auto', peer: scannedPeer } }
+        try {
+          const tunnel = await this.viaWarpAlone(scannedServer, gen)
+          if (this.wonWarp?.proven || (await this.carries(this.wonWarp?.port, 'WARP'))) return tunnel
+          await this.dropWonWarp()
+        } catch (e) {
+          if (e instanceof Cancelled) throw e
+          this.log(`Free WARP: scanned edge ${scannedPeer} did not carry traffic (${e instanceof Error ? e.message : e})`, 'warn')
+        }
       }
     }
     const won = await this.openRelayed({ kind: 'warp', location: fastest ? undefined : 'IR' }, cancelled, ['none'])
@@ -2562,13 +2570,35 @@ export class Core extends EventEmitter {
       })
       this.checkCancelled(gen)
     }
-    if (!winner && peer && methods.length === 1) {
-      this.log(`Free WARP: connecting with ${warpLabel(methods[0])} on the saved gateway ${peer}`)
-      this.progress('Connecting to the saved WARP config')
-      winner = await this.launchWarp(methods[0], await freePort(), { peer, timeoutMs: WARP_PEER_MS, account }).catch((e) => {
+    if (!winner && peer) {
+      const peerMethods = methods.length === 1 ? methods : methods.filter((m) => m === 'h2' || m === 'h3' || m === 'h2-fragment').slice(0, 3)
+      const tryMethods = peerMethods.length ? peerMethods : [methods[0]]
+      this.log(`Free WARP: trying endpoint ${peer} (${tryMethods.map(warpLabel).join(', ')})`)
+      this.progress('Connecting to WARP endpoint')
+      const peerPorts = await Promise.all(tryMethods.map(() => freePort()))
+      const peerWon: WarpWinner[] = []
+      const tryPeer = async (): Promise<WarpWinner> => {
+        if (tryMethods.length === 1) {
+          return this.launchWarp(tryMethods[0], peerPorts[0], { peer, timeoutMs: WARP_PEER_MS, account })
+        }
+        return Promise.any(
+          tryMethods.map((m, idx) =>
+            this.launchWarp(m, peerPorts[idx], { peer, timeoutMs: WARP_PEER_MS, account }).then((w) => {
+              peerWon.push(w)
+              return w
+            })
+          )
+        ).then(async (first) => {
+          for (const extra of peerWon) {
+            if (extra !== first) { this.warpChildren.delete(extra.child); await killProcess(extra.child).catch(() => {}) }
+          }
+          return first
+        })
+      }
+      winner = await tryPeer().catch((e) => {
         this.checkCancelled(gen)
-        this.log(`Free WARP: the saved gateway didn't answer (${e instanceof Error ? e.message : e}); scanning for another`, 'warn')
-        this.progress("The saved config didn't answer; looking for another way")
+        this.log(`Free WARP: endpoint ${peer} didn't answer (${e instanceof Error ? e.message : e}); scanning for another`, 'warn')
+        this.progress("The endpoint didn't answer; looking for another way")
         return undefined
       })
       this.checkCancelled(gen)

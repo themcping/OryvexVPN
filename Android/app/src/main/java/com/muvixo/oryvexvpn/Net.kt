@@ -27,6 +27,40 @@ object Net {
     // Panels (Marzban, 3x-ui, Hiddify...) pick the output format from the User-Agent.
     const val USER_AGENT = "v2rayN/7.0 OryvexVPN-Android/${BuildConfig.VERSION_NAME}"
     private const val MAX_BODY = 16 * 1024 * 1024
+    private val hostCountryCache = java.util.concurrent.ConcurrentHashMap<String, String>()
+
+    /**
+     * Resolves a server host/IP to its 2-letter ISO country code over HTTPS with IP caching.
+     * Ignores local/private IPs and IR/XX/T1 placeholders.
+     */
+    fun lookupHostCountry(host: String, timeoutMs: Int = 3_500): String? {
+        val clean = host.trim().removePrefix("[").removeSuffix("]")
+        if (clean.isEmpty()) return null
+        val ip = runCatching { java.net.InetAddress.getByName(clean).hostAddress }.getOrNull() ?: return null
+        if (ip.startsWith("10.") || ip.startsWith("127.") || ip.startsWith("192.168.") || ip.startsWith("169.254.") || ip == "::1") return null
+        hostCountryCache[ip]?.let { return it.ifEmpty { null } }
+
+        fun validIso(raw: String?): String? {
+            val code = raw?.trim()?.uppercase() ?: return null
+            return code.takeIf { it.length == 2 && it.all { c -> c in 'A'..'Z' } && it != "IR" && it != "XX" && it != "T1" }
+        }
+        val endpoints: List<Pair<String, (String) -> String?>> = listOf(
+            "https://api.country.is/$ip" to { b -> Regex("\"country\"\s*:\s*\"([A-Za-z]{2})\"").find(b)?.groupValues?.get(1) },
+            "https://ipwho.is/$ip" to { b -> Regex("\"country_code\"\s*:\s*\"([A-Za-z]{2})\"").find(b)?.groupValues?.get(1) },
+            "https://ipinfo.io/$ip/country" to { b -> Regex("(?m)^([A-Za-z]{2})$").find(b.trim())?.groupValues?.get(1) },
+        )
+        for ((url, parse) in endpoints) {
+            val found = runCatching {
+                val page = direct(url, timeoutMs)
+                if (page.ok) validIso(parse(page.body)) else null
+            }.getOrNull()
+            if (found != null) {
+                hostCountryCache[ip] = found
+                return found
+            }
+        }
+        return null
+    }
 
     fun direct(url: String, timeoutMs: Int = 15_000): Page {
         val connection = URL(url).openConnection() as HttpURLConnection

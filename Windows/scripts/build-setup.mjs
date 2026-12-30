@@ -29,9 +29,16 @@ const program = join(dist, 'setup-program.exe')
 const setupFontsDir = join(root, 'native', 'setup', 'ui', 'fonts')
 const sharedFontsDir = join(root, '..', 'Assets', 'fonts')
 mkdirSync(setupFontsDir, { recursive: true })
-copyFileSync(join(sharedFontsDir, 'Geist-Variable.woff2'), join(setupFontsDir, 'Geist-Variable.woff2'))
-copyFileSync(join(sharedFontsDir, 'Vazirmatn-Regular.ttf'), join(setupFontsDir, 'Vazirmatn-Regular.ttf'))
-copyFileSync(join(sharedFontsDir, 'Vazirmatn-Bold.ttf'), join(setupFontsDir, 'Vazirmatn-Bold.ttf'))
+for (const fontFile of [
+  'Geist-Variable.woff2',
+  'GeistMono-Variable.woff2',
+  'Vazirmatn-Regular.woff2',
+  'Vazirmatn-Medium.woff2',
+  'Vazirmatn-SemiBold.woff2',
+  'Vazirmatn-Bold.woff2'
+]) {
+  copyFileSync(join(sharedFontsDir, fontFile), join(setupFontsDir, fontFile))
+}
 console.log('Building OryvexVPN Setup')
 execFileSync(go, ['build', '-trimpath', '-ldflags', '-s -w -H windowsgui -buildid=', '-o', program, '.'], {
   cwd: join(root, 'native', 'setup'),

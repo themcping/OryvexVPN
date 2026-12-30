@@ -581,6 +581,9 @@
     <string name="language_zh">中文</string>
     <string name="nav_share">اشتراک</string>
     <string name="cf_scanner_title">اسکنر خودکار اندپوینت WARP</string>
+    <string name="cf_mode_warp">اندپوینت WARP</string>
+    <string name="cf_mode_cdn">آی‌پی تمیز Cloudflare</string>
+    <string name="adv_network_section">تنظیمات پیشرفته شبکه و ضد فیلتر</string>
     <string name="cf_scanner_stop">توقف اسکن</string>
     <string name="cf_scanner_start">اسکن خودکار و اعمال سریع‌ترین</string>
     <string name="cf_scanner_progress">تست‌شده: %1$s / %2$s · یافت‌شده: %3$s</string>
@@ -651,4 +654,11 @@
     <string name="mirror_last_sync">آخرین همگام‌سازی: %1$s</string>
     <string name="mirror_sync_failed">خطا در همگام‌سازی Mirror: %1$s</string>
     <string name="mirror_save">ذخیره</string>
+    <string name="map_live_route">مسیر زنده</string>
+    <string name="map_ready">آماده به کار</string>
+    <string name="map_connecting">در حال مسیریابی…</string>
+    <string name="map_direct_tunnel">تونل مستقیم</string>
+    <string name="map_multihop_tunnel">چندمرحله‌ای</string>
+    <string name="map_warp_tunnel">تونل WARP</string>
+    <string name="map_origin_you">شما</string>
 </resources>

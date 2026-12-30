@@ -1385,12 +1385,40 @@ class AppModel(context: Context) {
                     store.setDelays(store.servers.filter { it.subscription == subscription.id }.mapNotNull { s -> delays[s.link]?.let { s.id to it } }.toMap())
                 }
             }
+            val publicTargets = store.servers.filter { it.subscription == PublicConfigs.SUBSCRIPTION_ID && it.country.isNullOrBlank() }
             ui {
                 markBusy(null)
                 updating = updating - PublicConfigs.SUBSCRIPTION_ID
                 reload()
                 result.onSuccess { found -> if (found.isEmpty()) say(R.string.public_none) else say(R.string.public_done, found.size) }
                     .onFailure { say(R.string.public_failed, it.message ?: it.toString()) }
+            }
+            if (publicTargets.isNotEmpty()) resolveCountriesProgressively(publicTargets)
+        }
+    }
+
+    /** Resolves missing node countries progressively one-by-one so flags appear live during scans. */
+    fun resolveCountriesProgressively(targets: List<Server>) {
+        val missing = targets.filter { it.country.isNullOrBlank() }
+        if (missing.isEmpty()) return
+        work.execute {
+            val geoPool = Executors.newFixedThreadPool(3)
+            try {
+                geoPool.invokeAll(
+                    missing.map { s ->
+                        Callable {
+                            val host = parse(s).getOrNull()?.host ?: return@Callable Unit
+                            val cc = Net.lookupHostCountry(host)
+                            if (cc != null) {
+                                store.setCountries(mapOf(s.id to cc))
+                                ui { reload() }
+                            }
+                            Unit
+                        }
+                    },
+                )
+            } finally {
+                geoPool.shutdownNow()
             }
         }
     }
@@ -1404,21 +1432,39 @@ class AppModel(context: Context) {
         measuring = measuring + ids
         work.execute {
             val results = ConcurrentHashMap<String, Int>()
+            val countryResults = ConcurrentHashMap<String, String>()
+            val countryDirty = java.util.concurrent.atomic.AtomicBoolean(false)
             val pool = Executors.newFixedThreadPool(if (session != null) 8 else 16)
-            // Each server shows its delay as soon as it has one, not all of them when the slowest is done.
+            val geoPool = Executors.newFixedThreadPool(3)
+            val geoQueued = java.util.concurrent.ConcurrentHashMap.newKeySet<String>()
+            fun enqueueCountryLookup(s: Server) {
+                if (!s.country.isNullOrBlank()) return
+                if (!geoQueued.add(s.id)) return
+                val host = parse(s).getOrNull()?.host ?: return
+                geoPool.execute {
+                    val cc = Net.lookupHostCountry(host)
+                    if (cc != null) {
+                        countryResults[s.id] = cc
+                        countryDirty.set(true)
+                    }
+                }
+            }
+            // Each server shows its delay and country flag progressively as soon as each resolves.
             val done = java.util.concurrent.ConcurrentLinkedQueue<String>()
             val shown = mutableSetOf<String>()
             val ticker = Executors.newSingleThreadScheduledExecutor()
             ticker.scheduleWithFixedDelay({
                 val fresh = generateSequence { done.poll() }.toList().filter { shown.add(it) }
-                if (fresh.isNotEmpty()) {
-                    store.setDelays(fresh.mapNotNull { id -> results[id]?.let { id to it } }.toMap())
+                val hasGeo = countryDirty.getAndSet(false)
+                if (fresh.isNotEmpty() || hasGeo) {
+                    if (fresh.isNotEmpty()) store.setDelays(fresh.mapNotNull { id -> results[id]?.let { id to it } }.toMap())
+                    if (hasGeo) store.setCountries(HashMap(countryResults))
                     ui {
-                        measuring = measuring - fresh.toSet()
+                        if (fresh.isNotEmpty()) measuring = measuring - fresh.toSet()
                         reload()
                     }
                 }
-            }, 400, 400, java.util.concurrent.TimeUnit.MILLISECONDS)
+            }, 300, 300, java.util.concurrent.TimeUnit.MILLISECONDS)
             // Disconnected, a TCP ping only says the server's port answers. VLESS, VMess, Trojan and Shadowsocks are
             // tested for real instead, through Xray (RealTest), so a config that can't carry anything fails here,
             // not when connecting. Connected, each goes through the running sing-box as before.
@@ -1438,6 +1484,7 @@ class AppModel(context: Context) {
                                 else -> bestOf { Net.tcpDelay(p.host, p.port) }
                             }
                             if (delay != null) results[s.id] = delay
+                            if (delay != null && delay > 0) enqueueCountryLookup(s)
                             done.add(s.id)
                             Unit
                         }
@@ -1448,16 +1495,22 @@ class AppModel(context: Context) {
                     RealTest.delays(app, byLink.keys) { link, delay ->
                         for (s in byLink[link].orEmpty()) {
                             results[s.id] = delay
+                            if (delay > 0) enqueueCountryLookup(s)
                             done.add(s.id)
                         }
                     }
                 }
             } finally {
+                // Allow in-flight progressive country lookups to finish gracefully while keeping UI responsive
+                geoPool.shutdown()
+                runCatching { geoPool.awaitTermination(8, java.util.concurrent.TimeUnit.SECONDS) }
+                geoPool.shutdownNow()
                 ticker.shutdownNow()
                 ticker.awaitTermination(2, java.util.concurrent.TimeUnit.SECONDS)
                 pool.shutdownNow()
             }
             store.setDelays(results)
+            if (countryResults.isNotEmpty()) store.setCountries(HashMap(countryResults))
             ui {
                 measuring = measuring - ids
                 reload()

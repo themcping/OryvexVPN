@@ -12,10 +12,10 @@ data class OryvexThemePreset(
 )
 
 object OryvexThemes {
-    val canvas = Color(0xFF08080A)
-    val tile = Color(0xFF0D0D10)
-    val tileHi = Color(0xFF141418)
-    val border = Color(0xFF26272E)
+    val canvas = Color(0xFF0B0F17)
+    val tile = Color(0xFF111827)
+    val tileHi = Color(0xFF172236)
+    val border = Color(0xFF243247)
 
     val all: List<OryvexThemePreset> = listOf(
         OryvexThemePreset("royal_blue", "Blue & Black", "آبی سلطنتی", Color(0xFF2563EB), Color(0xFF60A5FA), Color(0xFF1D4ED8)),

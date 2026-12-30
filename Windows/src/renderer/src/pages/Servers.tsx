@@ -472,7 +472,7 @@ export function ServerRow({ server: s, servers, through, selected, pinging, run 
         </>
       )}
       {(() => {
-        const cc = resolveServerCountry(s.name, s.server, s.link, s.publicConfig?.exit)
+        const cc = s.country || resolveServerCountry(s.name, s.server, s.link, s.publicConfig?.exit)
         if (!cc) return null
         return (
           <span className="text-muted-foreground flex shrink-0 items-center gap-1.5 text-xs">
