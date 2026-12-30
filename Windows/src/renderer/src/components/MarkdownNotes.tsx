@@ -10,8 +10,9 @@ function openSafeUrl(raw: string): void {
   const url = raw.trim()
   if (!/^https?:\/\//i.test(url)) return
   try {
-    if (typeof window !== 'undefined' && window.oryvex?.openExternal) {
-      void window.oryvex.openExternal(url)
+    const ext = typeof window !== 'undefined' ? (window.oryvex as unknown as { openExternal?: (u: string) => void } | undefined)?.openExternal : undefined
+    if (typeof ext === 'function') {
+      void ext(url)
     } else {
       window.open(url, '_blank', 'noopener,noreferrer')
     }
