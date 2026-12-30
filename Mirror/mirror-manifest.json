@@ -3,11 +3,11 @@
   "branch": "main",
   "mirrorBaseUrl": "https://raw.githubusercontent.com/TheMcPing/OryvexVPN/main/Mirror",
   "refreshIntervalHours": 6,
-  "updatedAt": "2026-12-30T01:23:48Z",
+  "updatedAt": "2026-12-30T04:12:15Z",
   "counts": {
     "lanternPlaces": 0,
     "lanternServers": 0,
-    "vpngateServers": 94,
+    "vpngateServers": 99,
     "veepnLocations": 7,
     "onevpnLocations": 3,
     "operaRegions": 3,
