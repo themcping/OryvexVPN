@@ -98,8 +98,8 @@ object Net {
             validIso(parse(body))
         }
         return ask("www.cloudflare.com", "/cdn-cgi/trace") { b -> Regex("(?m)^loc=([A-Za-z0-9]{2})$").find(b)?.groupValues?.get(1) }
-            ?: ask("api.country.is", "/") { b -> Regex("\"country\"\s*:\s*\"([A-Za-z]{2})\"").find(b)?.groupValues?.get(1) }
-            ?: ask("ipwho.is", "/") { b -> Regex("\"country_code\"\s*:\s*\"([A-Za-z]{2})\"").find(b)?.groupValues?.get(1) }
+            ?: ask("api.country.is", "/") { b -> Regex("\"country\"\\s*:\\s*\"([A-Za-z]{2})\"").find(b)?.groupValues?.get(1) }
+            ?: ask("ipwho.is", "/") { b -> Regex("\"country_code\"\\s*:\\s*\"([A-Za-z]{2})\"").find(b)?.groupValues?.get(1) }
             ?: ask("ipinfo.io", "/country") { b -> Regex("(?m)^([A-Za-z]{2})$").find(b.trim())?.groupValues?.get(1) }
     }
 

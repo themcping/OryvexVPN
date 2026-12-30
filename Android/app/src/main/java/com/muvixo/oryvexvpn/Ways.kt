@@ -280,7 +280,7 @@ object Ways {
      * Maps a measured 2-letter ISO exit country (e.g. "NL", "GB", "DE") into the canonical
      * selectable location code for `kind`, matching `offered` server places when available.
      */
-    fun resolveExitLocation(kind: WayKind, exitCountry: String?, offered: List<WayPlace> = emptyList()): String {
+    fun resolveExitLocation(kind: WayKind, exitCountry: String?, offered: List<FreePlace> = emptyList()): String {
         val iso = exitCountry?.trim()?.uppercase().orEmpty()
         if (iso.length != 2 || !iso.all { it in 'A'..'Z' } || iso == "XX" || iso == "T1") return ""
         return when (kind) {

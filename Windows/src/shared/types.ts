@@ -365,6 +365,18 @@ export interface Settings {
   mirrorUrl?: string
   /** Automatically sync Mirror lists on startup (default true). */
   mirrorAutoSync?: boolean
+  /** Advanced WARP connection mode (auto, h2, h2_hidden, h2_fragment, h3, gool, gool_h3, mim_h2, wireguard). */
+  warpMode?: string
+  /** Aether noise/anti-DPI profile (auto, gfw, mim, etc.). */
+  warpNoizeProfile?: string
+  /** Enable Encrypted Client Hello (ECH) for WARP/MASQUE. */
+  warpEch?: boolean
+  /** Preferred IP stack for WARP (auto, ipv4, ipv6). */
+  warpIpStack?: string
+  /** Optional custom WARP endpoint (host:port). */
+  warpCustomEndpoint?: string
+  /** Optional custom SNI override for WARP. */
+  warpCustomSni?: string
   /** Send Iranian sites (.ir, geosite-ir, geoip-ir) direct instead of through the VPN. */
   bypassIran: boolean
   /** Send Russian sites (.ru, .su, .рф, geosite-category-ru, geoip-ru) direct. Off by default. */
