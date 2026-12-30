@@ -1227,11 +1227,8 @@ export const fa: Record<string, string> = {
   'Share with devices on the same Wi-Fi or modem': 'اشتراک‌گذاری با دستگاه‌های متصل به وای‌فای یا مودم شما',
   'Connect OryvexVPN first to route shared traffic': 'ابتدا به OryvexVPN متصل شوید تا ترافیک اشتراکی منتقل شود',
   'Share your active OryvexVPN connection with phones or PCs over the internet, Tailscale, or local Wi-Fi with one-click proxy links.': 'اتصال فعال OryvexVPN خود را از طریق اینترنت، Tailscale یا وای‌فای محلی با یک کلیک با گوشی‌ها و سیستم‌های دیگر به اشتراک بگذارید.',
-  'Phones, TVs and computers on the same modem or cable use this computer\'s VPN while OryvexVPN is connected.': 'گوشی‌ها، تلویزیون‌ها و کامپیوترهای روی همین مودم یا کابل هنگام اتصال OryvexVPN از وی‌پی‌ان این کامپیوتر استفاده می‌کنند.',
 
   'Ready': 'آماده اتصال',
-  'Changes reconnect OryvexVPN if it\'s connected.': 'تغییرات در صورت اتصال، OryvexVPN را دوباره وصل می‌کنند.',
-  'Blocks DNS outside OryvexVPN\'s adapter to stop leaks and censored answers. Turn it off if another VPN or game tool is open.': 'برای جلوگیری از نشت DNS، درخواست‌های خارج از آداپتور OryvexVPN را مسدود می‌کند.',
   'Cloudflared Remote Share (RS- Invite)': 'اشتراک‌گذاری راه دور با Cloudflared (کد دعوت RS-)',
   'Host Mode (Share VPN)': 'حالت میزبان (اشتراک VPN)',
   'Guest Mode (Connect via RS- Code)': 'حالت مهمان (اتصال با کد RS-)',

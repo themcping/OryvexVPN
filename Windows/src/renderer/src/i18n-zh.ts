@@ -1233,9 +1233,6 @@ export const zh: Record<string, string> = {
   'WireGuard (UDP)': 'WireGuard (UDP)',
   'Scanning for a working WARP gateway…': '正在扫描可用的 WARP 网关…',
   'Copied': '已复制',
-  'Blocks DNS outside OryvexVPN\'s adapter to stop leaks and censored answers. Turn it off if another VPN or game tool is open.': '阻止 OryvexVPN 适配器之外的 DNS 请求以防止泄漏和污染。如果同时运行其他 VPN 或游戏加速工具，请将其关闭。',
-  'Changes reconnect OryvexVPN if it\'s connected.': '如果 OryvexVPN 当前已连接，更改将会重新连接。',
-  'Phones, TVs and computers on the same modem or cable use this computer\'s VPN while OryvexVPN is connected.': '当 OryvexVPN 连接时，同一路由器或局域网下的手机、电视和电脑可使用此电脑的 VPN。',
 
 
   'Encrypted ClientHello (ECH)': '加密 ClientHello (ECH)',

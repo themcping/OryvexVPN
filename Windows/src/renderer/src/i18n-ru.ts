@@ -1233,9 +1233,6 @@ export const ru: Record<string, string> = {
   'WireGuard (UDP)': 'WireGuard (UDP)',
   'Scanning for a working WARP gateway…': 'Поиск рабочего шлюза WARP…',
   'Copied': 'Скопировано',
-  'Blocks DNS outside OryvexVPN\'s adapter to stop leaks and censored answers. Turn it off if another VPN or game tool is open.': 'Блокирует DNS вне адаптера OryvexVPN для защиты от утечек и цензуры. Отключите, если открыт другой VPN или игровой инструмент.',
-  'Changes reconnect OryvexVPN if it\'s connected.': 'Изменения переподключат OryvexVPN, если он подключён.',
-  'Phones, TVs and computers on the same modem or cable use this computer\'s VPN while OryvexVPN is connected.': 'Телефоны, ТВ и компьютеры в той же сети используют VPN этого компьютера, пока OryvexVPN подключён.',
 
 
   'Encrypted ClientHello (ECH)': 'Encrypted ClientHello (ECH)',

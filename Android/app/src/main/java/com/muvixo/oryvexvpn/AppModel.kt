@@ -819,9 +819,9 @@ class AppModel(context: Context) {
         val seedExit = bootSession?.initialExitCountry?.let { Exit("", it.uppercase(), null, null) }
         health = if (fresh) {
             if (bootSession != null && bootSession.initialDelayMs > 0) {
-                Health(Health.State.Ok, delay = bootSession.initialDelayMs, exit = seedExit, checkedAt = System.currentTimeMillis())
+                Health(Health.State.Ok, delay = bootSession.initialDelayMs, ip = seedExit?.ip, country = seedExit?.country, city = seedExit?.city, at = seedExit?.at, checkedAt = System.currentTimeMillis())
             } else {
-                Health(Health.State.Checking, exit = seedExit)
+                Health(Health.State.Checking, ip = seedExit?.ip, country = seedExit?.country, city = seedExit?.city, at = seedExit?.at)
             }
         } else {
             health.reopened(System.currentTimeMillis())

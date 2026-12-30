@@ -6,6 +6,7 @@ import { Check, ChevronDown, ChevronRight, FileCode2, Globe, HeartHandshake, Lif
 import { PSIPHON_REGIONS, WARP_FIREFOX, WARP_FULL_SPEED, WARP_FULL_SPEED_REGIONS, type HealthCheck, type ServerProfile, type TorBridges, type WayPlace } from '../../../shared/types'
 import { canNest, relayChoices, relayHop, WAY_NAMES, type FreeKind, type Hop, type Relay, type WayKind, type WayTest, type WayTry } from '../../../shared/ways'
 import { api, type PageProps } from '../App'
+import { mbps } from '../format'
 import { cn } from '@/lib/utils'
 import { t } from '@/i18n'
 import { toLocalizedDigits } from '@/i18n'

@@ -5,7 +5,7 @@ import { AUTO_SERVER, type AppState, type CoreStatus, type FirefoxInfo, type Imp
 import { byPublicScore } from '../../../shared/publicscore'
 import { resolveServerCountry } from '../../../shared/countries'
 import { api, type PageProps } from '../App'
-import { ago, bytes } from '../format'
+import { ago, bytes, errorMessage } from '../format'
 import { cn } from '@/lib/utils'
 import { t } from '@/i18n'
 import { THROUGH_KINDS, WAY_NAMES, type FreeKind, type Hop } from '../../../shared/ways'
