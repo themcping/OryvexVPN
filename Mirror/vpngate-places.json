@@ -1,28 +1,8 @@
 {
-  "updatedAt": "2026-12-30T20:46:30Z",
+  "updatedAt": "2026-12-30T21:56:46Z",
   "engine": "vpngate",
-  "serverCount": 99,
+  "serverCount": 95,
   "places": [
-    {
-      "code": "CY",
-      "country": "CY",
-      "name": "Cyprus"
-    },
-    {
-      "code": "GE",
-      "country": "GE",
-      "name": "Georgia"
-    },
-    {
-      "code": "GD",
-      "country": "GD",
-      "name": "Grenada"
-    },
-    {
-      "code": "ID",
-      "country": "ID",
-      "name": "Indonesia"
-    },
     {
       "code": "JP",
       "country": "JP",
@@ -34,24 +14,14 @@
       "name": "Korea Republic of"
     },
     {
-      "code": "MM",
-      "country": "MM",
-      "name": "Myanmar"
-    },
-    {
-      "code": "NL",
-      "country": "NL",
-      "name": "Netherlands"
+      "code": "NZ",
+      "country": "NZ",
+      "name": "New Zealand"
     },
     {
       "code": "RO",
       "country": "RO",
       "name": "Romania"
-    },
-    {
-      "code": "SE",
-      "country": "SE",
-      "name": "Sweden"
     },
     {
       "code": "TH",
