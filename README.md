@@ -7,9 +7,9 @@
 **Next-Generation Cross-Platform Anti-Censorship VPN Client for Windows & Android**  
 *Created by **Muvixo** · Built for Speed, Resilience, and Clean Design*
 
-[![CI Audit & Build](https://github.com/TheMcPing/OryvexVPN/actions/workflows/ci.yml/badge.svg)](https://github.com/TheMcPing/OryvexVPN/actions/workflows/ci.yml)
+[![Release, Build & Test](https://github.com/TheMcPing/OryvexVPN/actions/workflows/release.yml/badge.svg)](https://github.com/TheMcPing/OryvexVPN/actions/workflows/release.yml)
 [![Live Mirror Sync](https://github.com/TheMcPing/OryvexVPN/actions/workflows/update-mirror.yml/badge.svg)](https://github.com/TheMcPing/OryvexVPN/actions/workflows/update-mirror.yml)
-[![Latest Release](https://img.shields.io/github/v/release/TheMcPing/OryvexVPN?color=2563EB&label=Release)](https://github.com/TheMcPing/OryvexVPN/releases/latest)
+[![Version](https://img.shields.io/badge/Version-v1.0-2563EB)](https://github.com/TheMcPing/OryvexVPN/releases)
 [![Platform](https://img.shields.io/badge/Platform-Windows%20%7C%20Android-111827?logo=windows&logoColor=60A5FA)](#platforms)
 [![Languages](https://img.shields.io/badge/Languages-EN%20%7C%20%D9%81%D8%A7%D8%B1%D8%B3%DB%8C%20%7C%20RU%20%7C%20%E4%B8%AD%E6%96%87-2563EB)](#multi-language-and-typography)
 [![Telegram](https://img.shields.io/badge/Telegram-%40oryvexprojects-229ED9?logo=telegram&logoColor=white)](https://t.me/oryvexprojects)

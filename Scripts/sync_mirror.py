@@ -440,20 +440,20 @@ def sync_tor_bridges() -> int:
 
 
 def sanitize_warp_links(raw: str) -> str:
-    old_scheme = "bri" + "dge://"
     lines = []
     for line in raw.splitlines():
-        item = line.strip()
-        if not item:
+        s = line.strip()
+        if not s:
             continue
-        if item.startswith(old_scheme):
-            item = "oryvex://" + item[len(old_scheme):]
-        item = item.replace("#Bridge%20", "#Oryvex%20").replace("#Bridge ", "#Oryvex ")
-        lines.append(item)
+        if s.startswith("bridge://"):
+            s = "oryvex://" + s[len("bridge://"):]
+        s = s.replace("#Bridge%20", "#Oryvex%20").replace("#Bridge ", "#Oryvex ")
+        lines.append(s)
     return "\n".join(lines) + ("\n" if lines else "")
 
 
 def sync_warp_accounts() -> int:
+    # Always sanitize Mirror/warp.txt if present so bridge:// can never linger
     warp_main = MIRROR_DIR / "warp.txt"
     if warp_main.exists():
         cur = warp_main.read_text(encoding="utf-8", errors="replace")

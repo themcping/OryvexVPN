@@ -1,16 +1,33 @@
-name: Release OryvexVPN (Windows + Android)
+name: Release, Build & Test OryvexVPN (Windows + Android)
 
 on:
   push:
+    branches: [main]
     tags:
       - 'v*'
+  pull_request:
+    branches: [main]
   workflow_dispatch:
     inputs:
       tag:
-        description: 'Release tag (e.g. v1.0.0)'
+        description: 'Release tag (e.g. v1.0.1)'
         required: true
-        default: 'v1.0.0'
+        default: 'v1.0.1'
         type: string
+      target:
+        description: 'Build target (all, android, or windows)'
+        required: true
+        default: 'all'
+        type: choice
+        options:
+          - all
+          - android
+          - windows
+      publish_release:
+        description: 'Publish artifacts to GitHub Release'
+        required: false
+        default: true
+        type: boolean
       prerelease:
         description: 'Mark as Pre-release'
         required: false
@@ -20,14 +37,161 @@ on:
 permissions:
   contents: write
 
+concurrency:
+  group: oryvex-release-${{ github.ref }}
+  cancel-in-progress: true
+
 env:
   SING_BOX_VERSION: 1.14.4
+  RADIANCE_COMMIT: 2a209d3
   TEST_UUID: b831381d-6324-4d53-ad4f-8cda48b30811
 
 jobs:
-  libbox:
-    name: Android sing-box library (libbox.aar)
+  audit:
+    name: Audit Branding, Fonts, Icons, Animations & i18n
     runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - name: Run comprehensive OryvexVPN verification suite
+        run: |
+          python3 - << 'PY'
+          import os, re, xml.etree.ElementTree as ET
+          from pathlib import Path
+
+          errors = []
+
+          def check(cond, msg):
+              if cond:
+                  print(f"  [PASS] {msg}")
+              else:
+                  print(f"  [FAIL] {msg}")
+                  errors.append(msg)
+
+          print("1. Checking bundled fonts (Vazirmatn + Geist)...")
+          for f in [
+              "Assets/fonts/Vazirmatn-Regular.woff2",
+              "Assets/fonts/Vazirmatn-Medium.woff2",
+              "Assets/fonts/Vazirmatn-SemiBold.woff2",
+              "Assets/fonts/Vazirmatn-Bold.woff2",
+              "Assets/fonts/Geist-Variable.woff2",
+              "Assets/fonts/GeistMono-Variable.woff2",
+              "Assets/fonts/vazirmatn_regular.ttf",
+              "Assets/fonts/vazirmatn_medium.ttf",
+              "Assets/fonts/vazirmatn_semibold.ttf",
+              "Assets/fonts/vazirmatn_bold.ttf",
+          ]:
+              p = Path(f)
+              check(p.exists() and p.stat().st_size > 1000, f"Font exists & non-empty: {f}")
+
+          css = Path("Windows/src/renderer/src/styles.css").read_text(encoding="utf-8")
+          check("@font-face" in css and "Vazirmatn-Regular.woff2" in css, "Windows styles.css loads Vazirmatn @font-face")
+          check("'Geist', 'Vazirmatn'" in css, "Windows English/default font stack falls back to Vazirmatn for Persian text")
+          check("oryvex-modal-in" in css and "oryvex-modal-out" in css, "Windows styles.css defines IN & OUT modal animations")
+
+          theme_kt = Path("Android/app/src/main/java/com/muvixo/oryvexvpn/ui/Theme.kt").read_text(encoding="utf-8")
+          check("typography(Vazirmatn, persian)" in theme_kt, "Android Theme.kt uses Vazirmatn across all languages")
+          check("val primary: Color get() =" in theme_kt and "val brand: Color get() =" in theme_kt, "Android Theme.kt dynamically updates primary & brand on theme change")
+
+          print("2. Checking Icons & Visual Assets...")
+          for icon in [
+              "Windows/resources/icon.ico",
+              "Windows/resources/icon.png",
+              "Windows/src/renderer/src/assets/oryvex-logo-mark.svg",
+              "Android/app/src/main/res/drawable/ic_notification.xml",
+              "Android/app/src/main/res/drawable/ic_launcher_legacy.xml",
+              "Android/app/src/main/res/mipmap-xxxhdpi/ic_launcher.png",
+          ]:
+              p = Path(icon)
+              check(p.exists() and p.stat().st_size > 200, f"Icon asset valid: {icon}")
+
+          print("3. Checking SweetAlerts, Custom Modals & IN/OUT Animations...")
+          misc_tsx = Path("Windows/src/renderer/src/components/ui/misc.tsx").read_text(encoding="utf-8")
+          check(misc_tsx.count("toast:") == 1, "Windows misc.tsx has single clean toast: className")
+          check("rounded-full" in misc_tsx and "#131B2E" in misc_tsx, "Windows Toaster uses pill Slate-Dark design")
+
+          toast_kt = Path("Android/app/src/main/java/com/muvixo/oryvexvpn/ui/OryvexToast.kt").read_text(encoding="utf-8")
+          check("var displayed by remember" in toast_kt and "CircleShape" in toast_kt, "Android OryvexToast retains displayed state for OUT animation + pill CircleShape")
+
+          raw_alerts = [
+              str(p) for p in Path("Android/app/src/main/java/com/muvixo/oryvexvpn/ui").glob("*.kt")
+              if re.search(r'\bAlertDialog\s*\(', p.read_text(encoding="utf-8"))
+          ]
+          check(len(raw_alerts) == 0, f"Zero raw Material3 AlertDialogs in Android UI (found: {raw_alerts})")
+
+          main_kt = Path("Android/app/src/main/java/com/muvixo/oryvexvpn/MainActivity.kt").read_text(encoding="utf-8")
+          check("AnimatedContent(" in main_kt and "Screen.Share" in main_kt, "Android MainActivity has AnimatedContent IN/OUT transitions and Screen.Share tab")
+
+          app_tsx = Path("Windows/src/renderer/src/App.tsx").read_text(encoding="utf-8")
+          check("id: 'share'" in app_tsx and "RemoteSharePage" in app_tsx, "Windows App.tsx has dedicated Remote Share navigation tab")
+
+          print("4. Checking Branding, Credits Removal, Discord RPC & Remote Share...")
+          settings_tsx = Path("Windows/src/renderer/src/pages/Settings.tsx").read_text(encoding="utf-8")
+          check("CluvexStudio" not in settings_tsx and "t('Cores')" not in settings_tsx, "Credits / Cores block removed from Windows Settings.tsx")
+          for lang in ["fa", "ru", "zh"]:
+              t_txt = Path(f"Windows/src/renderer/src/i18n-{lang}.ts").read_text(encoding="utf-8")
+              check("CluvexStudio" not in t_txt, f"CluvexStudio credit removed from i18n-{lang}.ts")
+              check("'Remote Share':" in t_txt and "'Cloudflare IP Scanner':" in t_txt, f"i18n-{lang}.ts has Remote Share & CF Scanner translations")
+
+          main_idx = Path("Windows/src/main/index.ts").read_text(encoding="utf-8")
+          check("large_image: 'oryvex_logo'" in main_idx and "status_disconnected" in main_idx, "Discord RPC uses oryvex_logo & status_disconnected art assets")
+          check("oryvexTheme: _th" in main_idx, "Changing oryvexTheme does not restart active VPN connection")
+
+          rs_win = Path("Windows/src/main/remoteshare.ts").read_text(encoding="utf-8")
+          rs_and = Path("Android/app/src/main/java/com/muvixo/oryvexvpn/RemoteShare.kt").read_text(encoding="utf-8")
+          check("DEFAULT_USER = 'oryvex'" in rs_win and 'ifEmpty { "oryvex" }' in rs_and, "Remote Share default username rebranded to oryvex on Windows & Android")
+
+          print("5. Validating Android XML resources across all 4 languages...")
+          for xml_path in [
+              "Android/app/src/main/res/values/strings.xml",
+              "Android/app/src/main/res/values-fa/strings.xml",
+              "Android/app/src/main/res/values-ru/strings.xml",
+              "Android/app/src/main/res/values-zh-rCN/strings.xml",
+          ]:
+              tree = ET.parse(xml_path)
+              names = {el.attrib.get("name") for el in tree.getroot().findall("string")}
+              check("nav_share" in names, f"{xml_path} valid XML & contains nav_share")
+
+          print("6. Checking Cloudflare IP Scanner UDP+TCP probe implementation...")
+          cf_win = Path("Windows/src/main/cfscanner.ts").read_text(encoding="utf-8")
+          cf_and = Path("Android/app/src/main/java/com/muvixo/oryvexvpn/CfScanner.kt").read_text(encoding="utf-8")
+          check("probeUdp" in cf_win and "probeTcp" in cf_win, "Windows cfscanner.ts uses UDP+TCP WARP/CDN probing")
+          check("probeUdp" in cf_and and "probeTcp" in cf_and, "Android CfScanner.kt uses UDP+TCP WARP/CDN probing")
+
+          if errors:
+              print(f"\nAUDIT FAILED ({len(errors)} issue(s)):")
+              for e in errors:
+                  print("  -", e)
+              raise SystemExit(1)
+          print("\nALL ORYVEXVPN AUDIT CHECKS PASSED 100%!")
+          PY
+
+  windows-check:
+    name: Windows TypeScript & Vite Build Test
+    runs-on: ubuntu-latest
+    needs: [audit]
+    if: github.event_name == 'pull_request' || (github.event_name == 'push' && !startsWith(github.ref, 'refs/tags/v'))
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: Windows/package-lock.json
+      - name: Install Windows dependencies
+        working-directory: Windows
+        run: npm ci --ignore-scripts
+      - name: TypeScript typecheck
+        working-directory: Windows
+        run: npx tsc --noEmit
+      - name: Build Electron main/preload/renderer bundles
+        working-directory: Windows
+        run: npx electron-vite build
+
+  libbox:
+    name: Build Android sing-box library (libbox.aar)
+    runs-on: ubuntu-latest
+    needs: [audit]
+    if: startsWith(github.ref, 'refs/tags/v') || (github.event_name == 'workflow_dispatch' && inputs.target != 'windows')
     steps:
       - name: Reuse libbox.aar if already built
         id: cached
@@ -83,10 +247,10 @@ jobs:
           key: run-${{ github.run_id }}-${{ github.run_attempt }}-libbox
 
   lantern:
-    name: Android Lantern core (liblantern.so)
+    name: Build Android Lantern core (liblantern.so)
     runs-on: ubuntu-latest
-    env:
-      RADIANCE_COMMIT: 2a209d3
+    needs: [audit]
+    if: startsWith(github.ref, 'refs/tags/v') || (github.event_name == 'workflow_dispatch' && inputs.target != 'windows')
     steps:
       - uses: actions/checkout@v5
       - name: Reuse Lantern build if cached
@@ -120,34 +284,41 @@ jobs:
           key: run-${{ github.run_id }}-${{ github.run_attempt }}-lantern
 
   android:
-    name: Test and build Android APKs
+    name: Build & Verify Android APK (Install-Safe)
     runs-on: ubuntu-latest
-    needs: [libbox, lantern]
+    needs: [audit, libbox, lantern]
+    if: startsWith(github.ref, 'refs/tags/v') || (github.event_name == 'workflow_dispatch' && inputs.target != 'windows')
     defaults:
       run:
         working-directory: Android
     steps:
       - uses: actions/checkout@v5
-      - name: Sync Android app version with release tag
+
+      - name: Compute versionName & monotonic versionCode
         env:
           RAW_TAG: ${{ inputs.tag || github.ref_name }}
+          RUN_NUM: ${{ github.run_number }}
         run: |
           APP_VER="${RAW_TAG#v}"
           BASE_VER="${APP_VER%%-*}"
           IFS='.' read -r MAJ MIN PAT <<< "$BASE_VER"
           MAJ=${MAJ:-1}; MIN=${MIN:-0}; PAT=${PAT:-0}
-          VER_CODE=$((10#$MAJ * 10000 + 10#$MIN * 100 + 10#$PAT))
+          # Always >= 100000 and strictly increasing per run to prevent INSTALL_FAILED_VERSION_DOWNGRADE
+          VER_CODE=$((10#$MAJ * 100000 + 10#$MIN * 1000 + 10#$PAT * 10 + (RUN_NUM % 10)))
           echo "ORYVEX_VERSION=$APP_VER" >> "$GITHUB_ENV"
           echo "ORYVEX_VERSION_CODE=$VER_CODE" >> "$GITHUB_ENV"
-          echo "Synced Android version: versionName=$APP_VER, versionCode=$VER_CODE (tag=$RAW_TAG)" 
+          echo "Android version: versionName=$APP_VER, versionCode=$VER_CODE (tag=$RAW_TAG)"
+
       - name: Restore libbox.aar
         uses: actions/cache/restore@v4
         with:
           path: Android/libbox.aar
           key: run-${{ github.run_id }}-${{ github.run_attempt }}-libbox
           fail-on-cache-miss: true
+
       - name: Place libbox.aar into Android/app/libs
         run: mkdir -p app/libs && mv libbox.aar app/libs/
+
       - name: Download routing rule-sets (IR, RU, CN)
         run: |
           mkdir -p app/src/main/assets/rules app/build/rules
@@ -161,26 +332,28 @@ jobs:
             curl -fsSL -o "app/src/main/assets/rules/$name.srs" "https://raw.githubusercontent.com/SagerNet/sing-geoip/rule-set/$name.srs"
           done
           cp app/src/main/assets/rules/*.srs app/build/rules/
-      - name: Fetch Xray (verified SHA-256)
-        run: bash scripts/ci/get-xray.sh
-      - name: Fetch Aether (WARP) and Psiphon (verified SHA-256)
-        run: bash scripts/ci/get-aether.sh
-      - name: Fetch Arman VPN core (Firefox VPN, verified SHA-256)
-        run: bash scripts/ci/get-fox.sh
-      - name: Set up Go for native/free, native/hello, native/proton
+
+      - name: Fetch Xray, Aether, Psiphon, Firefox VPN cores
+        run: |
+          bash scripts/ci/get-xray.sh
+          bash scripts/ci/get-aether.sh
+          bash scripts/ci/get-fox.sh
+
+      - name: Set up Go & build native free/hello/proton + Tor
         uses: actions/setup-go@v5
         with:
           go-version: 1.26.10
           cache: false
-      - name: Build Go free-network cores and fetch Tor Expert Bundle
+      - name: Build Go free-network cores
         run: bash scripts/ci/get-free.sh
-      - name: Restore Lantern core
+
+      - name: Restore & place Lantern core
         uses: actions/cache/restore@v4
         with:
           path: Android/lantern-out
           key: run-${{ github.run_id }}-${{ github.run_attempt }}-lantern
           fail-on-cache-miss: true
-      - name: Place Lantern core into jniLibs
+      - name: Copy Lantern libraries
         run: |
           mkdir -p app/src/main/assets/licenses
           for abi in arm64-v8a armeabi-v7a x86_64; do
@@ -188,75 +361,104 @@ jobs:
           done
           cp lantern-out/LICENSE-GPL-3.0.txt app/src/main/assets/licenses/LICENSE-GPL-3.0-lantern.txt
           cp lantern-out/LANTERN-SOURCE.txt app/src/main/assets/licenses/
+
       - name: Set up Java 17
         uses: actions/setup-java@v5
         with:
           distribution: temurin
           java-version: 17
+
       - name: Set up Gradle 9.7.0
         uses: gradle/actions/setup-gradle@v5
         with:
           gradle-version: 9.7.0
+
       - name: Run Android unit tests
         run: gradle --no-daemon :app:testDebugUnitTest
-      - name: Assemble Release APKs
-        run: gradle --no-daemon :app:assembleRelease
-      - name: Sign & Verify Release APKs (v1 + v2 + v3)
+
+      - name: Decode & validate Android Release Keystore
         env:
           KEYSTORE_B64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
           KEYSTORE_PASS: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
           KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
           KEY_PASS: ${{ secrets.ANDROID_KEY_PASSWORD }}
-          EXPECTED_SHA256: ${{ secrets.ANDROID_EXPECTED_CERT_SHA256 }}
         run: |
-          if [ -z "$KEYSTORE_B64" ]; then
-            echo "::error::ANDROID_KEYSTORE_BASE64 secret is missing! Refusing to publish unsigned APKs."
+          if [ -z "$KEYSTORE_B64" ] || [ -z "$KEYSTORE_PASS" ] || [ -z "$KEY_ALIAS" ]; then
+            echo "::error::Missing ANDROID_KEYSTORE_BASE64, ANDROID_KEYSTORE_PASSWORD, or ANDROID_KEY_ALIAS secret."
             exit 1
           fi
+          KS_PATH="$RUNNER_TEMP/oryvex-release.keystore"
+          echo "$KEYSTORE_B64" | tr -d '\r\n ' | base64 -d > "$KS_PATH"
+          keytool -list -keystore "$KS_PATH" -storepass "$KEYSTORE_PASS" -alias "$KEY_ALIAS" >/dev/null
+          echo "ORYVEX_KEYSTORE=$KS_PATH" >> "$GITHUB_ENV"
+          echo "[OK] Keystore validated for alias: $KEY_ALIAS"
+
+      - name: Assemble Natively-Signed Release APKs (Gradle AGP)
+        env:
+          ORYVEX_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          ORYVEX_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          ORYVEX_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+        run: gradle --no-daemon :app:assembleRelease
+
+      - name: Strict Installability Verification (aapt2 + zipalign + apksigner)
+        env:
+          EXPECTED_SHA256: ${{ secrets.ANDROID_EXPECTED_CERT_SHA256 }}
+        run: |
+          set -euo pipefail
           BUILD_TOOLS=$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -n 1)
-          echo "$KEYSTORE_B64" | tr -d '\r\n ' | base64 -d > release.jks
-          mkdir -p app/build/outputs/apk/signed
-          for apk in app/build/outputs/apk/release/*.apk; do
+          mkdir -p app/build/outputs/apk/verified
+          shopt -s nullglob
+          APKS=(app/build/outputs/apk/release/*.apk)
+          if [ ${#APKS[@]} -eq 0 ]; then
+            echo "::error::No release APKs produced!"
+            exit 1
+          fi
+          for apk in "${APKS[@]}"; do
             fname=$(basename "$apk")
-            # Map app-<abi>-release(-unsigned).apk -> OryvexVPN-<version>-<abi>.apk
-            abi=$(echo "$fname" | sed -E 's/^app-(.+)-release(-unsigned)?\.apk$/\1/')
-            out_name="OryvexVPN-${ORYVEX_VERSION}-${abi}.apk"
-            "$BUILD_TOOLS/zipalign" -f -p 4 "$apk" "aligned-$out_name"
-            "$BUILD_TOOLS/apksigner" sign \
-              --v1-signing-enabled true \
-              --v2-signing-enabled true \
-              --v3-signing-enabled true \
-              --v4-signing-enabled false \
-              --ks release.jks \
-              --ks-pass "pass:$KEYSTORE_PASS" \
-              --ks-key-alias "$KEY_ALIAS" \
-              --key-pass "pass:$KEY_PASS" \
-              --out "app/build/outputs/apk/signed/$out_name" \
-              "aligned-$out_name"
-            "$BUILD_TOOLS/apksigner" verify --verbose --print-certs "app/build/outputs/apk/signed/$out_name" | tee cert.txt
+            if [[ "$fname" == *unsigned* ]]; then
+              echo "::error::Gradle produced an UNSIGNED APK ($fname)! Keystore config failed."
+              exit 1
+            fi
+            abi=$(echo "$fname" | sed -E 's/^app-(.+)-release\.apk$/\1/')
+            out="app/build/outputs/apk/verified/OryvexVPN-${ORYVEX_VERSION}-${abi}.apk"
+            cp "$apk" "$out"
+
+            echo "=== Verifying $out ==="
+            BADGING=$("$BUILD_TOOLS/aapt2" dump badging "$out")
+            echo "$BADGING" | grep -E "^(package:|sdkVersion:|targetSdkVersion:|native-code:)"
+            echo "$BADGING" | grep -q "name='com.muvixo.oryvexvpn'" || { echo "::error::Wrong applicationId!"; exit 1; }
+
+            "$BUILD_TOOLS/zipalign" -c -v 4 "$out" | tail -n 3
+
+            "$BUILD_TOOLS/apksigner" verify --verbose --print-certs "$out" | tee cert.txt
+            grep -q "Verified using v1 scheme (JAR signing): true" cert.txt
+            grep -q "Verified using v2 scheme (APK Signature Scheme v2): true" cert.txt
+            grep -q "Verified using v3 scheme (APK Signature Scheme v3): true" cert.txt
             if [ -n "$EXPECTED_SHA256" ]; then
-              grep -i "$EXPECTED_SHA256" cert.txt || { echo "::error::Signing cert SHA-256 mismatch!"; exit 1; }
+              grep -i "$EXPECTED_SHA256" cert.txt || { echo "::error::Cert SHA-256 mismatch!"; exit 1; }
             fi
           done
-          rm -f release.jks aligned-*.apk cert.txt
-      - name: Generate SHA-256 checksums for Signed APKs
-        run: |
-          (cd app/build/outputs/apk/signed && sha256sum *.apk > SHA256SUMS-android.txt && cat SHA256SUMS-android.txt)
-      - name: Upload Signed Android APKs artifact
+          rm -f "$ORYVEX_KEYSTORE" cert.txt
+          (cd app/build/outputs/apk/verified && sha256sum *.apk > SHA256SUMS-android.txt && cat SHA256SUMS-android.txt)
+
+      - name: Upload Verified Installable Android APKs
         uses: actions/upload-artifact@v4
         with:
           name: oryvex-android-apks
           path: |
-            Android/app/build/outputs/apk/signed/*.apk
-            Android/app/build/outputs/apk/signed/SHA256SUMS-android.txt
-          retention-days: 7
+            Android/app/build/outputs/apk/verified/*.apk
+            Android/app/build/outputs/apk/verified/SHA256SUMS-android.txt
+          retention-days: 14
+
       - name: Print JUnit failures if any
         if: failure()
         run: find app/build/test-results -name '*.xml' -exec grep -l '<failure' {} + | xargs -r cat
 
   windows:
-    name: Test and build Windows x64 installer
+    name: Test and Build Windows x64 Installer
     runs-on: windows-latest
+    needs: [audit]
+    if: startsWith(github.ref, 'refs/tags/v') || (github.event_name == 'workflow_dispatch' && inputs.target != 'android')
     defaults:
       run:
         working-directory: Windows
@@ -285,7 +487,7 @@ jobs:
           $pkg = Get-Content $pkgPath -Raw | ConvertFrom-Json
           $pkg.version = $appVer
           $pkg | ConvertTo-Json -Depth 100 | Set-Content -Encoding utf8 $pkgPath
-          Write-Host "Synced Windows package.json version to $appVer (tag=$($env:RAW_TAG))" 
+          Write-Host "Synced Windows package.json version to $appVer (tag=$($env:RAW_TAG))"
       - name: TypeScript typecheck
         run: npm run typecheck
       - name: Run Go unit tests (free, hello, perapp)
@@ -338,19 +540,28 @@ jobs:
             Windows/dist/*.exe
             Windows/dist/latest.yml
             Windows/dist/SHA256SUMS-windows.txt
-          retention-days: 7
+          retention-days: 14
 
   publish:
     name: Publish Unified GitHub Release
     runs-on: ubuntu-latest
-    needs: [android, windows]
+    needs: [audit, android, windows]
+    if: >
+      always() &&
+      needs.audit.result == 'success' &&
+      needs.android.result != 'failure' && needs.android.result != 'cancelled' &&
+      needs.windows.result != 'failure' && needs.windows.result != 'cancelled' &&
+      (needs.android.result == 'success' || needs.windows.result == 'success') &&
+      (startsWith(github.ref, 'refs/tags/v') || (github.event_name == 'workflow_dispatch' && inputs.publish_release == true))
     steps:
-      - name: Download Android APKs
+      - name: Download Android APKs (if built)
+        if: needs.android.result == 'success'
         uses: actions/download-artifact@v4
         with:
           name: oryvex-android-apks
           path: release-assets/android
-      - name: Download Windows Installers
+      - name: Download Windows Installers (if built)
+        if: needs.windows.result == 'success'
         uses: actions/download-artifact@v4
         with:
           name: oryvex-windows-x64
@@ -358,15 +569,14 @@ jobs:
       - name: Flatten release assets and build unified SHA256SUMS.txt
         run: |
           mkdir -p release-final
-          # Prefer signed APKs over unsigned if present
-          if [ -d release-assets/android/signed ]; then
-            cp release-assets/android/signed/*.apk release-final/ || true
-          else
+          if [ -d release-assets/android ]; then
             find release-assets/android -type f -name '*.apk' -exec cp {} release-final/ \;
           fi
-          find release-assets/windows -type f \( \( -name '*.exe' ! -name '*Update*' \) -o -name 'latest.yml' \) -exec cp {} release-final/ \;
+          if [ -d release-assets/windows ]; then
+            find release-assets/windows -type f \( \( -name '*.exe' ! -name '*Update*' \) -o -name 'latest.yml' \) -exec cp {} release-final/ \;
+          fi
           (cd release-final && sha256sum * > SHA256SUMS.txt && cat SHA256SUMS.txt)
-      - name: Create GitHub Release
+      - name: Create or Update GitHub Release
         env:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}

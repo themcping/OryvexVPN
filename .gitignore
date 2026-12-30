@@ -38,7 +38,10 @@ Android/apks/
 Windows/node_modules/
 Windows/out/
 Windows/dist/
-Windows/resources/
+Windows/resources/*
+!Windows/resources/icon.ico
+!Windows/resources/icon.png
+!Windows/resources/flag-ir.png
 Windows/native/setup/ui/fonts/
 Windows/*.log
 Windows/*.tsbuildinfo
