@@ -1,6 +1,6 @@
 <div align="center">
 
-<img src="Windows/resources/icon.png" alt="OryvexVPN Logo" width="112" height="112" />
+<img src="Assets/brand/oryvex-icon.png" alt="OryvexVPN Logo" width="112" height="112" />
 
 # OryvexVPN (اوریوکس وی‌پی‌ان)
 
