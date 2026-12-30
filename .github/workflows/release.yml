@@ -404,7 +404,7 @@ jobs:
       needs.android.result != 'failure' && needs.android.result != 'cancelled' &&
       needs.windows.result != 'failure' && needs.windows.result != 'cancelled' &&
       (needs.android.result == 'success' || needs.windows.result == 'success') &&
-      (startsWith(github.ref, 'refs/tags/v') || (github.event_name == 'workflow_dispatch' && inputs.publish_release == true))
+      (startsWith(github.ref, 'refs/tags/v') || (github.event_name == 'workflow_dispatch' && inputs.publish_release != false && inputs.publish_release != 'false'))
     steps:
       - name: Download Android APKs (if built)
         if: needs.android.result == 'success'
