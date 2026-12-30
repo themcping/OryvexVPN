@@ -13,7 +13,7 @@ import { choosePublicCandidates, fetchPublicLinks, PUBLIC_KEEP, publicKey, publi
 import { SlowWatch } from './slowwatch'
 import { byPublicScore, publicScore } from '../shared/publicscore'
 import { installPerAppDriver, perAppDriverReady, removeOldProxiFyre, restoreDns } from './perapp'
-import { Store } from './store'
+import { DEFAULT_SETTINGS, Store } from './store'
 import { fetchSubscription, SubscriptionAnswer, type SubscriptionResult } from './subscription'
 import { forgetLan } from './lan'
 import { RemoteShareManager } from './remoteshare'
@@ -234,8 +234,17 @@ const flagImage = (code: string) => (code.toUpperCase() === 'IR' ? IRAN_FLAG : `
  * The exit's IP address is never shown.
  */
 function discordActivity(): DiscordActivity | null {
+  const cfg = store.state.settings
   const s = core.status
-  if (s.state !== 'running' && s.state !== 'starting') return null
+  if (s.state !== 'running' && s.state !== 'starting') {
+    if (!cfg.discordShowIdle) return null
+    return {
+      details: 'OryvexVPN · Ready',
+      state: 'Disconnected',
+      assets: { large_image: discordLargeImage, large_text: discordLargeText },
+      buttons: [{ label: 'Get OryvexVPN', url: 'https://github.com/TheMcPing/OryvexVPN/releases/latest' }]
+    }
+  }
   const server = store.state.servers.find((x) => x.id === s.serverId)
   const warp = !!server && isWarp(server)
   const firefox = !!server && isFirefox(server)
@@ -273,14 +282,24 @@ function discordActivity(): DiscordActivity | null {
       : exit
       ? { small_image: flagImage(exit.countryCode), small_text: way ? `${name} · Exit in ${exit.city ? `${exit.city}, ` : ''}${exit.country}` : exit.city ? `${exit.city}, ${exit.country}` : exit.country }
       : {}
+  const showSrv = cfg.discordShowServer !== false
+  const showCty = cfg.discordShowCountry !== false
+  const showProto = cfg.discordShowProtocol !== false
+  const showTime = cfg.discordShowTimer !== false
+  const detailsText = s.state === 'starting'
+    ? (showSrv ? `Connecting to ${name}` : 'Connecting to VPN…')
+    : (showSrv ? `Connected to ${name}` : 'Protected by OryvexVPN')
+  const stateParts: string[] = []
+  if (showProto) stateParts.push(mode)
+  if (s.state === 'running' && showCty && exit) stateParts.push(`Exit in ${exit.country}`)
   return {
-    details: s.state === 'starting' ? `Connecting to ${name}` : `Connected to ${name}`,
-    state: s.state === 'starting' ? mode : exit ? `${mode} · Exit in ${exit.country}` : mode,
-    timestamps: s.state === 'running' && s.startedAt ? { start: s.startedAt } : undefined,
+    details: detailsText,
+    state: stateParts.join(' · ') || 'Encrypted Tunnel',
+    timestamps: showTime && s.state === 'running' && s.startedAt ? { start: s.startedAt } : undefined,
     assets: {
       large_image: discordLargeImage,
       large_text: discordLargeText,
-      ...badge
+      ...(showCty ? badge : {})
     },
     buttons: [{ label: 'Get OryvexVPN', url: 'https://github.com/TheMcPing/OryvexVPN/releases/latest' }]
   }
@@ -1524,7 +1543,7 @@ handle('removeSubscription', (id: string) => {
 handle('updateSettings', async (patch: Partial<Settings>) => {
   // Auto ping, Auto server, the Discord activity, the language and the button's look don't change the running connection.
   // What the user's configs go through only changes a connection to one of those configs (below).
-  const connectionPart = ({ autoPing: _p, cutoffWays: _c, autoServer: _a, showInDiscord: _d, language: _l, buttonStyle: _b, through: _t, oryvexTheme: _th, proMode: _pm, mirrorUrl: _mu, mirrorAutoSync: _ma, ...rest }: Settings) => JSON.stringify(rest)
+  const connectionPart = ({ autoPing: _p, cutoffWays: _c, autoServer: _a, showInDiscord: _d, discordShowServer: _ds, discordShowCountry: _dc, discordShowProtocol: _dp, discordShowTimer: _dt, discordShowIdle: _di, discordAutoReconnect: _dar, autoConnect: _ac, startWithWindows: _sw, closeToTray: _ct, scannerConcurrency: _sc, scannerTimeoutMs: _st, scannerEarlyStop: _se, scannerMaxPingMs: _sm, scannerMaxIps: _si, fullTestConcurrency: _fc, language: _l, buttonStyle: _b, through: _t, oryvexTheme: _th, proMode: _pm, mirrorUrl: _mu, mirrorAutoSync: _ma, ...rest }: Settings) => JSON.stringify(rest)
   if ('through' in patch && !isThrough(patch.through)) patch = { ...patch, through: '' }
   const before = connectionPart(store.state.settings)
   const throughBefore = store.state.settings.through
@@ -1561,7 +1580,12 @@ handle('updateSettings', async (patch: Partial<Settings>) => {
       await selectWay([cleanHop(leftChainHop)], undefined, false)
     }
   }
+  discord.setAutoReconnect(store.state.settings.discordAutoReconnect !== false)
   discord.setEnabled(store.state.settings.showInDiscord)
+  discord.update(discordActivity())
+  if ('startWithWindows' in patch) {
+    try { app.setLoginItemSettings({ openAtLogin: !!store.state.settings.startWithWindows }) } catch {}
+  }
   updateTray()
   if (!pingWasOn) autoPing('turned on')
   if (lanWasOn && !store.state.settings.lanShare) void forgetLan()
@@ -1572,6 +1596,28 @@ handle('updateSettings', async (patch: Partial<Settings>) => {
     if (server && !isBuiltIn(server) && server.through === undefined) await connect()
   }
 })
+
+handle('resetSettings', async () => {
+  const lang = store.state.settings.language
+  store.update((s) => {
+    s.settings = { ...DEFAULT_SETTINGS, language: lang }
+  })
+  pushState()
+  discord.setAutoReconnect(store.state.settings.discordAutoReconnect !== false)
+  discord.setEnabled(store.state.settings.showInDiscord)
+  discord.update(discordActivity())
+  try { app.setLoginItemSettings({ openAtLogin: false }) } catch {}
+  updateTray()
+  await reconnectIfRunning()
+})
+
+handle('getDiscordStatus', () => discord.getStatus())
+handle('disconnectDiscordRpc', () => discord.disconnect())
+handle('reconnectDiscordRpc', async () => {
+  discord.update(discordActivity())
+  return discord.reconnect()
+})
+handle('testDiscordRpc', () => discord.testConnection())
 
 // App rule changes are applied live (no core restart, so the connection never drops).
 handle('saveAppRule', async (rule: AppRule) => {
@@ -1805,12 +1851,20 @@ ipcMain.handle('win:maximize', () => {
   win.maximize()
   return true
 })
-ipcMain.handle('win:close', () => win?.hide())
+ipcMain.handle('win:close', () => { if (store.state.settings.closeToTray === false) { quitting = true; app.quit() } else { win?.hide() } })
 ipcMain.handle('win:isMaximized', () => Boolean(win?.isMaximized()))
 
 // Cloudflare & WARP Clean IP Scanner
-ipcMain.handle('cf:scanStart', async (_e, opts: { mode: 'cdn' | 'warp'; port?: number; maxIps?: number }) => {
-  return cfScanner.scan(opts || { mode: 'cdn' }, (progress) => {
+ipcMain.handle('cf:scanStart', async (_e, opts: { mode: 'cdn' | 'warp'; port?: number; maxIps?: number; concurrency?: number; timeoutMs?: number; earlyStopCount?: number; maxPingMs?: number }) => {
+  const s = store.state.settings
+  return cfScanner.scan({
+    ...(opts || { mode: 'warp' }),
+    maxIps: opts?.maxIps ?? s.scannerMaxIps ?? 60,
+    concurrency: opts?.concurrency ?? s.scannerConcurrency ?? 24,
+    timeoutMs: opts?.timeoutMs ?? s.scannerTimeoutMs ?? 800,
+    earlyStopCount: opts?.earlyStopCount ?? s.scannerEarlyStop ?? 5,
+    maxPingMs: opts?.maxPingMs ?? s.scannerMaxPingMs ?? 260
+  }, (progress) => {
     win?.webContents.send('cf:progress', progress)
   })
 })

@@ -84,7 +84,7 @@ function SingleScannerCard({
     toast.success(t('Cleared'))
   }
 
-  const pct = progress.total > 0 ? Math.min(100, Math.round((progress.tested / progress.total) * 100)) : 0
+  const pct = !progress.running && progress.earlyStopped ? 100 : progress.total > 0 ? Math.min(100, Math.round((progress.tested / progress.total) * 100)) : 0
   const Icon = icon === 'warp' ? Radar : Cloud
 
   return (
@@ -156,8 +156,9 @@ function SingleScannerCard({
                 <span>
                   {t('Tested')}: {toLocalizedDigits(progress.tested)} / {toLocalizedDigits(progress.total)}
                 </span>
-                <span>
-                  {t('Clean found')}: {toLocalizedDigits(progress.found)}
+                <span className="flex items-center gap-2">
+                  {progress.earlyStopped && <span className="rounded bg-success/15 px-1.5 py-0.5 text-[10px] font-semibold text-success">{t('Fast finish')}</span>}
+                  <span>{t('Clean found')}: {toLocalizedDigits(progress.found)}</span>
                 </span>
               </div>
               <div className="h-2 w-full overflow-hidden rounded-full bg-muted">

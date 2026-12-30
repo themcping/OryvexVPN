@@ -650,6 +650,35 @@ export function createMockOryvex(): OryvexApi {
       Object.assign(state.settings, patch)
       emitState()
     },
+    resetSettings: async () => {
+      emitState()
+    },
+    getDiscordStatus: async () => ({
+      enabled: !!state.settings.showInDiscord,
+      connected: !!state.settings.showInDiscord,
+      state: state.settings.showInDiscord ? 'connected' : 'disabled',
+      autoReconnect: state.settings.discordAutoReconnect !== false,
+      username: 'OryvexUser',
+      clientId: '1362479928910282813',
+      lastSyncedAt: Date.now()
+    }),
+    disconnectDiscordRpc: async () => ({
+      enabled: !!state.settings.showInDiscord,
+      connected: false,
+      state: state.settings.showInDiscord ? 'disconnected' : 'disabled',
+      autoReconnect: state.settings.discordAutoReconnect !== false,
+      clientId: '1362479928910282813'
+    }),
+    reconnectDiscordRpc: async () => ({
+      enabled: !!state.settings.showInDiscord,
+      connected: !!state.settings.showInDiscord,
+      state: state.settings.showInDiscord ? 'connected' : 'disabled',
+      autoReconnect: state.settings.discordAutoReconnect !== false,
+      username: 'OryvexUser',
+      clientId: '1362479928910282813',
+      lastSyncedAt: Date.now()
+    }),
+    testDiscordRpc: async () => ({ ok: true, username: 'OryvexUser' }),
     saveAppRule: async (rule) => {
       const i = state.appRules.findIndex((r) => r.id === rule.id)
       if (i >= 0) state.appRules[i] = rule

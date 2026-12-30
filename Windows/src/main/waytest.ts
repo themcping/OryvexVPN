@@ -238,7 +238,22 @@ const middleOf = (times: number[]): number => [...times].sort((a, b) => a - b)[M
  * else running, the way connecting opens it. The winner is opened once more from nothing before OryvexVPN
  * believes it.
  */
+let wayTestInProgress = false
+
 export async function runWayTest(test: WayTest, host: WayTestHost): Promise<void> {
+  if (wayTestInProgress) {
+    host.log('Full test is already running; ignoring duplicate request.', 'warn')
+    return
+  }
+  wayTestInProgress = true
+  try {
+    return await runWayTestInner(test, host)
+  } finally {
+    wayTestInProgress = false
+  }
+}
+
+async function runWayTestInner(test: WayTest, host: WayTestHost): Promise<void> {
   const { tries } = test
   const { stopped, show } = host
   const began = Date.now()

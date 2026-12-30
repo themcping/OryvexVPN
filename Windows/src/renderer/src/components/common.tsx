@@ -185,7 +185,7 @@ export function WarpMark({ code, large }: { code?: string; large?: boolean }) {
   )
 }
 
-/** OryvexVPN's logo: the white bridge mark on the brand-blue tile (the app icon is drawn from the same geometry). */
+/** OryvexVPN's logo: the white open-orbit mark on the brand-blue tile (the app icon is drawn from the same geometry). */
 export function OryvexLogo({ className }: { className?: string }) {
   const gradId = React.useId()
   return (

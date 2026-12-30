@@ -7,6 +7,9 @@ on:
     branches: [main]
   workflow_dispatch:
 
+permissions:
+  contents: read
+
 concurrency:
   group: oryvex-ci-${{ github.ref }}
   cancel-in-progress: true
@@ -15,6 +18,7 @@ jobs:
   audit-quality-i18n-assets:
     name: Full Audit (4 Languages, Fonts, Animations, UI, Aether, Real Connectivity & Security)
     runs-on: ubuntu-latest
+    timeout-minutes: 10
     steps:
       - uses: actions/checkout@v5
 
@@ -251,6 +255,11 @@ jobs:
           check("oryvex-logo-mark.svg" not in Path("Windows/src/renderer/src/components/TitleBar.tsx").read_text(encoding="utf-8"), "TitleBar uses theme-reactive inline SVG logo")
           check(Path("Windows/src/renderer/src/logTranslator.ts").exists() and Path("Android/app/src/main/java/com/muvixo/oryvexvpn/LogTranslator.kt").exists(), "2-layer LogTranslator present on Windows & Android")
           check(Path("Windows/build/installer.nsh").exists() and Path("Windows/build/installerSidebar.bmp").exists() and Path("Windows/build/installerHeader.bmp").exists(), "Modern Windows NSIS installer script & BMP artwork present")
+          for ploc in ("values", "values-fa", "values-ru", "values-zh-rCN"):
+              pfile = Path(f"Android/app/src/main/res/{ploc}/plurals.xml")
+              check(pfile.exists() and "stat_days_left" in pfile.read_text(encoding="utf-8"), f"Android plurals.xml present & valid for {ploc}")
+          check(Path("Android/app/src/main/java/com/muvixo/oryvexvpn/DiscordRpcManager.kt").exists() and Path("Android/app/src/main/java/com/muvixo/oryvexvpn/ui/DiscordRpcSheet.kt").exists(), "Android Discord RPC manager & UI sheet present")
+          check(Path("Android/app/src/main/java/com/muvixo/oryvexvpn/ui/MarkdownText.kt").exists() and Path("Windows/src/renderer/src/components/MarkdownNotes.tsx").exists(), "GitHub Markdown release notes renderers present on Windows & Android")
 
           if errors:
               print(f"\nCI AUDIT FAILED ({len(errors)} issue(s)):")
@@ -263,6 +272,7 @@ jobs:
   mirror-script-check:
     name: Validate Mirror Sync Script & Schemas
     runs-on: ubuntu-latest
+    timeout-minutes: 10
     steps:
       - uses: actions/checkout@v5
       - name: Syntax-check Python scripts & validate Mirror JSON files
@@ -273,6 +283,7 @@ jobs:
   windows-typecheck-test-build:
     name: Windows TypeScript, Unit Tests & Electron-Vite Build
     runs-on: ubuntu-latest
+    timeout-minutes: 20
     steps:
       - uses: actions/checkout@v5
       - uses: actions/setup-node@v4
@@ -326,11 +337,12 @@ jobs:
   go-cores-check:
     name: Go Native Cores Syntax & Vet Check
     runs-on: ubuntu-latest
+    timeout-minutes: 15
     steps:
       - uses: actions/checkout@v5
       - uses: actions/setup-go@v5
         with:
-          go-version: '1.24'
+          go-version: '1.26.x'
           cache: false
       - name: Vet Go native core modules
         run: |
@@ -342,6 +354,7 @@ jobs:
   android-compile-unit-tests:
     name: Android Kotlin Compile & Unit Tests
     runs-on: ubuntu-latest
+    timeout-minutes: 35
     env:
       SING_BOX_VERSION: 1.14.4
     steps:

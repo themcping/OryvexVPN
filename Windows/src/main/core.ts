@@ -4406,7 +4406,7 @@ export class Core extends EventEmitter {
       // With the Per-App driver, apps set to "Other VPN" are simply left alone, so they keep the other tool's route.
       if (tun && net.otherInterface) this.log(`Apps set to "Other VPN" go through "${net.otherInterface}"`)
       else if (tun && appRules.some((r) => r.enabled && r.action === 'other')) this.log('No other VPN adapter found; apps set to "Other VPN" go direct', 'warn')
-      const noIpv6 = tun && !hasInternetIpv6(net.interfaceAlias)
+      const noIpv6 = tun && (!settings.enableIpv6 || !hasInternetIpv6(net.interfaceAlias))
       if (noIpv6) this.log('This network has no IPv6, so the VPN adapter is IPv4 only')
       else if (tun) this.log(`"${net.interfaceAlias ?? 'A network adapter'}" has IPv6, so the VPN adapter keeps IPv6 too`)
       // One inbound per app on the VPN, plus spares, so apps added while connected get their own too.

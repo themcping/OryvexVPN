@@ -51,6 +51,7 @@ export class FirefoxVpn {
   private panelPort = 10820
   private attachedExternal = false
   private lastFailedAt = 0
+  private failCount = 0
 
   constructor(
     private readonly exe: string | undefined,
@@ -103,13 +104,14 @@ export class FirefoxVpn {
     if (this.child && this.child.exitCode === null && this.token) return
     if (this.attachedExternal && this.token && (await this.call('GET', '/api/status', undefined, 2_000).then(() => true, () => false))) return
     this.attachedExternal = false
+    const backoffMs = Math.min(60_000, 3_000 * Math.pow(2, Math.max(0, this.failCount - 1)))
     const sinceFail = Date.now() - this.lastFailedAt
-    if (this.lastFailedAt > 0 && sinceFail >= 0 && sinceFail < 3_000) {
-      await new Promise((r) => setTimeout(r, 3_000 - sinceFail))
+    if (this.lastFailedAt > 0 && sinceFail >= 0 && sinceFail < backoffMs) {
+      await new Promise((r) => setTimeout(r, backoffMs - sinceFail))
     }
     this.starting ??= this.start()
-      .then(() => { this.lastFailedAt = 0 })
-      .catch((err) => { this.lastFailedAt = Date.now(); throw err })
+      .then(() => { this.lastFailedAt = 0; this.failCount = 0 })
+      .catch((err) => { this.lastFailedAt = Date.now(); this.failCount = Math.min(this.failCount + 1, 6); throw err })
       .finally(() => (this.starting = undefined))
     return this.starting
   }
@@ -135,6 +137,9 @@ export class FirefoxVpn {
     // "-app": the core lives as long as its stdin stays open, so it ends with OryvexVPN.
     const child = spawn(this.exe!, ['-app', '-data-dir', this.dataDir], { stdio: ['pipe', 'pipe', 'pipe'], windowsHide: true })
     this.child = child
+    if (child.pid) {
+      try { writeFileSync(join(this.dataDir, 'oryvex-fox.pid'), String(child.pid)) } catch {}
+    }
     let failure = ''
     const onLine = (line: string) => {
       const text = line.trim()

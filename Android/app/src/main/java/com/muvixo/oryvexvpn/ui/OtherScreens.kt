@@ -32,6 +32,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Checkbox
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.CheckboxDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
@@ -74,6 +75,16 @@ import com.muvixo.oryvexvpn.KeepUp
 import com.muvixo.oryvexvpn.R
 import com.muvixo.oryvexvpn.UpdateState
 import kotlinx.coroutines.launch
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.CubicBezierEasing
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.scaleIn
+import androidx.compose.animation.scaleOut
+import androidx.compose.ui.window.Dialog
+import androidx.compose.ui.window.DialogProperties
+import kotlinx.coroutines.delay
 
 // ---------- Apps ----------
 
@@ -343,7 +354,7 @@ private fun LinkRow(icon: ImageVector, title: String, line: String?, value: Stri
     }
 }
 
-private enum class SettingsSheet { Language, Credits, Privacy, RemoteShare, Themes, Advanced, WarpScanner, CfCdnScanner, Mirror }
+private enum class SettingsSheet { Language, Credits, Privacy, RemoteShare, Themes, Advanced, WarpScanner, CfCdnScanner, Mirror, DiscordRpc }
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -351,15 +362,28 @@ fun SettingsPage(model: AppModel, onOpenApps: () -> Unit) {
     val ctx = LocalContext.current
     LaunchedEffect(Unit) { OryvexPrefs.load(ctx) }
     var sheet by remember { mutableStateOf<SettingsSheet?>(null) }
+    var confirmReset by remember { mutableStateOf(false) }
     val tags = listOf("", "fa", "en", "ru", "zh-CN")
     val current = AppCompatDelegate.getApplicationLocales().toLanguageTags()
     val chosenLanguage = tags.firstOrNull { it.isNotEmpty() && current.startsWith(it) } ?: ""
     val languages = mapOf("" to stringResource(R.string.language_system), "fa" to stringResource(R.string.language_fa), "en" to stringResource(R.string.language_en), "ru" to stringResource(R.string.language_ru), "zh-CN" to stringResource(R.string.language_zh))
+    val discordStatus = com.muvixo.oryvexvpn.DiscordRpcManager.liveStatus
+    val discordSummary = when (discordStatus) {
+        is com.muvixo.oryvexvpn.DiscordRpcManager.RpcStatus.Connected -> stringResource(R.string.discord_status_connected, discordStatus.username)
+        is com.muvixo.oryvexvpn.DiscordRpcManager.RpcStatus.Connecting -> stringResource(R.string.discord_status_connecting)
+        is com.muvixo.oryvexvpn.DiscordRpcManager.RpcStatus.Reconnecting -> stringResource(R.string.discord_status_reconnecting)
+        is com.muvixo.oryvexvpn.DiscordRpcManager.RpcStatus.Disconnected -> stringResource(R.string.discord_status_disconnected)
+        is com.muvixo.oryvexvpn.DiscordRpcManager.RpcStatus.Error -> stringResource(R.string.discord_status_error, discordStatus.message)
+        is com.muvixo.oryvexvpn.DiscordRpcManager.RpcStatus.NotConfigured -> stringResource(R.string.discord_status_no_token)
+        is com.muvixo.oryvexvpn.DiscordRpcManager.RpcStatus.Disabled -> stringResource(R.string.discord_status_disabled)
+    }
+
     Column(Modifier.fillMaxSize().padding(horizontal = 16.dp)) {
         AppHeader(stringResource(R.string.settings_title), { HeaderTile(Icons.SlidersHorizontalFill) })
         Spacer(Modifier.height(10.dp))
-        Column(Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState()).padding(bottom = 12.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
-            SetGroup("VPN") {
+        Column(Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState()).padding(bottom = 18.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
+            // 1. Routing & Split Tunneling
+            SetGroup(stringResource(R.string.settings_group_routing)) {
                 Column(Modifier.padding(14.dp)) {
                     Segmented(
                         options = listOf(
@@ -373,22 +397,21 @@ fun SettingsPage(model: AppModel, onOpenApps: () -> Unit) {
                 }
                 HorizontalDivider(color = Oryvex.border)
                 LinkRow(Icons.SquaresFour, stringResource(R.string.apps_on_vpn), if (model.perApp) com.muvixo.oryvexvpn.PersianDigits.format(stringResource(R.string.apps_count, model.chosenApps.size)) else stringResource(R.string.apps_every), onClick = onOpenApps)
-            }
-            SetGroup(stringResource(R.string.connection)) {
-                val phone = androidx.compose.ui.platform.LocalContext.current
-                LinkRow(
-                    Icons.Power,
-                    stringResource(R.string.background_title),
-                    stringResource(if (model.backgroundAllowed) R.string.background_on else R.string.background_off),
-                ) { KeepUp.ask(phone) }
-                HorizontalDivider(color = Oryvex.border)
-                ToggleRow(Icons.ShieldCheck, stringResource(R.string.real_connectivity_title), stringResource(R.string.real_connectivity_hint), model.realConnectivity, { model.changeRealConnectivity(it) })
                 HorizontalDivider(color = Oryvex.border)
                 ToggleRow(Icons.MapPin, stringResource(R.string.bypass_iran), stringResource(R.string.bypass_iran_hint), model.bypassIran, { model.changeBypassIran(it) })
                 HorizontalDivider(color = Oryvex.border)
                 ToggleRow(Icons.MapPin, stringResource(R.string.bypass_russia), stringResource(R.string.bypass_russia_hint), model.bypassRussia, { model.changeBypassRussia(it) })
                 HorizontalDivider(color = Oryvex.border)
                 ToggleRow(Icons.MapPin, stringResource(R.string.bypass_china), stringResource(R.string.bypass_china_hint), model.bypassChina, { model.changeBypassChina(it) })
+            }
+
+            // 2. Connection, Network & DNS
+            SetGroup(stringResource(R.string.connection)) {
+                ToggleRow(Icons.Power, stringResource(R.string.auto_connect_title), stringResource(R.string.auto_connect_hint), model.autoConnect, { model.changeAutoConnect(it) })
+                HorizontalDivider(color = Oryvex.border)
+                ToggleRow(Icons.ShieldCheck, stringResource(R.string.real_connectivity_title), stringResource(R.string.real_connectivity_hint), model.realConnectivity, { model.changeRealConnectivity(it) })
+                HorizontalDivider(color = Oryvex.border)
+                ToggleRow(Icons.Globe, stringResource(R.string.enable_ipv6_title), stringResource(R.string.enable_ipv6_hint), model.enableIpv6, { model.changeEnableIpv6(it) })
                 HorizontalDivider(color = Oryvex.border)
                 ToggleRow(Icons.Zap, stringResource(R.string.fake_ip), stringResource(R.string.fake_ip_hint), model.fakeIp, { model.changeFakeIp(it) })
                 HorizontalDivider(color = Oryvex.border)
@@ -400,12 +423,9 @@ fun SettingsPage(model: AppModel, onOpenApps: () -> Unit) {
                 HorizontalDivider(color = Oryvex.border)
                 ToggleRow(Icons.ScrollText, stringResource(R.string.detailed_log), stringResource(R.string.detailed_log_hint), model.detailedLog, { model.changeDetailedLog(it) })
             }
-            SetGroup(stringResource(R.string.appearance)) {
-                LinkRow(Icons.Languages, stringResource(R.string.language), null, languages.getValue(chosenLanguage)) { sheet = SettingsSheet.Language }
-                HorizontalDivider(color = Oryvex.border)
-                val themeTitle = OryvexThemes.byId(OryvexPrefs.currentThemeId).let { if (com.muvixo.oryvexvpn.PersianDigits.isPersian()) it.nameFa else it.name }
-                LinkRow(Icons.Sparkles, stringResource(R.string.settings_color_theme), null, themeTitle) { sheet = SettingsSheet.Themes }
-                HorizontalDivider(color = Oryvex.border)
+
+            // 3. WARP Engine & Scanners
+            SetGroup(stringResource(R.string.settings_group_warp)) {
                 LinkRow(Icons.SlidersHorizontal, stringResource(R.string.adv_settings_title), stringResource(R.string.settings_advanced_hint)) { sheet = SettingsSheet.Advanced }
                 HorizontalDivider(color = Oryvex.border)
                 val activeWarpEp = OryvexPrefs.getStr(ctx, "warp_custom_endpoint", "").ifEmpty { null }
@@ -413,16 +433,36 @@ fun SettingsPage(model: AppModel, onOpenApps: () -> Unit) {
                 LinkRow(Icons.Zap, stringResource(R.string.warp_scanner_title), stringResource(R.string.warp_scanner_hint), activeWarpEp) { sheet = SettingsSheet.WarpScanner }
                 HorizontalDivider(color = Oryvex.border)
                 LinkRow(Icons.Wrench, stringResource(R.string.cf_cdn_scanner_title), stringResource(R.string.cf_cdn_scanner_hint), activeCfIp) { sheet = SettingsSheet.CfCdnScanner }
-                HorizontalDivider(color = Oryvex.border)
-                LinkRow(Icons.RefreshCw, stringResource(R.string.mirror_settings_title), stringResource(R.string.mirror_settings_hint)) { sheet = SettingsSheet.Mirror }
             }
+
+            // 4. System & Notifications (Android)
+            SetGroup(stringResource(R.string.settings_group_system)) {
+                val phone = androidx.compose.ui.platform.LocalContext.current
+                LinkRow(
+                    Icons.Power,
+                    stringResource(R.string.background_title),
+                    stringResource(if (model.backgroundAllowed) R.string.background_on else R.string.background_off),
+                ) { KeepUp.ask(phone) }
+                HorizontalDivider(color = Oryvex.border)
+                ToggleRow(Icons.Activity, stringResource(R.string.speed_notif_title), stringResource(R.string.speed_notif_hint), model.showSpeedNotif, { model.changeShowSpeedNotif(it) })
+            }
+
+            // 5. Discord Rich Presence
+            SetGroup(stringResource(R.string.discord_rpc_title)) {
+                LinkRow(Icons.Sparkles, stringResource(R.string.discord_rpc_title), discordSummary) { sheet = SettingsSheet.DiscordRpc }
+            }
+
+            // 6. Appearance & Language
+            SetGroup(stringResource(R.string.appearance)) {
+                LinkRow(Icons.Languages, stringResource(R.string.language), null, languages.getValue(chosenLanguage)) { sheet = SettingsSheet.Language }
+                HorizontalDivider(color = Oryvex.border)
+                val themeTitle = OryvexThemes.byId(OryvexPrefs.currentThemeId).let { if (com.muvixo.oryvexvpn.PersianDigits.isPersian()) it.nameFa else it.name }
+                LinkRow(Icons.Sparkles, stringResource(R.string.settings_color_theme), null, themeTitle) { sheet = SettingsSheet.Themes }
+            }
+
+            // 7. Updates, Mirror & About
             SetGroup(stringResource(R.string.about)) {
-                LinkRow(Icons.Info, stringResource(R.string.version, BuildConfig.VERSION_NAME), stringResource(R.string.licenses)) { sheet = SettingsSheet.Credits }
-                HorizontalDivider(color = Oryvex.border)
-                LinkRow(Icons.ShieldCheck, stringResource(R.string.privacy_title), null) { sheet = SettingsSheet.Privacy }
-                HorizontalDivider(color = Oryvex.border)
-                val context = androidx.compose.ui.platform.LocalContext.current
-                LinkRow(Icons.Send, stringResource(R.string.telegram_channel), stringResource(R.string.telegram_text)) { openTelegram(context) }
+                LinkRow(Icons.RefreshCw, stringResource(R.string.mirror_settings_title), stringResource(R.string.mirror_settings_hint)) { sheet = SettingsSheet.Mirror }
                 HorizontalDivider(color = Oryvex.border)
                 val update = model.update
                 LinkRow(
@@ -434,8 +474,33 @@ fun SettingsPage(model: AppModel, onOpenApps: () -> Unit) {
                         else -> null
                     },
                 ) { model.openUpdate() }
+                HorizontalDivider(color = Oryvex.border)
+                LinkRow(Icons.Info, stringResource(R.string.version, BuildConfig.VERSION_NAME), stringResource(R.string.licenses)) { sheet = SettingsSheet.Credits }
+                HorizontalDivider(color = Oryvex.border)
+                LinkRow(Icons.ShieldCheck, stringResource(R.string.privacy_title), null) { sheet = SettingsSheet.Privacy }
+                HorizontalDivider(color = Oryvex.border)
+                val context = androidx.compose.ui.platform.LocalContext.current
+                LinkRow(Icons.Send, stringResource(R.string.telegram_channel), stringResource(R.string.telegram_text)) { openTelegram(context) }
+                HorizontalDivider(color = Oryvex.border)
+                LinkRow(Icons.Trash2, stringResource(R.string.reset_defaults_title), stringResource(R.string.reset_defaults_hint)) { confirmReset = true }
             }
         }
+    }
+    if (confirmReset) {
+        OryvexConfirmModal(
+            title = stringResource(R.string.reset_defaults_title),
+            message = stringResource(R.string.reset_defaults_confirm),
+            confirmLabel = stringResource(R.string.reset_defaults_action),
+            cancelLabel = stringResource(R.string.cancel),
+            destructive = true,
+            onDismiss = { confirmReset = false },
+            onConfirm = {
+                confirmReset = false
+                model.resetAllSettings()
+                OryvexPrefs.resetToDefaults(ctx)
+                OryvexToast.show(ctx.getString(R.string.reset_defaults_done), OryvexToastKind.Success)
+            },
+        )
     }
     val open = sheet ?: return
     if (open == SettingsSheet.RemoteShare) {
@@ -475,6 +540,7 @@ fun SettingsPage(model: AppModel, onOpenApps: () -> Unit) {
             SettingsSheet.WarpScanner -> CfScannerSheet(onApplyIp = { ep -> OryvexPrefs.setStr(ctx, "warp_custom_endpoint", ep) }, onDismiss = { sheet = null }, fixedMode = "warp")
             SettingsSheet.CfCdnScanner -> CfScannerSheet(onApplyIp = { ip -> OryvexPrefs.setStr(ctx, "custom_cf_ip", ip) }, onDismiss = { sheet = null }, fixedMode = "cdn")
             SettingsSheet.Mirror -> MirrorSettingsSheet(onDismiss = { sheet = null })
+            SettingsSheet.DiscordRpc -> DiscordRpcSheet(onDismiss = { sheet = null })
             SettingsSheet.RemoteShare -> Unit
             }
         }
@@ -580,5 +646,72 @@ private fun MirrorSettingsSheet(onDismiss: () -> Unit) {
             icon = Icons.RefreshCw,
             enabled = !syncing,
         )
+    }
+}
+
+@Composable
+private fun OryvexConfirmModal(
+    title: String,
+    message: String,
+    confirmLabel: String,
+    cancelLabel: String,
+    destructive: Boolean = false,
+    onDismiss: () -> Unit,
+    onConfirm: () -> Unit,
+) {
+    var shown by remember { mutableStateOf(false) }
+    var closing by remember { mutableStateOf(false) }
+    val scope = rememberCoroutineScope()
+
+    LaunchedEffect(Unit) { shown = true }
+
+    fun dismissAnimated(after: () -> Unit) {
+        if (closing) return
+        closing = true
+        shown = false
+        scope.launch {
+            delay(180L)
+            after()
+        }
+    }
+
+    Dialog(
+        onDismissRequest = { dismissAnimated(onDismiss) },
+        properties = DialogProperties(usePlatformDefaultWidth = false),
+    ) {
+        AnimatedVisibility(
+            visible = shown,
+            enter = fadeIn(tween(210, easing = CubicBezierEasing(0.16f, 1f, 0.3f, 1f))) +
+                scaleIn(initialScale = 0.94f, animationSpec = tween(210, easing = CubicBezierEasing(0.16f, 1f, 0.3f, 1f))),
+            exit = fadeOut(tween(170, easing = CubicBezierEasing(0.4f, 0f, 1f, 1f))) +
+                scaleOut(targetScale = 0.94f, animationSpec = tween(170, easing = CubicBezierEasing(0.4f, 0f, 1f, 1f))),
+        ) {
+            Surface(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 24.dp),
+                shape = androidx.compose.foundation.shape.RoundedCornerShape(20.dp),
+                color = Oryvex.popover,
+                border = androidx.compose.foundation.BorderStroke(1.dp, Oryvex.border),
+            ) {
+                Column(Modifier.padding(20.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                    Text(title, style = MaterialTheme.typography.titleLarge, color = Oryvex.foreground)
+                    Text(message, style = MaterialTheme.typography.bodySmall, color = Oryvex.mutedForeground)
+                    Row(
+                        Modifier.fillMaxWidth().padding(top = 4.dp),
+                        horizontalArrangement = Arrangement.End,
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        TextButton(onClick = { dismissAnimated(onDismiss) }) {
+                            Text(cancelLabel, color = Oryvex.brand)
+                        }
+                        Spacer(Modifier.width(8.dp))
+                        TextButton(onClick = { dismissAnimated(onConfirm) }) {
+                            Text(confirmLabel, color = if (destructive) Oryvex.destructive else Oryvex.brand)
+                        }
+                    }
+                }
+            }
+        }
     }
 }

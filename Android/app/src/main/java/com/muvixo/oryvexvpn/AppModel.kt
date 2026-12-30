@@ -933,9 +933,11 @@ class AppModel(context: Context) {
      * cloudflare.com/cdn-cgi/trace, api.country.is, ipwho.is, and ipinfo.io/json.
      * First valid answer wins immediately so slow/blocked GeoIP endpoints never freeze the UI.
      */
+    private class ExitBox(val value: Exit?)
+
     private fun exitLocation(proxy: LocalAccess): Exit? {
         val timeoutMs = 4_500
-        val results = java.util.concurrent.LinkedBlockingQueue<Exit?>()
+        val results = java.util.concurrent.LinkedBlockingQueue<ExitBox>()
         val tasks: List<() -> Exit?> = listOf(
             { trace { Net.through(proxy, TRACE_URL, timeoutMs) } },
             {
@@ -973,14 +975,18 @@ class AppModel(context: Context) {
             },
         )
         for (task in tasks) {
-            Thread { results.offer(runCatching { task() }.getOrNull()) }.apply { isDaemon = true }.start()
+            Thread {
+                val res = try { task() } catch (_: Throwable) { null }
+                results.offer(ExitBox(res))
+            }.apply { isDaemon = true; name = "oryvex-geoip" }.start()
         }
         val deadline = System.currentTimeMillis() + timeoutMs + 500L
         var best: Exit? = null
         var received = 0
         while (received < tasks.size && System.currentTimeMillis() < deadline) {
             val left = (deadline - System.currentTimeMillis()).coerceAtLeast(1L)
-            val r = results.poll(left, java.util.concurrent.TimeUnit.MILLISECONDS) ?: break
+            val box = results.poll(left, java.util.concurrent.TimeUnit.MILLISECONDS) ?: break
+            val r = box.value
             received++
             if (r != null) {
                 // On Cloudflare WARP Anycast 104.28.x.x IPs, prefer a result that already has city or return first valid immediately.
@@ -1274,17 +1280,24 @@ class AppModel(context: Context) {
 
     // ---------- the full test ----------
 
+    private val wayTestLock = Any()
+
     fun startWayTest() {
-        // Beside a connection it would measure what that left of the line.
-        if (tester != null || status != VpnState.Status.Stopped) return
-        val kinds = ways.filter { (it != WayKind.Firefox || foxAccounts?.any { a -> a.ready } == true) && (it != WayKind.Proton || protonUser != null) }
-        val one = WayTester(app, waysLog) { t -> ui { if (tester != null) wayTest = t } }
-        tester = one
+        // Strict Mutex so two Full Tests can never overlap on mobile sockets.
+        val (kinds, one) = synchronized(wayTestLock) {
+            if (tester != null || status != VpnState.Status.Stopped) return
+            val k = ways.filter { (it != WayKind.Firefox || foxAccounts?.any { a -> a.ready } == true) && (it != WayKind.Proton || protonUser != null) }
+            val t = WayTester(app, waysLog) { cur -> ui { if (tester === cur || tester != null) wayTest = cur } }
+            tester = t
+            k to t
+        }
         wayTest = WayTest(true, System.currentTimeMillis(), Ways.toTest(kinds).map { WayTry(it) })
         work.execute {
-            val done = runCatching { one.run(kinds) }.getOrNull() ?: one.last()
+            val done = try { one.run(kinds) } catch (_: Throwable) { one.last() }
+            synchronized(wayTestLock) {
+                if (tester === one) tester = null
+            }
             ui {
-                tester = null
                 wayTest = done
             }
         }
@@ -1657,6 +1670,41 @@ class AppModel(context: Context) {
     /** Updates every subscription and then tests every server: the dashboard's refresh. */
     fun refreshAll() {
         updateSubscriptions(onlyStale = false) { measure() }
+    }
+
+    fun changeEnableIpv6(on: Boolean) {
+        enableIpv6 = on
+        store.enableIpv6 = on
+        if (running) restart()
+    }
+
+    fun changeAutoConnect(on: Boolean) {
+        autoConnect = on
+        store.autoConnect = on
+    }
+
+    fun changeShowSpeedNotif(on: Boolean) {
+        showSpeedNotif = on
+        store.showSpeedNotif = on
+    }
+
+    fun resetAllSettings() {
+        store.resetToDefaults()
+        app.getSharedPreferences("oryvex_advanced_prefs", android.content.Context.MODE_PRIVATE).edit().clear().apply()
+        com.muvixo.oryvexvpn.ui.OryvexPrefs.load(app)
+        DiscordRpcManager.stop()
+        perApp = store.perApp
+        bypassIran = store.bypassIran
+        bypassRussia = store.bypassRussia
+        bypassChina = store.bypassChina
+        fakeIp = store.fakeIp
+        realConnectivity = store.realConnectivity
+        detailedLog = store.detailedLog
+        enableIpv6 = store.enableIpv6
+        autoConnect = store.autoConnect
+        showSpeedNotif = store.showSpeedNotif
+        remoteShare = store.remoteShare
+        if (running) restart()
     }
 
     fun changeDetailedLog(on: Boolean) {

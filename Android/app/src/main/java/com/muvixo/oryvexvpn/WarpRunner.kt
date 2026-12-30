@@ -347,6 +347,15 @@ class WarpRunner(private val context: Context, private val log: File) {
     fun openApart(over: () -> Boolean): Opened {
         halt = over
         dir.mkdirs()
+        // Genuinely reuse an already-running, verified local WARP SOCKS instance instead of spawning duplicate Aether processes.
+        val existingPort = activeWarpPort
+        val existingProc = activeWarpProcess
+        if (existingPort != null && existingProc != null && exitCode(existingProc) == null) {
+            if (Net.pingThroughSocks(existingPort, 3_500)) {
+                note("Free WARP (via-WARP chain): reusing active local WARP SOCKS $existingPort (no duplicate process)")
+                return Opened(existingPort, existingProc) { /* shared instance owned by primary runner */ }
+            }
+        }
         ensureAccount {}
         val sni = customWarpSni().ifEmpty { names().current }
         val customPeer = customWarpEndpoint().ifEmpty { null }
@@ -382,7 +391,9 @@ class WarpRunner(private val context: Context, private val log: File) {
         }
         saveWay(Warp.Way(won.method, won.gateway, won.style))
         note("Free WARP (via-WARP chain): ready via ${won.method.label}${won.gateway?.let { " on $it" } ?: ""} (local SOCKS ${won.port})")
-        return Opened(won.port, won.process) { stop() }
+        activeWarpPort = won.port
+        activeWarpProcess = won.process
+        return Opened(won.port, won.process) { if (activeWarpProcess === won.process) { activeWarpPort = null; activeWarpProcess = null }; stop() }
     }
 
     /**
@@ -417,7 +428,8 @@ class WarpRunner(private val context: Context, private val log: File) {
         halt = over
         dir.mkdirs()
         val port = Programs.freePort()
-        val process = launch(Warp.psiphonArgs(port, psiphonBin.path, File(dir, "${inside ?: "own"}-psiphon").path, region, through), "psiphon")
+        val psiphonDataDir = File(dir, "${inside ?: "own"}-psiphon").apply { mkdirs() }
+        val process = launch(Warp.psiphonArgs(port, psiphonBin.path, psiphonDataDir.path, region, through), "psiphon")
         val deadline = System.currentTimeMillis() + PSIPHON_READY_MS
         while (exitCode(process) == null && System.currentTimeMillis() < deadline && !over()) {
             checkCancelled()
@@ -441,6 +453,8 @@ class WarpRunner(private val context: Context, private val log: File) {
     private fun keep(won: Won, onDied: () -> Unit, sni: String, fullSpeed: Boolean = false): Int {
         winner = won.process
         live = won
+        activeWarpPort = won.port
+        activeWarpProcess = won.process
         this.onDied = onDied
         // A hidden name isn't what the network sees, so it isn't shown as the one in use.
         liveName = sni.takeIf { won.method.showsName }
@@ -516,7 +530,7 @@ class WarpRunner(private val context: Context, private val log: File) {
             if (!quiet) note("SNI list: $count server names from OryvexVPN's list")
             true
         } catch (e: IOException) {
-            if (!quiet) note("SNI list: it didn't come (${e.message}), so Bridge uses the one it has")
+            if (!quiet) note("SNI list: it didn't come (${e.message}), so OryvexVPN uses the one it has")
             false
         }
     }
@@ -852,7 +866,7 @@ class WarpRunner(private val context: Context, private val log: File) {
             note("Free WARP: making your own WARP account through the tunnel")
             runToEnd(Warp.registerArgs(File(own, "aether.toml").path, upstream = "socks5://${proxy.user}:${proxy.secret}@127.0.0.1:${proxy.port}"), 60_000)
             val made = File(own, Warp.IDENTITY_FILE)
-            if (!made.exists()) return note("Free WARP: your own account could not be made yet; Bridge tries again next time")
+            if (!made.exists()) return note("Free WARP: your own account could not be made yet; OryvexVPN tries again next time")
             made.copyTo(File(dir, Warp.IDENTITY_FILE), overwrite = true)
             File(dir, Warp.STARTER_MARK).delete()
             note("Free WARP: your own WARP account is ready and is used from the next connection")
@@ -1080,6 +1094,8 @@ class WarpRunner(private val context: Context, private val log: File) {
             if (gateway == null) gateway = Warp.gateway(text)
             if (Warp.NO_IPV6.containsMatchIn(text)) {
                 said.offer("this network has no IPv6")
+            } else if (text.contains("connect-ip status: 400", ignoreCase = true) || text.contains("status: 400", ignoreCase = true)) {
+                said.offer("H2_400")
             } else if (Warp.ready(text, port)) {
                 won = true
                 said.offer("")
@@ -1097,6 +1113,16 @@ class WarpRunner(private val context: Context, private val log: File) {
         while (true) {
             val text = said.poll(200, TimeUnit.MILLISECONDS)
             if (text == "") return Won(method, port, process, psiphonPort, gateway ?: peer, style, relay?.second)
+            if (text == "H2_400") {
+                note("Free WARP: MASQUE HTTP/2 returned connect-ip status 400; retrying cleanly on a fresh gateway")
+                end(process)
+                Programs.pause(400) { exitCode(process) != null }
+                val nextGw = Warp.takeGateway()
+                if (peer != nextGw) {
+                    return attempt(method, psiphon, region, sni, nextGw, (until - System.currentTimeMillis()).coerceIn(10_000L, 25_000L), handoff, style, fixedPort, through, true, "turbo", noize, mine, over)
+                }
+                return Lost(method, "connect-ip status 400")
+            }
             if (text != null && text.startsWith("FAST:")) {
                 val fastEp = text.removePrefix("FAST:")
                 note("Free WARP: fast-tracking ${method.label} on scanned endpoint $fastEp (${bestCandidateRtt}ms)")
@@ -1219,6 +1245,8 @@ class WarpRunner(private val context: Context, private val log: File) {
     private fun freePort(): Int = ServerSocket(0, 1, InetAddress.getByName("127.0.0.1")).use { it.localPort }
 
     companion object {
+        @Volatile private var activeWarpPort: Int? = null
+        @Volatile private var activeWarpProcess: Process? = null
         private const val TAG = "OryvexVPN"
         private const val WAYS_FILE = "oryvex-warp-ways.json"
 

@@ -1,5 +1,10 @@
 package com.muvixo.oryvexvpn.ui
 
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.expandVertically
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -20,6 +25,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.muvixo.oryvexvpn.CfScanSettings
 import com.muvixo.oryvexvpn.CfScanner
 import com.muvixo.oryvexvpn.PersianDigits
 import com.muvixo.oryvexvpn.R
@@ -40,6 +46,18 @@ fun CfScannerSheet(
     val isThisModeRunning = progress.running && CfScanner.liveMode == mode
     val visibleResults = if (CfScanner.liveMode == mode) progress.results else emptyList()
     var activeValue by remember(mode) { mutableStateOf(OryvexPrefs.getStr(ctx, prefKey, "")) }
+    var showTuning by remember { mutableStateOf(false) }
+
+    var concurrency by remember { mutableStateOf(OryvexPrefs.getInt(ctx, "scanner_concurrency", 16)) }
+    var timeoutMs by remember { mutableStateOf(OryvexPrefs.getInt(ctx, "scanner_timeout_ms", 800)) }
+    var earlyStop by remember { mutableStateOf(OryvexPrefs.getInt(ctx, "scanner_early_stop", 5)) }
+    var maxPingMs by remember { mutableStateOf(OryvexPrefs.getInt(ctx, "scanner_max_ping_ms", 260)) }
+
+    val sliderColors = SliderDefaults.colors(
+        thumbColor = theme.hi,
+        activeTrackColor = theme.primary,
+        inactiveTrackColor = OryvexThemes.border,
+    )
 
     fun applyValue(value: String, showToast: Boolean = true) {
         OryvexPrefs.setStr(ctx, prefKey, value)
@@ -60,7 +78,16 @@ fun CfScannerSheet(
     fun startScan(targetMode: String) {
         CfScanner.liveMode = targetMode
         CfScanner.liveAppliedIp = ""
-        CfScanner.startBackground(mode = targetMode) { p ->
+        val cfg = CfScanSettings.load(ctx)
+        CfScanner.startBackground(
+            mode = targetMode,
+            port = if (targetMode == "warp") 2408 else 443,
+            maxIps = cfg.maxIps,
+            concurrency = concurrency,
+            timeoutMs = timeoutMs,
+            earlyStopCount = earlyStop,
+            maxPingMs = maxPingMs,
+        ) { p ->
             if (!p.running && p.results.isNotEmpty() && CfScanner.liveAppliedIp.isEmpty()) {
                 val best = p.results.first()
                 val formatted = if (targetMode == "warp") "${best.ip}:${best.port}" else best.ip
@@ -89,7 +116,7 @@ fun CfScannerSheet(
         color = OryvexThemes.tile,
         border = BorderStroke(1.dp, OryvexThemes.border),
     ) {
-        Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
@@ -201,6 +228,73 @@ fun CfScannerSheet(
                 }
             }
 
+            // Collapsible quick scanner tuning
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clip(RoundedCornerShape(10.dp))
+                    .background(OryvexThemes.canvas)
+                    .border(1.dp, OryvexThemes.border, RoundedCornerShape(10.dp))
+                    .clickable { showTuning = !showTuning }
+                    .padding(horizontal = 12.dp, vertical = 8.dp),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Text(
+                    stringResource(R.string.scanner_tuning_title),
+                    color = theme.hi,
+                    fontSize = 12.sp,
+                    fontWeight = FontWeight.SemiBold,
+                )
+                Text(
+                    "${PersianDigits.format(concurrency)}w · ${PersianDigits.formatMs(timeoutMs)} · ≤${PersianDigits.format(earlyStop)}",
+                    color = Color(0xFF94A3B8),
+                    fontFamily = OryvexMonoFont(),
+                    fontSize = 11.sp,
+                )
+            }
+
+            AnimatedVisibility(
+                visible = showTuning,
+                enter = expandVertically() + fadeIn(),
+                exit = shrinkVertically() + fadeOut(),
+            ) {
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clip(RoundedCornerShape(12.dp))
+                        .background(OryvexThemes.canvas)
+                        .border(1.dp, OryvexThemes.border, RoundedCornerShape(12.dp))
+                        .padding(10.dp),
+                    verticalArrangement = Arrangement.spacedBy(4.dp),
+                ) {
+                    Text("${stringResource(R.string.scanner_concurrency)}: ${PersianDigits.format(concurrency)}", color = Color(0xFFCBD5E1), fontSize = 11.5.sp)
+                    Slider(
+                        value = concurrency.toFloat(),
+                        onValueChange = { concurrency = it.toInt(); OryvexPrefs.setInt(ctx, "scanner_concurrency", concurrency) },
+                        valueRange = 4f..32f,
+                        enabled = !isThisModeRunning,
+                        colors = sliderColors,
+                    )
+                    Text("${stringResource(R.string.scanner_timeout)}: ${PersianDigits.formatMs(timeoutMs)}", color = Color(0xFFCBD5E1), fontSize = 11.5.sp)
+                    Slider(
+                        value = timeoutMs.toFloat(),
+                        onValueChange = { timeoutMs = (it.toInt() / 50) * 50; OryvexPrefs.setInt(ctx, "scanner_timeout_ms", timeoutMs) },
+                        valueRange = 400f..2000f,
+                        enabled = !isThisModeRunning,
+                        colors = sliderColors,
+                    )
+                    Text("${stringResource(R.string.scanner_early_stop)}: ${PersianDigits.format(earlyStop)} (≤ ${PersianDigits.formatMs(maxPingMs)})", color = Color(0xFFCBD5E1), fontSize = 11.5.sp)
+                    Slider(
+                        value = earlyStop.toFloat(),
+                        onValueChange = { earlyStop = it.toInt(); OryvexPrefs.setInt(ctx, "scanner_early_stop", earlyStop) },
+                        valueRange = 2f..12f,
+                        enabled = !isThisModeRunning,
+                        colors = sliderColors,
+                    )
+                }
+            }
+
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
                 Button(
                     onClick = {
@@ -226,27 +320,44 @@ fun CfScannerSheet(
             }
 
             if (CfScanner.liveMode == mode && progress.total > 0) {
-                val frac = (progress.tested.toFloat() / progress.total.coerceAtLeast(1)).coerceIn(0f, 1f)
+                val frac = if (!progress.running && progress.earlyStopped) 1f else (progress.tested.toFloat() / progress.total.coerceAtLeast(1)).coerceIn(0f, 1f)
                 LinearProgressIndicator(
                     progress = { frac },
                     modifier = Modifier.fillMaxWidth().height(6.dp).clip(RoundedCornerShape(99.dp)),
-                    color = theme.primary,
+                    color = if (progress.earlyStopped) Color(0xFF22C55E) else theme.primary,
                     trackColor = OryvexThemes.canvas,
                 )
-                Text(
-                    text = stringResource(
-                        R.string.cf_scanner_progress,
-                        PersianDigits.format(progress.tested),
-                        PersianDigits.format(progress.total),
-                        PersianDigits.format(visibleResults.size),
-                    ),
-                    color = Color(0xFF94A3B8),
-                    fontSize = 12.sp,
-                )
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Text(
+                        text = stringResource(
+                            R.string.cf_scanner_progress,
+                            PersianDigits.format(progress.tested),
+                            PersianDigits.format(progress.total),
+                            PersianDigits.format(visibleResults.size),
+                        ),
+                        color = Color(0xFF94A3B8),
+                        fontSize = 11.5.sp,
+                        modifier = Modifier.weight(1f),
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                    if (progress.earlyStopped) {
+                        Text(
+                            text = stringResource(R.string.scanner_early_stopped),
+                            color = Color(0xFF34D399),
+                            fontSize = 11.sp,
+                            fontWeight = FontWeight.SemiBold,
+                        )
+                    }
+                }
             }
 
-            LazyColumn(modifier = Modifier.heightIn(max = 260.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                items(visibleResults) { item ->
+            LazyColumn(modifier = Modifier.heightIn(max = 240.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                items(visibleResults, key = { "${it.ip}:${it.port}" }) { item ->
                     val candidateValue = if (isWarp) "${item.ip}:${item.port}" else item.ip
                     val isApplied = activeValue == candidateValue
                     Row(
@@ -263,7 +374,7 @@ fun CfScannerSheet(
                             Text(candidateValue, color = Color.White, fontFamily = OryvexMonoFont(), fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
                             Text(
                                 "${PersianDigits.formatMs(item.rttMs)} • ±${PersianDigits.format(item.jitterMs)} • ${PersianDigits.format(item.lossPct)}%",
-                                color = Color(0xFF34D399),
+                                color = if (item.rttMs <= 200) Color(0xFF34D399) else Color(0xFFFBBF24),
                                 fontSize = 11.sp,
                             )
                         }

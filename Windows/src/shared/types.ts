@@ -449,6 +449,31 @@ export interface Settings {
   advanced?: AdvancedConnectionSettings
   /** Verify real end-to-end internet connectivity through the tunnel (up to 5 retries) before marking connected. */
   realConnectivity?: boolean
+  /** Enable IPv6 TUN routing (default false to prevent IPv6/853 reject spam on IPv4 networks). */
+  enableIpv6?: boolean
+  /** Automatically connect to the last selected server on app launch. */
+  autoConnect?: boolean
+  /** Automatically reconnect if the tunnel drops unexpectedly. */
+  autoReconnect?: boolean
+  /** Launch OryvexVPN automatically when Windows starts. */
+  startWithWindows?: boolean
+  /** Minimize to system tray instead of exiting when closing the main window. */
+  closeToTray?: boolean
+  /** Discord RPC privacy & display toggles. */
+  discordShowServer?: boolean
+  discordShowCountry?: boolean
+  discordShowProtocol?: boolean
+  discordShowTimer?: boolean
+  discordShowIdle?: boolean
+  /** Auto-reconnect to Discord with smart backoff when Discord launches or restarts. */
+  discordAutoReconnect?: boolean
+  /** WARP / CDN Scanner & Full Test tuning. */
+  scannerConcurrency?: number
+  scannerTimeoutMs?: number
+  scannerEarlyStop?: number
+  scannerMaxPingMs?: number
+  scannerMaxIps?: number
+  fullTestConcurrency?: number
 }
 
 /** sing-box's TUN stacks. mixed: Windows' own TCP with gVisor's UDP (default). system: Windows' own for both. gvisor: gVisor for both. */
@@ -708,7 +733,7 @@ export interface OryvexApi {
   winMaximize: () => Promise<boolean>
   winClose: () => Promise<void>
   winIsMaximized: () => Promise<boolean>
-  cfScanStart: (opts: { mode: 'cdn' | 'warp'; port?: number; maxIps?: number }) => Promise<CfScanResult[]>
+  cfScanStart: (opts: { mode: 'cdn' | 'warp'; port?: number; maxIps?: number; concurrency?: number; timeoutMs?: number; earlyStopCount?: number; maxPingMs?: number }) => Promise<CfScanResult[]>
   cfScanStop: () => Promise<boolean>
   cfApplyIp: (ip: string, mode?: 'cdn' | 'warp', port?: number) => Promise<Settings>
   onCfScanProgress: (fn: (p: CfScanProgress) => void) => () => void
@@ -842,6 +867,11 @@ export interface OryvexApi {
   addPublicConfigs(): Promise<ImportResult>
 
   updateSettings(patch: Partial<Settings>): Promise<void>
+  resetSettings(): Promise<void>
+  getDiscordStatus(): Promise<DiscordRpcStatus>
+  disconnectDiscordRpc(): Promise<DiscordRpcStatus>
+  reconnectDiscordRpc(): Promise<DiscordRpcStatus>
+  testDiscordRpc(): Promise<{ ok: boolean; username?: string; error?: string; errorCode?: string }>
 
   saveAppRule(rule: AppRule): Promise<void>
   removeAppRule(id: string): Promise<void>
@@ -1050,5 +1080,18 @@ export interface CfScanProgress {
   tested: number
   total: number
   found: number
+  earlyStopped?: boolean
   results: CfScanResult[]
+}
+
+export interface DiscordRpcStatus {
+  enabled: boolean
+  connected: boolean
+  state: 'disabled' | 'disconnected' | 'connecting' | 'reconnecting' | 'connected' | 'error'
+  autoReconnect: boolean
+  username?: string
+  clientId: string
+  lastError?: string
+  lastErrorCode?: string
+  lastSyncedAt?: number
 }

@@ -38,15 +38,23 @@ fun UpdateSheet(model: AppModel) {
     val info = state.info ?: return
     val context = LocalContext.current
     val persian = LocalConfiguration.current.locales[0].language == "fa"
-    val notes = Updates.notes(info.notes, persian)
+    val markdownNotes = Updates.markdown(info.notes, persian)
     ModalBottomSheet(onDismissRequest = { model.closeUpdateSheet() }, containerColor = Oryvex.popover) {
         Column(Modifier.padding(horizontal = 16.dp).padding(bottom = 24.dp)) {
             Text(stringResource(R.string.update_title), style = MaterialTheme.typography.titleLarge)
             Text(stringResource(R.string.update_version, info.version, Formatter.formatShortFileSize(context, info.size)), style = MaterialTheme.typography.bodySmall)
-            if (notes.isNotEmpty()) {
+            if (markdownNotes.isNotEmpty()) {
                 Spacer(Modifier.height(10.dp))
-                Column(Modifier.fillMaxWidth().heightIn(max = 220.dp).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    for (line in notes) Text(line, style = MaterialTheme.typography.bodySmall)
+                Box(
+                    Modifier
+                        .fillMaxWidth()
+                        .heightIn(max = 280.dp)
+                        .clip(androidx.compose.foundation.shape.RoundedCornerShape(12.dp))
+                        .background(Oryvex.card)
+                        .verticalScroll(rememberScrollState())
+                        .padding(12.dp),
+                ) {
+                    MarkdownReleaseNotes(markdownNotes, Modifier.fillMaxWidth())
                 }
             }
             if (model.running) {

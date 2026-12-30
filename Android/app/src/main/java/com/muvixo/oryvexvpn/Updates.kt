@@ -65,6 +65,19 @@ object Updates {
     }
 
     /** What changed, as a few lines in the app's language: the release text has English first, then Persian in an RTL block. */
+    /** Full Markdown release notes for the active language (preserving headings, code blocks, tables, checklists, and links). */
+    fun markdown(body: String, persian: Boolean): String {
+        val text = body.replace("\r\n", "\n").trim()
+        if (text.isEmpty()) return ""
+        return if (persian && text.contains("<div dir=\"rtl\">", ignoreCase = true)) {
+            text.substringAfter("<div dir=\"rtl\">", "").substringBefore("</div>").trim()
+        } else if (!persian && text.contains("<div dir=\"rtl\">", ignoreCase = true)) {
+            text.substringBefore("<div dir=\"rtl\">").trim().removeSuffix("---").trim()
+        } else {
+            text
+        }
+    }
+
     fun notes(body: String, persian: Boolean, max: Int = 6): List<String> {
         val text = body.replace("\r\n", "\n")
         val part = if (persian) {
@@ -128,7 +141,7 @@ class Updater(private val context: Context) {
         val flags = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) PackageManager.GET_SIGNING_CERTIFICATES else @Suppress("DEPRECATION") PackageManager.GET_SIGNATURES
         val packages = context.packageManager
         val update = packages.getPackageArchiveInfo(apk.path, flags) ?: throw UpdateRejected("not an app")
-        if (update.packageName != context.packageName) throw UpdateRejected("not Bridge")
+        if (update.packageName != context.packageName) throw UpdateRejected("not OryvexVPN")
         val mine = packages.getPackageInfo(context.packageName, flags)
         val signers = signers(update)
         if (signers.isEmpty() || signers != signers(mine)) throw UpdateRejected("signed by someone else")

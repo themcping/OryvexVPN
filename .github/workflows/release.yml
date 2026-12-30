@@ -31,7 +31,7 @@ permissions:
 
 concurrency:
   group: oryvex-release-${{ github.ref }}
-  cancel-in-progress: true
+  cancel-in-progress: false
 
 env:
   SING_BOX_VERSION: 1.14.4
@@ -42,6 +42,7 @@ jobs:
   libbox:
     name: Build Android sing-box library (libbox.aar)
     runs-on: ubuntu-latest
+    timeout-minutes: 30
     if: startsWith(github.ref, 'refs/tags/v') || (github.event_name == 'workflow_dispatch' && inputs.target != 'windows')
     steps:
       - name: Reuse libbox.aar if already built
@@ -61,7 +62,7 @@ jobs:
         if: steps.cached.outputs.cache-hit != 'true'
         uses: actions/setup-go@v5
         with:
-          go-version: 1.26.10
+          go-version: 1.26.12
           cache: false
       - name: Set up Android NDK
         if: steps.cached.outputs.cache-hit != 'true'
@@ -100,6 +101,7 @@ jobs:
   lantern:
     name: Build Android Lantern core (liblantern.so)
     runs-on: ubuntu-latest
+    timeout-minutes: 25
     if: startsWith(github.ref, 'refs/tags/v') || (github.event_name == 'workflow_dispatch' && inputs.target != 'windows')
     steps:
       - uses: actions/checkout@v5
@@ -191,7 +193,7 @@ jobs:
       - name: Set up Go & build native free/hello/proton + Tor
         uses: actions/setup-go@v5
         with:
-          go-version: 1.26.10
+          go-version: 1.26.12
           cache: false
       - name: Build Go free-network cores
         run: bash scripts/ci/get-free.sh
@@ -337,7 +339,7 @@ jobs:
       - name: Set up Go 1.26
         uses: actions/setup-go@v5
         with:
-          go-version: 1.26.10
+          go-version: 1.26.12
           cache: false
       - name: Install Node dependencies
         run: npm ci

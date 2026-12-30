@@ -70,6 +70,12 @@ object OryvexPrefs {
 
     fun setStr(ctx: Context, key: String, v: String) =
         ctx.getSharedPreferences(PREF, Context.MODE_PRIVATE).edit().putString(key, v).apply()
+
+    fun resetToDefaults(ctx: Context) {
+        currentThemeId = "royal_blue"
+        ctx.getSharedPreferences(PREF, Context.MODE_PRIVATE).edit().clear().apply()
+        com.muvixo.oryvexvpn.DiscordRpcManager.stop()
+    }
 }
 
 @Composable
@@ -181,8 +187,12 @@ fun AdvancedSettingsSheet(onDismiss: () -> Unit) {
     var autoRec by remember { mutableStateOf(OryvexPrefs.getBool(ctx, "auto_reconnect", true)) }
     var strict by remember { mutableStateOf(OryvexPrefs.getBool(ctx, "strict_route", false)) }
     var insecure by remember { mutableStateOf(OryvexPrefs.getBool(ctx, "allow_insecure", false)) }
-    var discordRpc by remember { mutableStateOf(OryvexPrefs.getBool(ctx, "discord_rpc", false)) }
     var customCfIp by remember { mutableStateOf(OryvexPrefs.getStr(ctx, "custom_cf_ip", "")) }
+    var fullTestConc by remember { mutableStateOf(OryvexPrefs.getInt(ctx, "full_test_concurrency", 2).coerceIn(1, 6)) }
+    var scanConc by remember { mutableStateOf(OryvexPrefs.getInt(ctx, "scanner_concurrency", 16).coerceIn(4, 32)) }
+    var scanTimeout by remember { mutableStateOf(OryvexPrefs.getInt(ctx, "scanner_timeout_ms", 800).coerceIn(400, 2000)) }
+    var scanEarlyStop by remember { mutableStateOf(OryvexPrefs.getInt(ctx, "scanner_early_stop", 5).coerceIn(2, 12)) }
+    var maxRetries by remember { mutableStateOf(OryvexPrefs.getInt(ctx, "max_retries", 3).coerceIn(1, 8)) }
 
     val sliderColors = SliderDefaults.colors(
         thumbColor = theme.hi,
@@ -510,6 +520,21 @@ fun AdvancedSettingsSheet(onDismiss: () -> Unit) {
                     Text("${stringResource(R.string.adv_dial_timeout)}: ${PersianDigits.format(timeout)}", color = Color(0xFFCBD5E1), fontSize = 12.sp)
                     Slider(value = timeout.toFloat(), onValueChange = { timeout = it.toInt(); OryvexPrefs.setInt(ctx, "dial_timeout", timeout) }, valueRange = 3f..25f, colors = sliderColors)
 
+                    Text("${stringResource(R.string.adv_max_retries)}: ${PersianDigits.format(maxRetries)}", color = Color(0xFFCBD5E1), fontSize = 12.sp)
+                    Slider(value = maxRetries.toFloat(), onValueChange = { maxRetries = it.toInt(); OryvexPrefs.setInt(ctx, "max_retries", maxRetries) }, valueRange = 1f..8f, colors = sliderColors)
+
+                    Text("${stringResource(R.string.adv_full_test_concurrency)}: ${PersianDigits.format(fullTestConc)}", color = Color(0xFFCBD5E1), fontSize = 12.sp)
+                    Slider(value = fullTestConc.toFloat(), onValueChange = { fullTestConc = it.toInt(); OryvexPrefs.setInt(ctx, "full_test_concurrency", fullTestConc) }, valueRange = 1f..6f, colors = sliderColors)
+
+                    Text("${stringResource(R.string.scanner_concurrency)}: ${PersianDigits.format(scanConc)}", color = Color(0xFFCBD5E1), fontSize = 12.sp)
+                    Slider(value = scanConc.toFloat(), onValueChange = { scanConc = it.toInt(); OryvexPrefs.setInt(ctx, "scanner_concurrency", scanConc) }, valueRange = 4f..32f, colors = sliderColors)
+
+                    Text("${stringResource(R.string.scanner_timeout)}: ${PersianDigits.formatMs(scanTimeout)}", color = Color(0xFFCBD5E1), fontSize = 12.sp)
+                    Slider(value = scanTimeout.toFloat(), onValueChange = { scanTimeout = (it.toInt() / 50) * 50; OryvexPrefs.setInt(ctx, "scanner_timeout_ms", scanTimeout) }, valueRange = 400f..2000f, colors = sliderColors)
+
+                    Text("${stringResource(R.string.scanner_early_stop)}: ${PersianDigits.format(scanEarlyStop)}", color = Color(0xFFCBD5E1), fontSize = 12.sp)
+                    Slider(value = scanEarlyStop.toFloat(), onValueChange = { scanEarlyStop = it.toInt(); OryvexPrefs.setInt(ctx, "scanner_early_stop", scanEarlyStop) }, valueRange = 2f..12f, colors = sliderColors)
+
                     OutlinedTextField(
                         value = customCfIp,
                         onValueChange = { customCfIp = it.trim(); OryvexPrefs.setStr(ctx, "custom_cf_ip", customCfIp) },
@@ -567,7 +592,6 @@ fun AdvancedSettingsSheet(onDismiss: () -> Unit) {
                         Triple(stringResource(R.string.adv_auto_reconnect), autoRec) { v: Boolean -> autoRec = v; OryvexPrefs.setBool(ctx, "auto_reconnect", v) },
                         Triple(stringResource(R.string.adv_strict_route), strict) { v: Boolean -> strict = v; OryvexPrefs.setBool(ctx, "strict_route", v) },
                         Triple(stringResource(R.string.adv_allow_insecure), insecure) { v: Boolean -> insecure = v; OryvexPrefs.setBool(ctx, "allow_insecure", v) },
-                        Triple(stringResource(R.string.adv_discord_rpc), discordRpc) { v: Boolean -> discordRpc = v; OryvexPrefs.setBool(ctx, "discord_rpc", v) },
                     )
                     toggles.forEach { (label, checked, onToggle) ->
                         Row(

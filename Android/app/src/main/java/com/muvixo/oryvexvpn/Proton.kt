@@ -100,7 +100,7 @@ object Proton {
     private var users = 0
 
     private fun openRoute(context: Context, halt: () -> Boolean, onVia: ((String) -> Unit)?, skip: Set<String> = emptySet(), only: String? = null): Opened? {
-        note(context, if (only == null) "Proton VPN: its site is filtered here, so Bridge reaches it through another of its ways" else "Proton VPN: signing in only through the way chosen ($only)")
+        note(context, if (only == null) "Proton VPN: its site is filtered here, so OryvexVPN reaches it through another of its ways" else "Proton VPN: signing in only through the way chosen ($only)")
         val log = log(context)
         fun works(o: Opened) = Net.pingThroughSocks(o.port, 12_000)
         val own = Store(context).servers.filter { OwnRelay.usable(it) && it.name !in skip }

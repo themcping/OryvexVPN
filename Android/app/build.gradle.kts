@@ -137,7 +137,7 @@ val syncSharedRes by tasks.registering(Sync::class) {
     }
     from(File(sharedAssetsRoot, "fonts")) {
         into("font")
-        include("geist_*.ttf", "vazirmatn_*.ttf")
+        include("geist_mono_regular.ttf", "vazirmatn_*.ttf")
     }
 }
 

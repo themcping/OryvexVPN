@@ -10,6 +10,8 @@ import (
 	"fmt"
 	"net"
 	"os"
+	"runtime"
+	"strconv"
 	"sort"
 	"strings"
 	"sync"
@@ -52,7 +54,7 @@ type VPNNetwork interface {
 }
 
 const (
-	tunnelTries  = 24              // servers tried at the same time
+	tunnelTries  = 16              // default desktop servers tried at the same time
 	tunnelGrace  = 2 * time.Second // how long others get to answer once one works
 	tunnelWeigh  = 2 * time.Second // how long the quickest few are timed on a download
 	weighAtOnce  = 5
@@ -63,6 +65,23 @@ const (
 	listRetry    = 10 * time.Minute
 	provenAtMost = 12
 )
+
+
+// maxTunnelTries caps concurrent OpenVPN handshakes so mobile devices don't saturate sockets/NAT.
+func maxTunnelTries() int {
+	if raw := strings.TrimSpace(os.Getenv("ORYVEX_TUNNEL_CONCURRENCY")); raw != "" {
+		if n, err := strconv.Atoi(raw); err == nil && n >= 2 {
+			if n > 32 {
+				return 32
+			}
+			return n
+		}
+	}
+	if runtime.GOOS == "android" {
+		return 6
+	}
+	return tunnelTries
+}
 
 type Tunnels struct {
 	network VPNNetwork
@@ -266,7 +285,8 @@ func (t *Tunnels) find(ctx context.Context, list []VPNServer, want int) ([]*runn
 		err error
 	}
 	results := make(chan result, len(list))
-	slots := make(chan struct{}, tunnelTries)
+	triesCap := maxTunnelTries()
+	slots := make(chan struct{}, triesCap)
 	for _, s := range list {
 		go func() {
 			select {
@@ -381,7 +401,7 @@ func (t *Tunnels) start(ctx context.Context) (signIn bool, err error) {
 	// The list is often blocked where the servers aren't, so the ones known from before go first; a new list
 	// then comes through the tunnel (see keep).
 	if known := t.candidates(); len(known) > 0 && !t.fresh() {
-		known = known[:min(len(known), tunnelTries)]
+		known = known[:min(len(known), maxTunnelTries())]
 		logf("trying %d server(s) known from before", len(known))
 		if found, err := t.find(c, known, 2); err == nil {
 			t.use(found)
@@ -402,7 +422,7 @@ func (t *Tunnels) start(ctx context.Context) (signIn bool, err error) {
 	if listErr != nil {
 		warnf("couldn't get the list (%v); trying the %d server(s) known from before", listErr, len(list))
 	}
-	logf("trying %d server(s), %d at a time", len(list), tunnelTries)
+	logf("trying %d server(s), %d at a time", len(list), maxTunnelTries())
 	found, err := t.find(c, list, 2)
 	if err != nil {
 		return listErr != nil, err

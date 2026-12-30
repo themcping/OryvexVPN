@@ -125,7 +125,9 @@ class FreeWays(private val context: Context, private val note: (String) -> Unit)
     /** libfree.so prints one JSON event a line. */
     private fun runFree(args: List<String>, tag: String, onEvent: (JSONObject) -> Unit): Process {
         if (!exe.exists()) throw IOException("this build has no libfree.so")
-        return run(listOf(exe.path) + args) { line ->
+        val cap = context.getSharedPreferences("oryvex_advanced_prefs", Context.MODE_PRIVATE)
+            .getInt("tunnel_concurrency", 6).coerceIn(2, 16)
+        return run(listOf(exe.path) + args, env = mapOf("ORYVEX_TUNNEL_CONCURRENCY" to cap.toString(), "GODEBUG" to "netdns=go")) { line ->
             val e = runCatching { JSONObject(line) }.getOrNull() ?: return@run note("[$tag] $line")
             if (e.optString("type") == "log") note("[$tag] ${e.optString("text")}")
             onEvent(e)

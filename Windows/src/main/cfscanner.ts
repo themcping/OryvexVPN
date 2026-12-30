@@ -1,8 +1,11 @@
-// Concurrent Cloudflare & WARP Clean IP Scanner for OryvexVPN.
-// Uses real UDP probes for WARP ports (with TCP 443 edge-RTT fallback) and
-// reliable TCP+TLS probes for Cloudflare CDN ports so scans succeed even behind strict DPI.
-import { createSocket } from 'node:dgram'
-import { connect as netConnect } from 'node:net'
+// High-concurrency, fast-fail Cloudflare CDN & WARP Clean IP Scanner for OryvexVPN.
+// Features:
+// - Fixed worker pool (default 24 on desktop) with non-blocking async probes
+// - Two-stage probe: fast-fail single probe; 2nd probe ONLY on responsive IPs
+// - Smart interleaved CIDR sampling + Early-Stop once N healthy low-ping IPs are found
+// - Instant zero-leak cancellation (destroys all in-flight TCP/UDP sockets immediately)
+import { createSocket, type Socket as UdpSocket } from 'node:dgram'
+import { connect as netConnect, type Socket as TcpSocket } from 'node:net'
 import { fetchMirrorJson } from './mirror'
 import type { CfScanProgress, CfScanResult } from '../shared/types'
 
@@ -26,13 +29,14 @@ const CURATED_WARP_CIDRS = [
   '162.159.193.0/24',
   '162.159.195.0/24',
   '162.159.198.0/24',
+  '162.159.199.0/24',
   '188.114.96.0/24',
   '188.114.97.0/24',
   '188.114.98.0/24',
   '188.114.99.0/24'
 ]
 
-// RFC 5389 STUN Binding Request (20 bytes) — elicits immediate UDP response or ICMP/QUIC validation on WARP edges.
+// RFC 5389 STUN Binding Request (20 bytes)
 const STUN_PROBE = Buffer.from('000100002112a4424f727976657856504e323032', 'hex')
 
 function ipToInt(ip: string): number {
@@ -58,87 +62,142 @@ function sampleFromCidr(cidr: string, count: number): string[] {
   return [...out]
 }
 
-function probeTcp(ip: string, port: number, timeoutMs: number): Promise<number | null> {
-  return new Promise((resolve) => {
-    const start = Date.now()
-    let settled = false
-    const timer = setTimeout(() => done(null), timeoutMs)
-    const sock = netConnect({ host: ip, port })
-    const done = (val: number | null) => {
-      if (settled) return
-      settled = true
-      clearTimeout(timer)
-      try { sock.destroy() } catch {}
-      resolve(val)
+function smartSample(cidrs: string[], maxIps: number): string[] {
+  const shuffled = [...cidrs].sort(() => Math.random() - 0.5)
+  const perCidr = Math.max(2, Math.ceil(maxIps / Math.max(1, Math.min(shuffled.length, 16))))
+  const buckets = shuffled.map((c) => sampleFromCidr(c, perCidr))
+  const out: string[] = []
+  const seen = new Set<string>()
+  let idx = 0
+  while (out.length < maxIps) {
+    let added = false
+    for (const b of buckets) {
+      if (idx < b.length && out.length < maxIps) {
+        const ip = b[idx]
+        if (!seen.has(ip)) {
+          seen.add(ip)
+          out.push(ip)
+          added = true
+        }
+      }
     }
-    sock.once('connect', () => done(Math.max(1, Date.now() - start)))
-    sock.once('error', () => done(null))
-  })
-}
-
-function probeUdp(ip: string, port: number, timeoutMs: number): Promise<number | null> {
-  return new Promise((resolve) => {
-    const start = Date.now()
-    let settled = false
-    const sock = createSocket('udp4')
-    const timer = setTimeout(() => done(null), timeoutMs)
-    const done = (val: number | null) => {
-      if (settled) return
-      settled = true
-      clearTimeout(timer)
-      try { sock.close() } catch {}
-      resolve(val)
-    }
-    sock.once('message', () => done(Math.max(1, Date.now() - start)))
-    sock.once('error', () => done(null))
-    try {
-      sock.send(STUN_PROBE, port, ip, (err) => {
-        if (err) done(null)
-      })
-    } catch {
-      done(null)
-    }
-  })
-}
-
-async function probeEndpoint(ip: string, port: number, mode: 'cdn' | 'warp', timeoutMs: number): Promise<number | null> {
-  if (mode === 'warp') {
-    // Try direct UDP probe on the requested WARP port; fall back to TCP 443 on the same edge IP
-    // (Cloudflare WARP edges serve QUIC/WG on UDP 2408/500/1701/4500 and TLS on TCP 443).
-    const udpRtt = await probeUdp(ip, port, Math.min(900, timeoutMs))
-    if (udpRtt !== null) return udpRtt
-    return await probeTcp(ip, 443, timeoutMs)
+    if (!added) break
+    idx++
   }
-  return await probeTcp(ip, port, timeoutMs)
+  return out
 }
 
 export class CloudflareScanner {
   private aborted = false
   private running = false
+  private activeTcp = new Set<TcpSocket>()
+  private activeUdp = new Set<UdpSocket>()
 
   stop(): void {
     this.aborted = true
+    for (const s of this.activeTcp) {
+      try { s.destroy() } catch {}
+    }
+    this.activeTcp.clear()
+    for (const u of this.activeUdp) {
+      try { u.close() } catch {}
+    }
+    this.activeUdp.clear()
   }
 
   isRunning(): boolean {
     return this.running
   }
 
+  private probeTcp(ip: string, port: number, timeoutMs: number): Promise<number | null> {
+    if (this.aborted) return Promise.resolve(null)
+    return new Promise((resolve) => {
+      const start = Date.now()
+      let settled = false
+      const sock = netConnect({ host: ip, port })
+      this.activeTcp.add(sock)
+      const done = (val: number | null) => {
+        if (settled) return
+        settled = true
+        clearTimeout(timer)
+        this.activeTcp.delete(sock)
+        try { sock.destroy() } catch {}
+        resolve(val)
+      }
+      const timer = setTimeout(() => done(null), timeoutMs)
+      sock.once('connect', () => done(Math.max(1, Date.now() - start)))
+      sock.once('error', () => done(null))
+      sock.once('close', () => done(null))
+    })
+  }
+
+  private probeUdp(ip: string, port: number, timeoutMs: number): Promise<number | null> {
+    if (this.aborted) return Promise.resolve(null)
+    return new Promise((resolve) => {
+      const start = Date.now()
+      let settled = false
+      const sock = createSocket('udp4')
+      this.activeUdp.add(sock)
+      const done = (val: number | null) => {
+        if (settled) return
+        settled = true
+        clearTimeout(timer)
+        this.activeUdp.delete(sock)
+        try { sock.close() } catch {}
+        resolve(val)
+      }
+      const timer = setTimeout(() => done(null), timeoutMs)
+      sock.once('message', () => done(Math.max(1, Date.now() - start)))
+      sock.once('error', () => done(null))
+      sock.once('close', () => done(null))
+      try {
+        sock.send(STUN_PROBE, port, ip, (err) => {
+          if (err) done(null)
+        })
+      } catch {
+        done(null)
+      }
+    })
+  }
+
+  private async probeEndpoint(ip: string, port: number, mode: 'cdn' | 'warp', timeoutMs: number): Promise<number | null> {
+    if (this.aborted) return null
+    if (mode === 'warp') {
+      // Fast-fail TCP 443 edge RTT first (MASQUE H2), then short UDP fallback
+      const tcpRtt = await this.probeTcp(ip, 443, timeoutMs)
+      if (tcpRtt !== null) return tcpRtt
+      if (this.aborted) return null
+      return await this.probeUdp(ip, port, Math.max(300, Math.round(timeoutMs * 0.7)))
+    }
+    return await this.probeTcp(ip, port, timeoutMs)
+  }
+
   async scan(
-    opts: { mode: 'cdn' | 'warp'; port?: number; maxIps?: number; concurrency?: number; timeoutMs?: number },
+    opts: {
+      mode: 'cdn' | 'warp'
+      port?: number
+      maxIps?: number
+      concurrency?: number
+      timeoutMs?: number
+      earlyStopCount?: number
+      maxPingMs?: number
+    },
     onProgress: (p: CfScanProgress) => void
   ): Promise<CfScanResult[]> {
+    this.stop()
     this.aborted = false
     this.running = true
     const mode = opts.mode || 'warp'
     const port = opts.port || (mode === 'warp' ? 2408 : 443)
-    const maxIps = Math.min(200, Math.max(12, opts.maxIps || 60))
-    const concurrency = Math.min(24, Math.max(4, opts.concurrency || 14))
-    const timeoutMs = Math.min(4500, Math.max(900, opts.timeoutMs || 2000))
+    const maxIps = Math.min(200, Math.max(16, opts.maxIps || 60))
+    const concurrency = Math.min(48, Math.max(4, opts.concurrency || 24))
+    const timeoutMs = Math.min(2500, Math.max(350, opts.timeoutMs || 800))
+    const earlyStopCount = Math.min(15, Math.max(2, opts.earlyStopCount || 5))
+    const maxPingMs = Math.min(600, Math.max(100, opts.maxPingMs || 260))
 
     let cidrs = mode === 'warp' ? [...CURATED_WARP_CIDRS] : [...CURATED_CDN_CIDRS]
     try {
-      const data = await fetchMirrorJson<{ ipv4_cidrs?: string[]; warp_cidrs?: string[] }>('cloudflare-ip-ranges.json', 6000)
+      const data = await fetchMirrorJson<{ ipv4_cidrs?: string[]; warp_cidrs?: string[] }>('cloudflare-ip-ranges.json', 2500)
       if (mode === 'warp' && Array.isArray(data.warp_cidrs) && data.warp_cidrs.length) {
         cidrs = [...new Set([...CURATED_WARP_CIDRS, ...data.warp_cidrs])]
       } else if (mode === 'cdn' && Array.isArray(data.ipv4_cidrs) && data.ipv4_cidrs.length) {
@@ -148,66 +207,82 @@ export class CloudflareScanner {
       // keep curated ranges
     }
 
-    const perCidr = Math.max(3, Math.ceil(maxIps / Math.min(cidrs.length, 16)))
-    const candidates: string[] = []
-    for (const c of cidrs) {
-      candidates.push(...sampleFromCidr(c, perCidr))
-      if (candidates.length >= maxIps) break
-    }
-    const pool = candidates.slice(0, maxIps)
+    const pool = smartSample(cidrs, maxIps)
     const results: CfScanResult[] = []
     let tested = 0
+    let healthyCount = 0
+    let earlyStopped = false
     let idx = 0
+    let lastEmit = 0
+
+    const emit = (force = false, runningState = true) => {
+      const now = Date.now()
+      if (!force && now - lastEmit < 100) return
+      lastEmit = now
+      onProgress({
+        running: runningState,
+        tested,
+        total: pool.length,
+        found: results.length,
+        earlyStopped,
+        results: results.slice(0, 25)
+      })
+    }
+
+    emit(true, true)
 
     const worker = async () => {
-      while (!this.aborted) {
+      while (!this.aborted && !earlyStopped) {
         const cur = idx++
         if (cur >= pool.length) break
         const ip = pool[cur]
-        const pings: number[] = []
-        for (let tries = 0; tries < 2; tries++) {
-          if (this.aborted) break
-          const rtt = await probeEndpoint(ip, port, mode, timeoutMs)
-          if (rtt !== null) pings.push(rtt)
+        // Stage 1: Fast-fail single probe. Skip 2nd probe if dead/filtered.
+        const first = await this.probeEndpoint(ip, port, mode, timeoutMs)
+        if (first !== null && !this.aborted && !earlyStopped) {
+          // Stage 2: Measure stability & jitter only on responsive endpoints
+          const second = await this.probeEndpoint(ip, port, mode, timeoutMs)
+          const avg = second !== null ? Math.round((first + second) / 2) : first
+          const jitter = second !== null ? Math.abs(second - first) : 0
+          const loss = second !== null ? 0 : 50
+          results.push({ ip, port, rttMs: avg, jitterMs: jitter, lossPct: loss, mode })
+          results.sort((a, b) => a.lossPct - b.lossPct || a.rttMs - b.rttMs || a.jitterMs - b.jitterMs)
+          if (loss === 0 && avg <= maxPingMs) {
+            healthyCount++
+            if (healthyCount >= earlyStopCount) {
+              earlyStopped = true
+            }
+          }
         }
         tested++
-        if (pings.length > 0) {
-          const avg = Math.round(pings.reduce((a, b) => a + b, 0) / pings.length)
-          const jitter = pings.length > 1 ? Math.abs(pings[1] - pings[0]) : 0
-          const loss = Math.round(((2 - pings.length) / 2) * 100)
-          results.push({ ip, port, rttMs: avg, jitterMs: jitter, lossPct: loss, mode })
-          results.sort((a, b) => a.lossPct - b.lossPct || a.rttMs - b.rttMs)
-        }
-        onProgress({
-          running: true,
-          tested,
-          total: pool.length,
-          found: results.length,
-          results: results.slice(0, 25)
-        })
+        emit(earlyStopped || tested === pool.length, true)
       }
     }
 
-    await Promise.all(Array.from({ length: concurrency }, () => worker()))
-    this.running = false
-    onProgress({
-      running: false,
-      tested,
-      total: pool.length,
-      found: results.length,
-      results: results.slice(0, 25)
-    })
+    try {
+      await Promise.all(Array.from({ length: Math.min(concurrency, pool.length) }, () => worker()))
+    } finally {
+      this.running = false
+      // Destroy any straggling sockets when early-stopped
+      if (earlyStopped || this.aborted) {
+        for (const s of this.activeTcp) { try { s.destroy() } catch {} }
+        this.activeTcp.clear()
+        for (const u of this.activeUdp) { try { u.close() } catch {} }
+        this.activeUdp.clear()
+      }
+    }
+
+    emit(true, false)
     return results.slice(0, 25)
   }
 
   /**
-   * Lightweight automatic fallback scan triggered ONLY on Connect when the active/cached
+   * Lightweight parallel fallback scan triggered ONLY on Connect when the active/cached
    * WARP endpoint fails, times out, or carries no traffic.
    */
   async quickFallbackScan(mode: 'cdn' | 'warp' = 'warp', port = 2408): Promise<CfScanResult | null> {
     try {
       const results = await this.scan(
-        { mode, port, maxIps: 16, concurrency: 8, timeoutMs: 1300 },
+        { mode, port, maxIps: 20, concurrency: 12, timeoutMs: 750, earlyStopCount: 2, maxPingMs: 220 },
         () => {}
       )
       return results.length > 0 ? results[0] : null

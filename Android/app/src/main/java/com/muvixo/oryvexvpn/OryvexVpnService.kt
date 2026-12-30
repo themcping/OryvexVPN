@@ -98,6 +98,11 @@ class OryvexVpnService : VpnService(), PlatformInterface, CommandServerHandler {
         recovery = WarpRecovery()
         VpnState.set(VpnState.Status.Starting)
         OryvexTileService.requestSync(this)
+        runCatching {
+            val st = Store(this)
+            val srvName = st.servers.firstOrNull { it.id == st.selected }?.name ?: Ways.kindOf(st.selected)?.label ?: "Auto"
+            DiscordRpcManager.updatePresence(this, DiscordRpcManager.PresenceSnapshot(state = "connecting", serverName = srvName, mode = if (st.perApp) "Per-App" else "Full VPN"))
+        }
         runCatching { showNotification() }.onFailure { Log.e(TAG, "Foreground notification failed", it) }
         // Connecting again after the SNI finder: its lines stay in the log, above this connection.
         val keepLogs = intent.getBooleanExtra(EXTRA_KEEP_LOGS, false)
@@ -280,6 +285,27 @@ class OryvexVpnService : VpnService(), PlatformInterface, CommandServerHandler {
                 initialExitCountry = warp?.exit,
             )
             VpnState.set(VpnState.Status.Running)
+            runCatching {
+                val stRun = Store(this)
+                val srvRun = stRun.selected?.let { id -> stRun.profiles.firstOrNull { it.id == id } }
+                val protoName = when {
+                    srvRun == null -> "WARP"
+                    srvRun.kind.name.contains("WARP", ignoreCase = true) -> "WARP"
+                    else -> srvRun.kind.name
+                }
+                DiscordRpcManager.updatePresence(
+                    this,
+                    DiscordRpcManager.PresenceSnapshot(
+                        state = "connected",
+                        serverName = srvRun?.name ?: "Free WARP",
+                        countryCode = warp?.exit,
+                        protocol = protoName,
+                        mode = if (stRun.perApp) "Per-App" else "Full VPN",
+                        startedAtMs = System.currentTimeMillis(),
+                        localProxyPort = proxy.port,
+                    ),
+                )
+            }
             OryvexTileService.requestSync(this)
             runCatching { getSystemService(NotificationManager::class.java)?.notify(NOTIFICATION_ID, notification(getString(R.string.status_on))) }
             showSpeed(clash)
@@ -401,6 +427,12 @@ class OryvexVpnService : VpnService(), PlatformInterface, CommandServerHandler {
         runCatching { nameFinder?.stop() }
         ServiceCompat.stopForeground(this, ServiceCompat.STOP_FOREGROUND_REMOVE)
         VpnState.set(VpnState.Status.Stopped, error)
+        runCatching {
+            DiscordRpcManager.updatePresence(
+                this,
+                DiscordRpcManager.PresenceSnapshot(state = "disconnected"),
+            )
+        }
         OryvexTileService.requestSync(this)
         stopSelf()
     }
@@ -424,6 +456,11 @@ class OryvexVpnService : VpnService(), PlatformInterface, CommandServerHandler {
     }
 
     override fun onRevoke() = stopVpn()
+
+    override fun onDestroy() {
+        runCatching { DiscordRpcManager.stop() }
+        super.onDestroy()
+    }
 
     /**
      * Checks a connection through a free way every few seconds with a real request through it, and
@@ -538,7 +575,7 @@ class OryvexVpnService : VpnService(), PlatformInterface, CommandServerHandler {
             namesSearchedAt = now
             WarpRunner(this, File(filesDir, WARP_LOG_FILE)).also { nameFinder = it }
         }
-        warpNote("Free WARP: ${if (left.isEmpty()) "every server name was cut" else "only ${left.joinToString()} is left"}, so Bridge looks for new names in the background; the VPN stays connected")
+        warpNote("Free WARP: ${if (left.isEmpty()) "every server name was cut" else "only ${left.joinToString()} is left"}, so OryvexVPN looks for new names in the background; the VPN stays connected")
         Thread {
             val found = runCatching { finder.findNames(background = true).names > 0 }.getOrDefault(false)
             synchronized(this) {
@@ -608,6 +645,7 @@ class OryvexVpnService : VpnService(), PlatformInterface, CommandServerHandler {
      * read or drawn while the phone's screen is off, where it cost battery for a line nobody sees.
      */
     private fun showSpeed(clash: LocalAccess) {
+        if (!Store(this).showSpeedNotif) return
         Thread {
             val manager = getSystemService(NotificationManager::class.java)
             val power = getSystemService(android.os.PowerManager::class.java)
@@ -666,8 +704,11 @@ class OryvexVpnService : VpnService(), PlatformInterface, CommandServerHandler {
 
         val inet4 = options.inet4Address
         while (inet4.hasNext()) inet4.next().let { builder.addAddress(it.address(), it.prefix()) }
-        val inet6 = options.inet6Address
-        while (inet6.hasNext()) inet6.next().let { builder.addAddress(it.address(), it.prefix()) }
+        val allowIpv6 = Store(this).enableIpv6
+        if (allowIpv6) {
+            val inet6 = options.inet6Address
+            while (inet6.hasNext()) inet6.next().let { builder.addAddress(it.address(), it.prefix()) }
+        }
 
         if (options.autoRoute) {
             if (options.dnsMode.value != Libbox.DNSModeDisabled) {
@@ -681,11 +722,13 @@ class OryvexVpnService : VpnService(), PlatformInterface, CommandServerHandler {
                 } else if (options.inet4Address.hasNext()) {
                     builder.addRoute("0.0.0.0", 0)
                 }
-                val routes6 = options.inet6RouteAddress
-                if (routes6.hasNext()) {
-                    while (routes6.hasNext()) builder.addRoute(routes6.next().toIpPrefix())
-                } else if (options.inet6Address.hasNext()) {
-                    builder.addRoute("::", 0)
+                if (allowIpv6) {
+                    val routes6 = options.inet6RouteAddress
+                    if (routes6.hasNext()) {
+                        while (routes6.hasNext()) builder.addRoute(routes6.next().toIpPrefix())
+                    } else if (options.inet6Address.hasNext()) {
+                        builder.addRoute("::", 0)
+                    }
                 }
                 val exclude4 = options.inet4RouteExcludeAddress
                 while (exclude4.hasNext()) builder.excludeRoute(exclude4.next().toIpPrefix())
@@ -694,8 +737,10 @@ class OryvexVpnService : VpnService(), PlatformInterface, CommandServerHandler {
             } else {
                 val routes4 = options.inet4RouteRange
                 while (routes4.hasNext()) routes4.next().let { builder.addRoute(it.address(), it.prefix()) }
-                val routes6 = options.inet6RouteRange
-                while (routes6.hasNext()) routes6.next().let { builder.addRoute(it.address(), it.prefix()) }
+                if (allowIpv6) {
+                    val routes6 = options.inet6RouteRange
+                    while (routes6.hasNext()) routes6.next().let { builder.addRoute(it.address(), it.prefix()) }
+                }
             }
             val include = options.includePackage
             var requestedIncludes = 0

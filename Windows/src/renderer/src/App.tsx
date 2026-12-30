@@ -13,6 +13,7 @@ import { hopName } from '@/components/Ways'
 import { Toaster } from '@/components/ui/misc'
 import { TelegramInvite } from '@/components/TelegramInvite'
 import { SweetAlertModal } from '@/components/SweetAlert'
+import { MarkdownNotes } from '@/components/MarkdownNotes'
 import { Button } from '@/components/ui/button'
 import { Progress } from '@/components/ui/progress'
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/components/ui/tooltip'
@@ -94,6 +95,7 @@ export function App() {
   const [logs, setLogs] = useState<LogLine[]>([])
   const [alertQueue, setAlertQueue] = useState<DiagnosticAlert[]>([])
   const lastAlertAtRef = useRef(0)
+  const [showReleaseNotes, setShowReleaseNotes] = useState(false)
   const [update, setUpdate] = useState<UpdateStatus>({
     state: 'idle',
     current: ''
@@ -241,7 +243,7 @@ export function App() {
             })}
           </div>
           <div className="hidden xl:flex items-center gap-2 shrink-0">
-            <UpdateCard update={update} run={run} collapsed />
+            <UpdateCard update={update} run={run} collapsed onShowNotes={() => setShowReleaseNotes(true)} />
           </div>
         </nav>
 
@@ -314,11 +316,18 @@ export function App() {
       <Toaster />
       <TelegramInvite />
       <SweetAlertModal alert={alertQueue[0]} onClose={closeCurrentAlert} onAction={handleAlertAction} />
+      <ReleaseNotesModal
+        open={showReleaseNotes && Boolean(update.update)}
+        update={update}
+        onClose={() => setShowReleaseNotes(false)}
+        onOpenPage={() => void run(() => api.openUpdatePage())}
+        onInstall={() => { setShowReleaseNotes(false); void run(() => api.installUpdate()) }}
+      />
     </TooltipProvider>
   )
 }
 
-function UpdateCard({ update, run, collapsed }: { update: UpdateStatus; run: PageProps['run']; collapsed: boolean }) {
+function UpdateCard({ update, run, collapsed, onShowNotes }: { update: UpdateStatus; run: PageProps['run']; collapsed: boolean; onShowNotes?: () => void }) {
   const u = update.update
   if (!u || !['available', 'downloading', 'installing'].includes(update.state)) return null
   const pct = Math.round((update.progress ?? 0) * 100)
@@ -328,7 +337,7 @@ function UpdateCard({ update, run, collapsed }: { update: UpdateStatus; run: Pag
       <SideTip show label={busy ? t('Updating to OryvexVPN {version}… {pct}%', { version: u.version, pct }) : t('OryvexVPN {version} is available: install and restart', { version: u.version })}>
         <button
           disabled={busy}
-          onClick={() => run(() => api.installUpdate())}
+          onClick={() => (onShowNotes && update.update?.notes ? onShowNotes() : void run(() => api.installUpdate()))}
           aria-label={t('Install update')}
           className="border-brand/30 bg-primary/8 text-brand relative flex h-8 w-8 cursor-pointer items-center justify-center rounded-lg border disabled:cursor-default"
         >
@@ -360,6 +369,87 @@ function UpdateCard({ update, run, collapsed }: { update: UpdateStatus; run: Pag
           <div className="text-muted-foreground tabular mt-1.5">{update.state === 'installing' ? t('Installing, OryvexVPN will reopen…') : `Downloading… ${pct}%`}</div>
         </>
       )}
+    </div>
+  )
+}
+
+function ReleaseNotesModal({
+  open,
+  update,
+  onClose,
+  onOpenPage,
+  onInstall,
+}: {
+  open: boolean
+  update: UpdateStatus
+  onClose: () => void
+  onOpenPage: () => void
+  onInstall: () => void
+}) {
+  const [rendered, setRendered] = useState(open)
+  const [closing, setClosing] = useState(false)
+
+  useEffect(() => {
+    if (open) {
+      setRendered(true)
+      setClosing(false)
+    } else if (rendered) {
+      setClosing(true)
+      const timer = window.setTimeout(() => {
+        setRendered(false)
+        setClosing(false)
+      }, 175)
+      return () => window.clearTimeout(timer)
+    }
+    return undefined
+  }, [open, rendered])
+
+  useEffect(() => {
+    if (!rendered || closing) return
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') onClose()
+    }
+    window.addEventListener('keydown', onKey)
+    return () => window.removeEventListener('keydown', onKey)
+  }, [rendered, closing, onClose])
+
+  if (!rendered || !update.update) return null
+  return (
+    <div
+      className={`fixed inset-0 z-50 flex items-center justify-center bg-black/70 p-4 backdrop-blur-sm ${closing ? 'oryvex-backdrop-exit' : 'oryvex-backdrop-enter'}`}
+      onClick={onClose}
+      role="dialog"
+      aria-modal="true"
+    >
+      <div
+        className={`w-full max-w-xl overflow-hidden rounded-2xl border border-border bg-card shadow-2xl ${closing ? 'oryvex-modal-exit' : 'oryvex-modal-enter'}`}
+        onClick={(e) => e.stopPropagation()}
+      >
+        <div className="flex items-center justify-between gap-3 border-b border-border px-5 py-3.5">
+          <div>
+            <div className="text-sm font-bold text-foreground">
+              {t('Release Notes')} · OryvexVPN {update.update.version}
+            </div>
+            {update.update.title && <div className="text-xs text-muted-foreground">{update.update.title}</div>}
+          </div>
+          <Button variant="ghost" size="sm" onClick={onClose}>
+            {t('Close')}
+          </Button>
+        </div>
+        <div className="max-h-[60vh] overflow-y-auto px-5 py-4">
+          <MarkdownNotes content={update.update.notes || ''} />
+        </div>
+        <div className="flex items-center justify-end gap-2 border-t border-border px-5 py-3">
+          <Button variant="outline" size="sm" onClick={onOpenPage}>
+            {t("What's new")}
+          </Button>
+          {update.state === 'available' && (
+            <Button size="sm" onClick={onInstall}>
+              {t('Install and restart')}
+            </Button>
+          )}
+        </div>
+      </div>
     </div>
   )
 }

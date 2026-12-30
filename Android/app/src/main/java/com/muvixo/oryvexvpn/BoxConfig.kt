@@ -44,6 +44,10 @@ data class BoxInput(
     val bypassChina: Boolean = false,
     /** Remote/LAN Share mixed proxy listener on 0.0.0.0:<port>, when enabled. */
     val shareListen: LocalAccess? = null,
+    val enableIpv6: Boolean = false,
+    val mtu: Int = 9000,
+    val tunStack: String = "gvisor",
+    val remoteDns: String = "https://1.1.1.1/dns-query",
 )
 
 /** Other countries whose sites can go direct, each with its own switch, as on Windows. */
@@ -95,6 +99,25 @@ object BoxConfig {
 
     /** The free way the user's own configs go through. */
     const val THROUGH_TAG = "through"
+
+    private fun buildRemoteDnsServer(raw: String): JSONObject {
+        val v = raw.trim()
+        return when {
+            v.startsWith("https://") -> {
+                val host = v.removePrefix("https://").substringBefore('/').substringBefore(':')
+                val path = "/" + v.removePrefix("https://").substringAfter('/', "dns-query")
+                JSONObject().put("type", "https").put("tag", "remote").put("server", host.ifBlank { "1.1.1.1" }).put("path", path).put("detour", "proxy")
+            }
+            v.startsWith("tls://") -> {
+                val host = v.removePrefix("tls://").substringBefore('/').substringBefore(':')
+                JSONObject().put("type", "tls").put("tag", "remote").put("server", host.ifBlank { "1.1.1.1" }).put("detour", "proxy")
+            }
+            v.isNotEmpty() && !v.contains("://") -> {
+                JSONObject().put("type", "udp").put("tag", "remote").put("server", v.substringBefore(':')).put("detour", "proxy")
+            }
+            else -> JSONObject().put("type", "https").put("tag", "remote").put("server", "1.1.1.1").put("detour", "proxy")
+        }
+    }
 
     fun build(input: BoxInput): BuiltConfig {
         val tags = LinkedHashMap<String, String>()
@@ -176,11 +199,10 @@ object BoxConfig {
         if (input.proxy != null) routeRules.put(JSONObject().put("inbound", JSONArray().put("oryvex-in")).put("outbound", "proxy"))
         if (input.directIps.isNotEmpty()) routeRules.put(JSONObject().put("ip_cidr", JSONArray(input.directIps.map { if (':' in it) "$it/128" else "$it/32" })).put("outbound", "direct"))
         routeRules.put(JSONObject().put("ip_cidr", JSONArray().put(IRAN_FAKE_RANGE)).put("action", "reject"))
-        // Android Private DNS (DoT port 853) over IPv6: reject immediately with RST so Android falls back to IPv4 cleanly without delay.
-        routeRules.put(JSONObject().put("ip_version", 6).put("port", 853).put("action", "reject").put("method", "default"))
-        // IPv6 comes into the VPN (so it doesn't leak), but most servers and WARP only carry IPv4:
-        // refused at once, apps such as Telegram fall back to IPv4 instead of waiting.
-        routeRules.put(JSONObject().put("ip_version", 6).put("action", "reject"))
+        if (!input.enableIpv6) {
+            // Only keep a silent fallback reject for stray IPv6 packets; TUN itself omits IPv6 so Android uses IPv4 directly without DoT 853 spam.
+            routeRules.put(JSONObject().put("ip_version", 6).put("action", "reject"))
+        }
         // Without FakeIP, made-up addresses apps kept from an earlier connection lead nowhere:
         // refused at once, so the app asks for the real address instead of waiting.
         if (!input.fakeIp) routeRules.put(JSONObject().put("ip_cidr", JSONArray().put(FAKE_RANGE)).put("action", "reject"))
@@ -228,16 +250,11 @@ object BoxConfig {
             JSONObject()
                 .put("type", "tun")
                 .put("tag", "tun-in")
-                // IPv6 too, as on Windows: on networks with IPv6 (Hamrah-e Aval and others) the
-                // phone's IPv6 traffic then comes into the VPN as well instead of having no way out.
-                .put("address", JSONArray().put("172.19.0.1/30").put("fdfe:dcba:9876::1/126"))
-                .put("mtu", 9000)
+                // Only advertise IPv6 on TUN when IPv6 is explicitly enabled, eliminating Android uid 1051 / port 853 IPv6 reject loops.
+                .put("address", JSONArray().put("172.19.0.1/30").also { if (input.enableIpv6) it.put("fdfe:dcba:9876::1/126") })
+                .put("mtu", input.mtu.coerceIn(1280, 9000))
                 .put("auto_route", true)
-                // gVisor for TCP too. "mixed" hands TCP to Android's own network stack, whose replies
-                // leave by the app's routes; Bridge is left out of the VPN (so Xray and Aether reach
-                // their servers directly), so those replies missed the VPN and no TCP connection ever
-                // opened: only UDP (QUIC) got through.
-                .put("stack", "gvisor"),
+                .put("stack", input.tunStack.ifBlank { "gvisor" }),
         )
         input.proxy?.let { p ->
             inbounds.put(
@@ -271,13 +288,13 @@ object BoxConfig {
                     .put(
                         "servers",
                         JSONArray()
-                            .put(JSONObject().put("type", "https").put("tag", "remote").put("server", "1.1.1.1").put("detour", "proxy"))
+                            .put(buildRemoteDnsServer(input.remoteDns))
                             .put(JSONObject().put("type", "local").put("tag", "local"))
                             .also { if (input.fakeIp) it.put(JSONObject().put("type", "fakeip").put("tag", "fake").put("inet4_range", FAKE_RANGE)) },
                     )
                     .put("rules", dnsRules)
                     .put("final", "remote")
-                    .put("strategy", "ipv4_only")
+                    .put("strategy", if (input.enableIpv6) "prefer_ipv4" else "ipv4_only")
                     // An answer just past its TTL is used at once and refreshed behind the scenes.
                     .put("optimistic", JSONObject().put("enabled", true).put("timeout", "1h")),
             )

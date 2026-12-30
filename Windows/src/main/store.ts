@@ -19,7 +19,7 @@ export const DEFAULT_SETTINGS: Settings = {
   dnsMode: 'fakeip',
   tunStack: 'mixed',
   tunMtu: 0,
-  logLevel: 'info',
+  logLevel: 'warn',
   autoPing: true,
   cutoffWays: false,
   autoServer: false,
@@ -29,7 +29,24 @@ export const DEFAULT_SETTINGS: Settings = {
   warpPsiphon: '',
   through: '',
   realConnectivity: true,
-  settingsVersion: 4
+  enableIpv6: false,
+  autoConnect: false,
+  autoReconnect: true,
+  startWithWindows: false,
+  closeToTray: true,
+  discordShowServer: true,
+  discordShowCountry: true,
+  discordShowProtocol: true,
+  discordShowTimer: true,
+  discordShowIdle: false,
+  discordAutoReconnect: true,
+  scannerConcurrency: 24,
+  scannerTimeoutMs: 800,
+  scannerEarlyStop: 5,
+  scannerMaxPingMs: 260,
+  scannerMaxIps: 60,
+  fullTestConcurrency: 4,
+  settingsVersion: 5
 }
 
 export class Store {

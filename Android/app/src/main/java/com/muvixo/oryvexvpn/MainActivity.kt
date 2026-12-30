@@ -166,6 +166,10 @@ class MainActivity : AppCompatActivity() {
             model.checkForUpdate()
             model.offerBackground()
             model.offerTelegramSoon()
+            DiscordRpcManager.syncMirrorConfig(this)
+            if (model.autoConnect && VpnState.status == VpnState.Status.Stopped) {
+                runCatching { model.toggle { vpnPermission.launch(it) } }
+            }
         }
     }
 

@@ -1,10 +1,11 @@
 import { OryvexThemePicker } from '../components/OryvexThemePicker'
 import { AdvancedConnectionCard } from '../components/AdvancedConnectionCard'
+import { MarkdownNotes } from '../components/MarkdownNotes'
 import { useEffect, useState, type ReactNode } from 'react'
 import { createPortal } from 'react-dom'
-import { LoaderCircle, RefreshCw, Send } from 'lucide-react'
+import { CheckCircle2, LoaderCircle, PowerOff, RefreshCw, RotateCcw, Send, XCircle } from 'lucide-react'
 import { openTelegram } from '@/components/TelegramInvite'
-import type { Settings, UpdateStatus } from '../../../shared/types'
+import type { DiscordRpcStatus, Settings, UpdateStatus } from '../../../shared/types'
 import { LAN_USER } from '../../../shared/lan'
 import { ago } from '../format'
 import { api, type PageProps } from '../App'
@@ -39,16 +40,127 @@ export function SettingsPage({ state, status, update, run }: PageProps) {
     }, 180)
     return () => window.clearTimeout(timer)
   }, [dirty, barMounted])
+
   const set = <K extends keyof Settings>(k: K, v: Settings[K]) => setDraft((d) => ({ ...d, [k]: v }))
   const [mirrorSyncing, setMirrorSyncing] = useState(false)
   const [mirrorInfo, setMirrorInfo] = useState<string>('')
   const [mirrorErr, setMirrorErr] = useState<string>('')
 
+  // Discord RPC live status, controls & cooldown state
+  const [discordStatus, setDiscordStatus] = useState<DiscordRpcStatus>()
+  const [discordAction, setDiscordAction] = useState<'disconnect' | 'reconnect' | 'test' | null>(null)
+  const [discordCooldown, setDiscordCooldown] = useState(false)
+  const [discordFeedback, setDiscordFeedback] = useState<{ ok: boolean; text: string } | null>(null)
+  const [confirmReset, setConfirmReset] = useState(false)
+
+  const formatDiscordError = (code?: string, fallback?: string): string => {
+    switch (code) {
+      case 'client_id_missing':
+        return t('Discord Client ID is not configured yet')
+      case 'discord_not_running':
+        return t('Discord desktop app is not running')
+      case 'handshake_timeout':
+        return t('Discord IPC handshake timed out')
+      case 'handshake_rejected':
+        return t('Discord rejected the RPC handshake')
+      case 'activity_rejected':
+        return t('Discord refused the activity update')
+      case 'connection_closed':
+        return t('Discord closed the RPC connection')
+      default:
+        return fallback || t('Discord desktop app is not running')
+    }
+  }
+
+  const triggerDiscordCooldown = () => {
+    setDiscordCooldown(true)
+    window.setTimeout(() => setDiscordCooldown(false), 1200)
+  }
+
+  useEffect(() => {
+    let alive = true
+    const refresh = () => {
+      void api.getDiscordStatus().then((st) => {
+        if (alive) setDiscordStatus(st)
+      }).catch(() => undefined)
+    }
+    refresh()
+    const timer = window.setInterval(refresh, 3000)
+    return () => {
+      alive = false
+      window.clearInterval(timer)
+    }
+  }, [state.settings.showInDiscord, state.settings.discordAutoReconnect])
+
+  const toggleDiscordEnabled = (on: boolean) => {
+    set('showInDiscord', on)
+    setDiscordFeedback(null)
+    void api.updateSettings({ showInDiscord: on }).then(() => api.getDiscordStatus()).then(setDiscordStatus).catch(() => undefined)
+  }
+
+  const disconnectDiscord = async () => {
+    if (discordAction || discordCooldown) return
+    setDiscordAction('disconnect')
+    setDiscordFeedback(null)
+    try {
+      const st = await api.disconnectDiscordRpc()
+      setDiscordStatus(st)
+      setDiscordFeedback({ ok: true, text: t('Discord RPC disconnected and activity cleared') })
+    } catch (e) {
+      setDiscordFeedback({ ok: false, text: e instanceof Error ? e.message : String(e) })
+    } finally {
+      setDiscordAction(null)
+      triggerDiscordCooldown()
+    }
+  }
+
+  const reconnectDiscord = async () => {
+    if (discordAction || discordCooldown) return
+    setDiscordAction('reconnect')
+    setDiscordFeedback(null)
+    try {
+      const st = await api.reconnectDiscordRpc()
+      setDiscordStatus(st)
+      if (st.connected) {
+        setDiscordFeedback({ ok: true, text: t('Reconnected to Discord as {user}', { user: st.username || 'Discord' }) })
+      } else {
+        setDiscordFeedback({ ok: false, text: formatDiscordError(st.lastErrorCode, st.lastError) })
+      }
+    } catch (e) {
+      setDiscordFeedback({ ok: false, text: e instanceof Error ? e.message : String(e) })
+    } finally {
+      setDiscordAction(null)
+      triggerDiscordCooldown()
+    }
+  }
+
+  const testDiscord = async () => {
+    if (discordAction || discordCooldown) return
+    setDiscordAction('test')
+    setDiscordFeedback(null)
+    try {
+      const res = await api.testDiscordRpc()
+      const st = await api.getDiscordStatus().catch(() => undefined)
+      if (st) setDiscordStatus(st)
+      if (res.ok) {
+        setDiscordFeedback({ ok: true, text: t('Connected to Discord as {user}', { user: res.username || 'Discord' }) })
+      } else {
+        setDiscordFeedback({ ok: false, text: formatDiscordError(res.errorCode, res.error) })
+      }
+    } catch (e) {
+      setDiscordFeedback({ ok: false, text: e instanceof Error ? e.message : String(e) })
+    } finally {
+      setDiscordAction(null)
+      triggerDiscordCooldown()
+    }
+  }
+
   return (
     <div className={cn(dirty && 'pb-20')}>
-      <PageHeader title={t('Settings')} description={t('Changes reconnect OryvexVPN if it\'s connected.')} />
+      <PageHeader title={t('Settings')} description={t("Changes reconnect OryvexVPN if it's connected.")} />
 
       <div className="flex flex-col gap-4">
+        {/* 1. Appearance & Language */}
         <Card>
           <CardHeader>
             <CardTitle>{t('Appearance')}</CardTitle>
@@ -81,63 +193,65 @@ export function SettingsPage({ state, status, update, run }: PageProps) {
           </CardContent>
         </Card>
 
+        <OryvexThemePicker
+          value={draft.oryvexTheme}
+          onChange={(oryvexTheme) => {
+            setDraft((prev) => ({ ...prev, oryvexTheme }))
+            void run(() => api.updateSettings({ oryvexTheme }), () => t('Theme updated'))
+          }}
+        />
+
+        {/* 2. System & Startup (Windows) */}
+        <Card>
+          <CardHeader>
+            <CardTitle>{t('System & Startup')}</CardTitle>
+            <CardDescription>{t('Control how OryvexVPN launches, reconnects, and behaves in the system tray.')}</CardDescription>
+          </CardHeader>
+          <CardContent className="divide-y">
+            <Row title={t('Start with Windows')} description={t('Automatically launch OryvexVPN when you sign in to Windows.')}>
+              <Switch checked={!!draft.startWithWindows} onCheckedChange={(v) => set('startWithWindows', v)} />
+            </Row>
+            <Row title={t('Auto-connect on launch')} description={t('Automatically connect to the last selected server when OryvexVPN opens.')}>
+              <Switch checked={!!draft.autoConnect} onCheckedChange={(v) => set('autoConnect', v)} />
+            </Row>
+            <Row title={t('Auto-reconnect')} description={t('Automatically re-establish the tunnel if the network drops or wakes from sleep.')}>
+              <Switch checked={draft.autoReconnect !== false} onCheckedChange={(v) => set('autoReconnect', v)} />
+            </Row>
+            <Row title={t('Minimize to tray on close')} description={t('Keep OryvexVPN running in the Windows system tray when closing the window.')}>
+              <Switch checked={draft.closeToTray !== false} onCheckedChange={(v) => set('closeToTray', v)} />
+            </Row>
+          </CardContent>
+        </Card>
+
+        {/* 3. Routing & Split Tunneling */}
         <Card>
           <CardHeader>
             <CardTitle>{t('Routing')}</CardTitle>
             <CardDescription>{t('What goes through the VPN besides your app rules.')}</CardDescription>
           </CardHeader>
           <CardContent className="divide-y">
-            <Row title={t('Open Iranian sites directly')} description={t('.ir domains and Iran\'s IP / domain lists skip the VPN, so local sites stay fast and reachable.')}>
+            <Row title={t('Open Iranian sites directly')} description={t(".ir domains and Iran's IP / domain lists skip the VPN, so local sites stay fast and reachable.")}>
               <Switch checked={draft.bypassIran} onCheckedChange={(v) => set('bypassIran', v)} />
             </Row>
-            <Row title={t('Open Russian sites directly')} description={t('.ru, .su and .рф domains and Russia\'s IP / domain lists skip the VPN.')}>
+            <Row title={t('Open Russian sites directly')} description={t(".ru, .su and .рф domains and Russia's IP / domain lists skip the VPN.")}>
               <Switch checked={!!draft.bypassRussia} onCheckedChange={(v) => set('bypassRussia', v)} />
             </Row>
-            <Row title={t('Open Chinese sites directly')} description={t('.cn domains and China\'s IP / domain lists skip the VPN.')}>
+            <Row title={t('Open Chinese sites directly')} description={t(".cn domains and China's IP / domain lists skip the VPN.")}>
               <Switch checked={!!draft.bypassChina} onCheckedChange={(v) => set('bypassChina', v)} />
             </Row>
           </CardContent>
         </Card>
 
-        <Card>
-          <CardHeader>
-            <CardTitle>{t('Discord')}</CardTitle>
-            <CardDescription>{t('OryvexVPN talks to the Discord app on this PC only; nothing is sent anywhere else.')}</CardDescription>
-          </CardHeader>
-          <CardContent className="divide-y">
-            <Row
-              title={t('Show in Discord')}
-              description={t('While connected, your Discord profile shows the server you\'re on, the mode, where traffic exits (with its flag) and for how long. Your IP address isn\'t shown. Friends will see that you use a VPN.')}
-            >
-              <Switch checked={draft.showInDiscord} onCheckedChange={(v) => set('showInDiscord', v)} />
-            </Row>
-          </CardContent>
-        </Card>
-
-        <Card>
-          <CardHeader>
-            <CardTitle>{t('Servers')}</CardTitle>
-            <CardDescription>{t('Keeping ping results fresh. Pick “Auto” in the server list on the Dashboard to always use the best one.')}</CardDescription>
-          </CardHeader>
-          <CardContent className="divide-y">
-            <Row title={t('Ping servers automatically')} description={t('Tests every server when OryvexVPN starts, after subscription updates and every 10 minutes. Uses a little traffic on each server.')}>
-              <Switch checked={draft.autoPing} onCheckedChange={(v) => set('autoPing', v)} />
-            </Row>
-            <Row
-              title={t('Ways for days when the internet is cut off')}
-              description={t('Adds a section to the Free page: emergency mode, a kit to take along, and ways to set up beforehand. Hiding it removes nothing you set up.')}
-            >
-              <Switch checked={draft.cutoffWays} onCheckedChange={(v) => set('cutoffWays', v)} />
-            </Row>
-          </CardContent>
-        </Card>
-
+        {/* 4. Network, DNS, IPv6 & VPN Adapter */}
         <Card>
           <CardHeader>
             <CardTitle>{t('DNS and compatibility')}</CardTitle>
             <CardDescription>{t('For Per-App and Full VPN. The defaults suit a PC with no other VPN or game tool open. If you use one, like EZConnect, choose Real IPs and turn Strict mode off.')}</CardDescription>
           </CardHeader>
           <CardContent className="divide-y">
+            <Row title={t('IPv6 tunnel routing')} description={t('Off by default to prevent IPv6 and port 853 reject spam on IPv4-only networks.')}>
+              <Switch checked={!!draft.enableIpv6} onCheckedChange={(v) => set('enableIpv6', v)} />
+            </Row>
             <Row title={t('DNS mode')} description={t('FakeIP answers instantly and lets the VPN server look up sites, but breaks tools that pick traffic by IP. Real IPs keep tools like EZConnect working.')}>
               <Select value={draft.dnsMode} onValueChange={(v) => set('dnsMode', v as Settings['dnsMode'])}>
                 <SelectTrigger className="w-56">
@@ -149,18 +263,9 @@ export function SettingsPage({ state, status, update, run }: PageProps) {
                 </SelectContent>
               </Select>
             </Row>
-            <Row title={t('Strict mode')} description={t('Blocks DNS outside OryvexVPN\'s adapter to stop leaks and censored answers. Turn it off if another VPN or game tool is open.')}>
+            <Row title={t('Strict mode')} description={t("Blocks DNS outside OryvexVPN's adapter to stop leaks and censored answers. Turn it off if another VPN or game tool is open.")}>
               <Switch checked={draft.strictRoute} onCheckedChange={(v) => set('strictRoute', v)} />
             </Row>
-          </CardContent>
-        </Card>
-
-        <Card>
-          <CardHeader>
-            <CardTitle>{t('VPN adapter')}</CardTitle>
-            <CardDescription>{t('For Per-App and Full VPN. Use the speed test on the Tools page to compare.')}</CardDescription>
-          </CardHeader>
-          <CardContent className="divide-y">
             <Row title={t('Network stack')} description={t('How the adapter hands traffic to OryvexVPN. Which one is fastest depends on the PC, so change it only if the speed test says the adapter is costing speed.')}>
               <Select value={draft.tunStack} onValueChange={(v) => set('tunStack', v as Settings['tunStack'])}>
                 <SelectTrigger className="w-56">
@@ -184,45 +289,270 @@ export function SettingsPage({ state, status, update, run }: PageProps) {
                 onChange={(e) => set('tunMtu', Number(e.target.value) || 0)}
               />
             </Row>
-          </CardContent>
-        </Card>
-
-        <Card>
-          <CardHeader>
-            <CardTitle>{t('Local proxy')}</CardTitle>
-            <CardDescription>{t('SOCKS5 and HTTP on 127.0.0.1, available in every mode.')}</CardDescription>
-          </CardHeader>
-          <CardContent className="divide-y">
-            <Row title={t('Port')} description={t('Point apps here in Proxy only mode, e.g. Telegram\'s proxy settings.')}>
+            <Row title={t('Local proxy port')} description={t("SOCKS5 and HTTP on 127.0.0.1. Point apps here in Proxy only mode, e.g. Telegram's proxy settings.")}>
               <Input type="number" min={1024} max={65535} className="tabular w-28" value={draft.mixedPort} onChange={(e) => set('mixedPort', Number(e.target.value))} />
             </Row>
           </CardContent>
         </Card>
 
-        <OryvexThemePicker
-          value={draft.oryvexTheme}
-          onChange={(oryvexTheme) => {
-            setDraft((prev) => ({ ...prev, oryvexTheme }))
-            void run(() => api.updateSettings({ oryvexTheme }), () => t('Theme updated'))
-          }}
-        />
-        <AdvancedConnectionCard
-          value={draft.advanced}
-          onChange={(advanced) => set('advanced', advanced)}
-        />
+        {/* 5. WARP Scanner & Full Test Performance */}
+        <Card>
+          <CardHeader>
+            <CardTitle>{t('WARP Scanner & Performance')}</CardTitle>
+            <CardDescription>{t('Tune high-concurrency worker pools, fast-fail timeouts, and early-stop thresholds for faster scans.')}</CardDescription>
+          </CardHeader>
+          <CardContent className="divide-y">
+            <Row title={t('Scanner parallel workers')} description={t('Number of concurrent probes (4–48). Default 24 gives fast results without saturating your router.')}>
+              <Input
+                type="number"
+                min={4}
+                max={48}
+                className="tabular w-24"
+                value={draft.scannerConcurrency ?? 24}
+                onChange={(e) => set('scannerConcurrency', Math.min(48, Math.max(4, Number(e.target.value) || 24)))}
+              />
+            </Row>
+            <Row title={t('Fast-fail timeout (ms)')} description={t('How long to wait for each IP before skipping dead or filtered endpoints (350–2500 ms).')}>
+              <Input
+                type="number"
+                min={350}
+                max={2500}
+                step={50}
+                className="tabular w-24"
+                value={draft.scannerTimeoutMs ?? 800}
+                onChange={(e) => set('scannerTimeoutMs', Math.min(2500, Math.max(350, Number(e.target.value) || 800)))}
+              />
+            </Row>
+            <Row title={t('Early-stop healthy endpoints')} description={t('Stop scanning immediately once this many low-ping endpoints are discovered (2–15).')}>
+              <Input
+                type="number"
+                min={2}
+                max={15}
+                className="tabular w-24"
+                value={draft.scannerEarlyStop ?? 5}
+                onChange={(e) => set('scannerEarlyStop', Math.min(15, Math.max(2, Number(e.target.value) || 5)))}
+              />
+            </Row>
+            <Row title={t('Early-stop max ping (ms)')} description={t('Only endpoints with ping at or below this threshold count toward early-stop (100–600 ms).')}>
+              <Input
+                type="number"
+                min={100}
+                max={600}
+                step={10}
+                className="tabular w-24"
+                value={draft.scannerMaxPingMs ?? 260}
+                onChange={(e) => set('scannerMaxPingMs', Math.min(600, Math.max(100, Number(e.target.value) || 260)))}
+              />
+            </Row>
+            <Row title={t('Max IPs per scan')} description={t('Maximum candidate IPs sampled across curated CIDR ranges (16–200).')}>
+              <Input
+                type="number"
+                min={16}
+                max={200}
+                className="tabular w-24"
+                value={draft.scannerMaxIps ?? 60}
+                onChange={(e) => set('scannerMaxIps', Math.min(200, Math.max(16, Number(e.target.value) || 60)))}
+              />
+            </Row>
+            <Row title={t('Full test parallel ways')} description={t('Maximum free ways tested simultaneously during Full Test (1–8).')}>
+              <Input
+                type="number"
+                min={1}
+                max={8}
+                className="tabular w-24"
+                value={draft.fullTestConcurrency ?? 4}
+                onChange={(e) => set('fullTestConcurrency', Math.min(8, Math.max(1, Number(e.target.value) || 4)))}
+              />
+            </Row>
+          </CardContent>
+        </Card>
 
+        <AdvancedConnectionCard value={draft.advanced} onChange={(advanced) => set('advanced', advanced)} />
+
+        {/* 6. Discord Rich Presence */}
+        <Card>
+          <CardHeader>
+            <div className="flex flex-wrap items-start justify-between gap-3">
+              <div className="min-w-0 flex-1">
+                <CardTitle>{t('Discord')}</CardTitle>
+                <CardDescription>{t('OryvexVPN talks to the Discord app on this PC only; nothing is sent anywhere else.')}</CardDescription>
+              </div>
+              {(() => {
+                const st = discordStatus?.state ?? (draft.showInDiscord ? 'connecting' : 'disabled')
+                const isBusyState = st === 'connecting' || st === 'reconnecting' || discordAction === 'reconnect'
+                const badgeClass =
+                  st === 'connected'
+                    ? 'border-success/40 bg-success/10 text-success'
+                    : isBusyState
+                      ? 'border-warning/40 bg-warning/10 text-warning'
+                      : st === 'error'
+                        ? 'border-destructive/40 bg-destructive/10 text-destructive'
+                        : 'border-border bg-muted/60 text-muted-foreground'
+                const dotClass =
+                  st === 'connected'
+                    ? 'bg-success'
+                    : isBusyState
+                      ? 'bg-warning animate-pulse'
+                      : st === 'error'
+                        ? 'bg-destructive'
+                        : 'bg-slate-500'
+                const badgeLabel =
+                  st === 'connected'
+                    ? t('Connected ({user})', { user: discordStatus?.username || 'Discord' })
+                    : st === 'reconnecting'
+                      ? t('Reconnecting…')
+                      : st === 'connecting'
+                        ? t('Connecting…')
+                        : st === 'disconnected'
+                          ? t('Disconnected')
+                          : st === 'error'
+                            ? t('Error')
+                            : t('Disabled')
+                return (
+                  <span
+                    className={cn(
+                      'inline-flex shrink-0 items-center gap-1.5 rounded-full border px-2.5 py-1 text-[11px] font-medium transition-colors duration-200',
+                      badgeClass
+                    )}
+                  >
+                    {isBusyState ? (
+                      <LoaderCircle className="size-3 animate-spin" />
+                    ) : (
+                      <span className={cn('size-1.5 rounded-full transition-colors duration-200', dotClass)} />
+                    )}
+                    {badgeLabel}
+                  </span>
+                )
+              })()}
+            </div>
+
+            {/* Live connection controls & last synced metadata */}
+            <div className="mt-3 flex flex-wrap items-center justify-between gap-2 border-t border-border/60 pt-3">
+              <div className="flex flex-wrap items-center gap-2">
+                <Button
+                  variant="outline"
+                  size="sm"
+                  disabled={
+                    !draft.showInDiscord ||
+                    discordAction !== null ||
+                    discordCooldown ||
+                    (!discordStatus?.connected && discordStatus?.state !== 'connecting' && discordStatus?.state !== 'reconnecting')
+                  }
+                  onClick={() => void disconnectDiscord()}
+                >
+                  {discordAction === 'disconnect' ? <LoaderCircle className="size-3.5 animate-spin" /> : <PowerOff className="size-3.5" />}
+                  {discordAction === 'disconnect' ? t('Disconnecting…') : t('Disconnect RPC')}
+                </Button>
+                <Button
+                  variant="outline"
+                  size="sm"
+                  disabled={!draft.showInDiscord || discordAction !== null || discordCooldown}
+                  onClick={() => void reconnectDiscord()}
+                >
+                  <RefreshCw className={cn('size-3.5', discordAction === 'reconnect' && 'animate-spin')} />
+                  {discordAction === 'reconnect' ? t('Reconnecting…') : t('Reconnect / Restart')}
+                </Button>
+                <Button
+                  variant="outline"
+                  size="sm"
+                  disabled={discordAction !== null || discordCooldown}
+                  onClick={() => void testDiscord()}
+                >
+                  {discordAction === 'test' && <LoaderCircle className="size-3.5 animate-spin" />}
+                  {t('Test RPC')}
+                </Button>
+              </div>
+              {discordStatus?.lastSyncedAt && (
+                <span className="tabular text-[11px] text-muted-foreground" dir="ltr">
+                  {t('Last synced: {time}', {
+                    time: toLocalizedDigits(
+                      new Date(discordStatus.lastSyncedAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', second: '2-digit' })
+                    )
+                  })}
+                </span>
+              )}
+            </div>
+
+            {discordStatus?.state === 'error' && !discordFeedback && (
+              <div className="mt-2 flex items-center gap-1.5 text-xs text-destructive">
+                <XCircle className="size-3.5 shrink-0" />
+                <span>{formatDiscordError(discordStatus.lastErrorCode, discordStatus.lastError)}</span>
+              </div>
+            )}
+            {discordFeedback && (
+              <div className={cn('mt-2 flex items-center gap-1.5 text-xs transition-opacity duration-200', discordFeedback.ok ? 'text-success' : 'text-destructive')}>
+                {discordFeedback.ok ? <CheckCircle2 className="size-3.5 shrink-0" /> : <XCircle className="size-3.5 shrink-0" />}
+                <span>{discordFeedback.text}</span>
+              </div>
+            )}
+          </CardHeader>
+          <CardContent className="divide-y">
+            <Row
+              title={t('Show in Discord')}
+              description={t("While connected, your Discord profile shows OryvexVPN's live status. Your IP address is never shown.")}
+            >
+              <Switch checked={draft.showInDiscord} onCheckedChange={toggleDiscordEnabled} />
+            </Row>
+            <div className="oryvex-collapse border-t-0" data-open={draft.showInDiscord ? 'true' : 'false'}>
+              <div className="oryvex-collapse-inner divide-y">
+                <Row title={t('Show server name')} description={t('Display the active server or tunnel name on your Discord profile.')}>
+                  <Switch checked={draft.discordShowServer !== false} onCheckedChange={(v) => set('discordShowServer', v)} />
+                </Row>
+                <Row title={t('Show country / exit region')} description={t('Display the exit country name and flag icon.')}>
+                  <Switch checked={draft.discordShowCountry !== false} onCheckedChange={(v) => set('discordShowCountry', v)} />
+                </Row>
+                <Row title={t('Show protocol & mode')} description={t('Display whether you are in Per-App, Full VPN, or System Proxy mode.')}>
+                  <Switch checked={draft.discordShowProtocol !== false} onCheckedChange={(v) => set('discordShowProtocol', v)} />
+                </Row>
+                <Row title={t('Show elapsed timer')} description={t('Display how long the current VPN session has been connected.')}>
+                  <Switch checked={draft.discordShowTimer !== false} onCheckedChange={(v) => set('discordShowTimer', v)} />
+                </Row>
+                <Row title={t('Show idle status when disconnected')} description={t('Display an idle "Ready" status on Discord even when disconnected.')}>
+                  <Switch checked={!!draft.discordShowIdle} onCheckedChange={(v) => set('discordShowIdle', v)} />
+                </Row>
+                <Row
+                  title={t('Auto-reconnect Discord RPC')}
+                  description={t('Automatically reconnect with smart backoff when Discord opens or restarts.')}
+                >
+                  <Switch checked={draft.discordAutoReconnect !== false} onCheckedChange={(v) => set('discordAutoReconnect', v)} />
+                </Row>
+              </div>
+            </div>
+          </CardContent>
+        </Card>
+
+        {/* 7. Servers */}
+        <Card>
+          <CardHeader>
+            <CardTitle>{t('Servers')}</CardTitle>
+            <CardDescription>{t('Keeping ping results fresh. Pick “Auto” in the server list on the Dashboard to always use the best one.')}</CardDescription>
+          </CardHeader>
+          <CardContent className="divide-y">
+            <Row title={t('Ping servers automatically')} description={t('Tests every server when OryvexVPN starts, after subscription updates and every 10 minutes. Uses a little traffic on each server.')}>
+              <Switch checked={draft.autoPing} onCheckedChange={(v) => set('autoPing', v)} />
+            </Row>
+            <Row
+              title={t('Ways for days when the internet is cut off')}
+              description={t('Adds a section to the Free page: emergency mode, a kit to take along, and ways to set up beforehand. Hiding it removes nothing you set up.')}
+            >
+              <Switch checked={draft.cutoffWays} onCheckedChange={(v) => set('cutoffWays', v)} />
+            </Row>
+          </CardContent>
+        </Card>
+
+        {/* 8. LAN Share */}
         <Card>
           <CardHeader>
             <CardTitle>{t('Share with other devices')}</CardTitle>
-            <CardDescription>{t('Phones, TVs and computers on the same modem or cable use this computer\'s VPN while OryvexVPN is connected.')}</CardDescription>
+            <CardDescription>{t("Phones, TVs and computers on the same modem or cable use this computer's VPN while OryvexVPN is connected.")}</CardDescription>
           </CardHeader>
           <CardContent className="divide-y">
-            <Row title={t('Share over LAN')} description={t('Works in every mode. Only devices on your own network get in, and they can\'t reach this computer\'s files or your modem through it.')}>
+            <Row title={t('Share over LAN')} description={t("Works in every mode. Only devices on your own network get in, and they can't reach this computer's files or your modem through it.")}>
               <Switch checked={draft.lanShare} onCheckedChange={(v) => set('lanShare', v)} />
             </Row>
             {draft.lanShare && (
               <>
-                <Row title={t('Password')} description={t('Turn it on if people you don\'t know use this network. Not every device can enter one: Android\'s Wi-Fi settings can\'t.')}>
+                <Row title={t('Password')} description={t("Turn it on if people you don't know use this network. Not every device can enter one: Android's Wi-Fi settings can't.")}>
                   <div className="flex items-center gap-3">
                     {draft.lanPassword && <span dir="ltr" className="font-mono text-xs select-text">{`${LAN_USER} / ${draft.lanPassword}`}</span>}
                     <Switch checked={!!draft.lanPassword} onCheckedChange={(v) => set('lanPassword', v ? newPassword() : '')} />
@@ -242,13 +572,14 @@ export function SettingsPage({ state, status, update, run }: PageProps) {
                   ) : (
                     <p>{lan ? t('This computer has no address on a local network right now.') : t('The address shows here once you save and connect.')}</p>
                   )}
-                  <p className="text-muted-foreground">{t('Apps that ignore the device\'s proxy, and devices without a proxy setting (most game consoles\' games, some TVs), stay on their normal internet. Telegram has its own SOCKS5 setting for the same address.')}</p>
+                  <p className="text-muted-foreground">{t("Apps that ignore the device's proxy, and devices without a proxy setting (most game consoles' games, some TVs), stay on their normal internet. Telegram has its own SOCKS5 setting for the same address.")}</p>
                 </div>
               </>
             )}
           </CardContent>
         </Card>
 
+        {/* 9. Diagnostics */}
         <Card>
           <CardHeader>
             <CardTitle>{t('Diagnostics')}</CardTitle>
@@ -261,13 +592,13 @@ export function SettingsPage({ state, status, update, run }: PageProps) {
             <Row title={t('Test URL')} description={t('Fetched through each server for latency and health. Should return quickly and be reachable through the VPN.')}>
               <Input className="w-80 font-mono text-xs" value={draft.testUrl} onChange={(e) => set('testUrl', e.target.value)} />
             </Row>
-            <Row title={t('Core log level')} description={t("Info leaves out the line for each connection apps open; Debug shows them and more. Use Debug only while chasing a problem.")}>
+            <Row title={t('Core log level')} description={t('Warn keeps logs clean and fast. Use Debug only while diagnosing a specific issue.')}>
               <Select value={draft.logLevel} onValueChange={(v) => set('logLevel', v as Settings['logLevel'])}>
                 <SelectTrigger className="w-32">
                   <SelectValue />
                 </SelectTrigger>
                 <SelectContent>
-                  {(['debug', 'info', 'warn', 'error'] as const).map((l) => (
+                  {(['warn', 'error', 'info', 'debug'] as const).map((l) => (
                     <SelectItem key={l} value={l}>
                       {l}
                     </SelectItem>
@@ -278,6 +609,7 @@ export function SettingsPage({ state, status, update, run }: PageProps) {
           </CardContent>
         </Card>
 
+        {/* 10. Mirror Sync */}
         <Card>
           <CardHeader>
             <CardTitle>{t('Mirror Sync & Updates')}</CardTitle>
@@ -334,6 +666,7 @@ export function SettingsPage({ state, status, update, run }: PageProps) {
           </CardContent>
         </Card>
 
+        {/* 11. About, Updates, Release Notes & Reset */}
         <Card>
           <CardHeader>
             <CardTitle>{t('About and updates')}</CardTitle>
@@ -343,7 +676,7 @@ export function SettingsPage({ state, status, update, run }: PageProps) {
             <Row title={`OryvexVPN ${update.current}`} description={updateText(update)}>
               {update.state === 'available' || (update.state === 'error' && update.update) ? (
                 <Button size="sm" onClick={() => run(() => api.installUpdate())}>
-                  {t('Install')}{" "}{update.update!.version}
+                  {t('Install')} {update.update!.version}
                 </Button>
               ) : (
                 <Button variant="outline" size="sm" disabled={['checking', 'downloading', 'installing'].includes(update.state)} onClick={() => run(() => api.checkUpdate())}>
@@ -352,6 +685,14 @@ export function SettingsPage({ state, status, update, run }: PageProps) {
                 </Button>
               )}
             </Row>
+            {update.update?.notes && (
+              <div className="py-4 space-y-2">
+                <div className="text-sm font-medium text-foreground">{t('Release Notes')} ({update.update.version})</div>
+                <div className="max-h-72 overflow-y-auto rounded-xl border border-border bg-background/70 p-4">
+                  <MarkdownNotes content={update.update.notes} />
+                </div>
+              </div>
+            )}
             <Row title={t('Telegram channel')} description={t('News, new versions, and new ways through the filtering reach the channel first.')}>
               <Button variant="outline" size="sm" onClick={openTelegram}>
                 <Send />
@@ -360,6 +701,30 @@ export function SettingsPage({ state, status, update, run }: PageProps) {
             </Row>
             <Row title={t('Made by')} description={t('OryvexVPN by Muvixo: github.com/TheMcPing/OryvexVPN. All rights reserved.')}>
               {null}
+            </Row>
+            <Row title={t('Reset to defaults')} description={t('Restore all network, scanner, appearance, and Discord RPC settings to recommended defaults. Your servers and subscriptions stay.')}>
+              {confirmReset ? (
+                <div className="flex items-center gap-2">
+                  <Button variant="ghost" size="sm" onClick={() => setConfirmReset(false)}>
+                    {t('Cancel')}
+                  </Button>
+                  <Button
+                    variant="destructive"
+                    size="sm"
+                    onClick={() => {
+                      setConfirmReset(false)
+                      void run(() => api.resetSettings(), () => t('Settings restored to defaults'))
+                    }}
+                  >
+                    {t('Confirm Reset')}
+                  </Button>
+                </div>
+              ) : (
+                <Button variant="outline" size="sm" className="text-destructive border-destructive/40 hover:bg-destructive/10" onClick={() => setConfirmReset(true)}>
+                  <RotateCcw className="size-3.5" />
+                  {t('Reset to defaults')}
+                </Button>
+              )}
             </Row>
           </CardContent>
         </Card>
@@ -385,7 +750,6 @@ export function SettingsPage({ state, status, update, run }: PageProps) {
   )
 }
 
-/** Easy to type on a phone: no letters or digits that look alike. */
 function newPassword(): string {
   const from = 'abcdefghjkmnpqrstuvwxyz23456789'
   return Array.from(crypto.getRandomValues(new Uint32Array(10)), (n) => from[n % from.length]).join('')
@@ -412,8 +776,8 @@ function updateText(u: UpdateStatus): string {
 
 function Row({ title, description, children }: { title: string; description: string; children: ReactNode }) {
   return (
-    <div className="flex items-center justify-between gap-6 py-4 first:pt-0 last:pb-0">
-      <div className="min-w-0">
+    <div className="flex flex-wrap items-center justify-between gap-4 py-4 first:pt-0 last:pb-0">
+      <div className="min-w-0 flex-1">
         <div className="text-sm font-medium">{title}</div>
         <p className="text-muted-foreground mt-0.5 max-w-lg text-xs leading-relaxed">{description}</p>
       </div>

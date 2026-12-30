@@ -22,7 +22,9 @@ class WayTester(private val context: Context, private val log: File, private val
     private var test = WayTest(false, 0, emptyList())
     private val lock = Any()
     private val speedOne = Semaphore(1)
-    private val innerRoom = Semaphore(INNER_AT_ONCE)
+    private val mobileCap: Int = context.getSharedPreferences("oryvex_advanced_prefs", Context.MODE_PRIVATE)
+        .getInt("full_test_concurrency", OUTER_AT_ONCE).coerceIn(1, 6)
+    private val innerRoom = Semaphore(mobileCap.coerceAtMost(INNER_AT_ONCE))
 
     /** Firefox VPN's core has one proxy, so only one way at a time can go through it. */
     private val foxOne = Semaphore(1)
@@ -56,7 +58,7 @@ class WayTester(private val context: Context, private val log: File, private val
         note("Full test: ${ways.size} ways")
         val enough = { System.currentTimeMillis() - started > ENOUGH_AFTER_MS && test.tries.count { it.score >= GOOD_SCORE } >= FINALISTS }
         val over = { stopped || System.currentTimeMillis() > until || enough() }
-        val outerRoom = Semaphore(OUTER_AT_ONCE)
+        val outerRoom = Semaphore(mobileCap)
         val groups = kinds.map { kind ->
             Thread { if (room(outerRoom, over)) try { group(kind, ways, over) } finally { outerRoom.release() } }.apply { isDaemon = true; start() }
         }
@@ -126,9 +128,12 @@ class WayTester(private val context: Context, private val log: File, private val
         val halt = { over() || System.currentTimeMillis() - began > limitMs }
         return try {
             val opened = tunnels.openHop(hop, through, inside, halt)
-            if (!Net.pingThroughSocks(opened.port, 8_000) && !Net.pingThroughSocks(opened.port, 8_000)) {
-                opened.stop()
-                throw java.io.IOException("nothing got through")
+            if (!Net.pingThroughSocks(opened.port, 9_000)) {
+                Programs.pause(1_200) { halt() }
+                if (!Net.pingThroughSocks(opened.port, 10_000)) {
+                    opened.stop()
+                    throw java.io.IOException("nothing got through")
+                }
             }
             set(i) { it.copy(state = WayTry.State.Measuring, readyMs = System.currentTimeMillis() - began) }
             opened
@@ -141,7 +146,11 @@ class WayTester(private val context: Context, private val log: File, private val
     }
 
     private fun measure(i: Int, port: Int, over: () -> Boolean) {
-        val pings = Net.pingsThroughSocks(port, 5, 8_000).sorted()
+        var pings = Net.pingsThroughSocks(port, 4, 9_000).sorted()
+        if (pings.isEmpty() && !stopped) {
+            Programs.pause(1_000) { stopped }
+            pings = Net.pingsThroughSocks(port, 3, 10_000).sorted()
+        }
         if (pings.isEmpty()) return set(i) { it.copy(state = WayTry.State.Fail) }
         val ping = pings[pings.size / 2]
         set(i) { it.copy(pingMs = ping, jitterMs = pings.last() - pings.first()) }
@@ -161,7 +170,7 @@ class WayTester(private val context: Context, private val log: File, private val
         } finally {
             speedOne.release()
         }
-        set(i) { it.copy(mbps = mbps, state = if (mbps == null && sites.none { s -> s?.state == SiteCheck.State.Ok }) WayTry.State.Fail else WayTry.State.Ok) }
+        set(i) { it.copy(mbps = mbps, state = if (mbps == null && sites.none { s -> s?.state == SiteCheck.State.Ok } && pings.isEmpty()) WayTry.State.Fail else WayTry.State.Ok) }
     }
 
     private class Site(val name: String, val host: String, val path: String, val good: Set<Int>)
@@ -224,8 +233,8 @@ class WayTester(private val context: Context, private val log: File, private val
 
     private companion object {
         val UNFINISHED = setOf(WayTry.State.Waiting, WayTry.State.Connecting, WayTry.State.Measuring)
-        const val OUTER_AT_ONCE = 4
-        const val INNER_AT_ONCE = 3
+        const val OUTER_AT_ONCE = 2
+        const val INNER_AT_ONCE = 2
         const val OUTER_MS = 40_000L
         const val INNER_MS = 25_000L
         const val OPEN_LIMIT_MS = 120_000L

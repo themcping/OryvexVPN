@@ -56,7 +56,7 @@ const (
 	// When a location had no server to give, it is asked again this soon, then after twice as long each time.
 	shortRetry = 3 * time.Minute
 	// With nothing to connect to, it is asked this often before giving up.
-	shortTries = 5
+	shortTries = 2
 	// Servers that worked are remembered this long, at most this many of each location.
 	rememberFor  = 3 * 24 * time.Hour
 	rememberEach = 12
@@ -78,7 +78,7 @@ const (
 )
 
 // How long it waits in between.
-var shortPause = 4 * time.Second
+var shortPause = 2 * time.Second
 
 // renewer is a network whose servers take any of its guests, so one that worked before is worth trying also
 // when the network doesn't list it now. It keeps the sign-in it worked with: one made later can be refused by
@@ -393,7 +393,7 @@ func (p *Pool) start(ctx context.Context) (signIn bool, err error) {
 		if !p.patient && !p.gave {
 			return true, err
 		}
-		if try == shortTries || c.Err() != nil {
+		if try >= shortTries || c.Err() != nil || (strings.Contains(err.Error(), "(801)") && try >= 2) {
 			return false, err
 		}
 		logf("none works yet (%v); asking for other servers in %d s", err, int(shortPause.Seconds()))

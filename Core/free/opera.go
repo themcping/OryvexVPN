@@ -62,7 +62,7 @@ func newOpera(r *Route) *Opera {
 				}
 				c, cancel := context.WithTimeout(ctx, 12*time.Second)
 				defer cancel()
-				conn := tls.Client(raw, &tls.Config{InsecureSkipVerify: true})
+				conn := tls.Client(raw, &tls.Config{InsecureSkipVerify: true, MinVersion: tls.VersionTLS12})
 				if err := conn.HandshakeContext(c); err != nil {
 					_ = raw.Close()
 					return nil, err
@@ -207,7 +207,7 @@ func (o *Opera) Servers(ctx context.Context, region string) ([]Server, error) {
 }
 
 // apiError is the API saying no, rather than not answering.
-type apiError struct{ text string }
+type apiError struct{ code, text string }
 
 func (e *apiError) Error() string { return e.text }
 
@@ -258,7 +258,7 @@ func (o *Opera) call(ctx context.Context, method string, params map[string]strin
 		}
 		for code, text := range answer.Status {
 			if code != "0" {
-				return &apiError{fmt.Sprintf("%s: %s (%s)", method, text, code)}
+				return &apiError{code: code, text: fmt.Sprintf("%s: %s (%s)", method, text, code)}
 			}
 		}
 		if data == nil {

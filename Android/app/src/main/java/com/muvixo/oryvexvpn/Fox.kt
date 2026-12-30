@@ -184,9 +184,10 @@ class FoxCore private constructor(private val context: Context) {
         attachedExternal = false
         val backoffMs = when {
             failStreak <= 0 -> 0L
-            failStreak == 1 -> 3_000L
-            failStreak == 2 -> 10_000L
-            else -> 25_000L
+            failStreak == 1 -> 4_000L
+            failStreak == 2 -> 12_000L
+            failStreak == 3 -> 30_000L
+            else -> 60_000L
         }
         val sinceFail = System.currentTimeMillis() - lastFailedAt
         if (backoffMs > 0L && lastFailedAt > 0L && sinceFail in 0 until backoffMs) {
@@ -207,6 +208,12 @@ class FoxCore private constructor(private val context: Context) {
     private fun killOrphanFoxProcesses() {
         runCatching {
             val myPid = android.os.Process.myPid()
+            if (pidFile.exists()) {
+                pidFile.readText().trim().toIntOrNull()?.let { pid ->
+                    if (pid > 0 && pid != myPid) runCatching { android.os.Process.killProcess(pid) }
+                }
+                runCatching { pidFile.delete() }
+            }
             File("/proc").listFiles { f -> f.isDirectory && f.name.all { it.isDigit() } }?.forEach { procDir ->
                 val pid = procDir.name.toIntOrNull() ?: return@forEach
                 if (pid == myPid) return@forEach
@@ -278,17 +285,28 @@ class FoxCore private constructor(private val context: Context) {
 
     @Volatile private var logAfter = 0L
     @Volatile private var logReader: Thread? = null
+    @Volatile private var logStop = false
+    private val pidFile get() = File(dir, "oryvex-fox.pid")
 
     /**
      * With "-app" the core writes its log only to its own API (GET /api/logs), not to its output: Bridge reads
      * it every 2 s while the core runs and puts each line in fox.log, which the Logs page shows.
      */
+    private fun stopLogReader() {
+        logStop = true
+        runCatching { logReader?.interrupt() }
+        logReader = null
+    }
+
     private fun readCoreLog(p: Process) {
-        if (logReader?.isAlive == true) return
+        stopLogReader()
+        logStop = false
         logReader = Thread {
-            while (runCatching { p.exitValue() }.isFailure) {
+            var consecutiveErrors = 0
+            while (!logStop && !Thread.currentThread().isInterrupted && runCatching { p.exitValue() }.isFailure) {
                 runCatching {
                     val o = JSONObject(call("GET", "/api/logs?after=$logAfter", timeoutMs = 5_000))
+                    consecutiveErrors = 0
                     val entries = o.optJSONArray("entries") ?: JSONArray()
                     for (i in 0 until entries.length()) {
                         val e = entries.optJSONObject(i) ?: continue
@@ -299,14 +317,41 @@ class FoxCore private constructor(private val context: Context) {
                         note("core $level ${e.optString("message")}")
                     }
                 }.onFailure {
-                    note("could not read the core's log: ${it.message}")
-                    runCatching { Thread.sleep(8_000) }
+                    if (logStop || runCatching { p.exitValue() }.isSuccess) return@Thread
+                    consecutiveErrors++
+                    if (consecutiveErrors <= 2) note("could not read the core's log: ${it.message}")
+                    if (consecutiveErrors >= 5) {
+                        note("stopping Firefox core log polling after repeated timeouts")
+                        return@Thread
+                    }
+                    runCatching { Thread.sleep((4_000L * consecutiveErrors).coerceAtMost(20_000L)) }
                 }
-                runCatching { Thread.sleep(2_000) }
+                if (!logStop) runCatching { Thread.sleep(2_000) }
             }
             val code = runCatching { p.exitValue() }.getOrNull()
-            note("the core stopped (exit code $code)")
+            if (code != null) note("the core stopped (exit code $code)")
         }.apply { isDaemon = true; name = "fox-log" }.also { it.start() }
+    }
+
+    @Synchronized
+    fun stopCore() {
+        stopLogReader()
+        runCatching { stdin?.close() }
+        stdin = null
+        runCatching { process?.destroy() }
+        process = null
+        attachedExternal = false
+        token = ""
+        killOrphanFoxProcesses()
+        runCatching {
+            if (pidFile.exists()) {
+                pidFile.readText().trim().toIntOrNull()?.let { pid ->
+                    if (pid > 0 && pid != android.os.Process.myPid()) runCatching { android.os.Process.killProcess(pid) }
+                }
+                pidFile.delete()
+            }
+            dir.listFiles { f -> f.name.contains("lock", ignoreCase = true) || f.name.endsWith(".pid") }?.forEach { it.delete() }
+        }
     }
 
     private fun start(again: Boolean = false) {
@@ -565,6 +610,7 @@ class FoxCore private constructor(private val context: Context) {
     fun disconnect() {
         if (token.isEmpty()) return
         val off = {
+            stopLogReader()
             runCatching { call("POST", "/api/power", JSONObject().put("on", false)) }
             // Without the tunnel it went through, the core shouldn't keep dialing through its old port.
             runCatching { setThrough(null) }.onFailure { note("could not clear its old relay: ${it.message}") }

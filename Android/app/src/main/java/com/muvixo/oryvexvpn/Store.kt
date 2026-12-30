@@ -273,6 +273,62 @@ class Store(context: Context) {
         get() = prefs.getBoolean("detailedLog", false)
         set(value) = prefs.edit().putBoolean("detailedLog", value).apply()
 
+    /** IPv6 inside TUN (off by default to prevent Android uid 1051 / DoT port 853 IPv6 reject spam). */
+    var enableIpv6: Boolean
+        get() = prefs.getBoolean("enableIpv6", false)
+        set(value) = prefs.edit().putBoolean("enableIpv6", value).apply()
+
+    /** Auto-connect VPN on app launch. */
+    var autoConnect: Boolean
+        get() = prefs.getBoolean("autoConnect", false)
+        set(value) = prefs.edit().putBoolean("autoConnect", value).apply()
+
+    /** Show live upload/download speed in the foreground VPN notification. */
+    var showSpeedNotif: Boolean
+        get() = prefs.getBoolean("showSpeedNotif", true)
+        set(value) = prefs.edit().putBoolean("showSpeedNotif", value).apply()
+
+    /** TUN MTU (1280..9000, default 9000). */
+    var tunMtu: Int
+        get() = prefs.getInt("tunMtu", 9000).coerceIn(1280, 9000)
+        set(value) = prefs.edit().putInt("tunMtu", value.coerceIn(1280, 9000)).apply()
+
+    /** TUN network stack: gvisor (default on Android), mixed, or system. */
+    var tunStack: String
+        get() = prefs.getString("tunStack", "gvisor") ?: "gvisor"
+        set(value) = prefs.edit().putString("tunStack", value).apply()
+
+    /** Remote DNS server URL (DoH/DoT/IP). */
+    var remoteDns: String
+        get() = prefs.getString("remoteDns", "https://1.1.1.1/dns-query") ?: "https://1.1.1.1/dns-query"
+        set(value) = prefs.edit().putString("remoteDns", value.trim().ifEmpty { "https://1.1.1.1/dns-query" }).apply()
+
+    /** Connection retry count for Real Connectivity / reconnect. */
+    var maxRetries: Int
+        get() = prefs.getInt("maxRetries", 5).coerceIn(1, 10)
+        set(value) = prefs.edit().putInt("maxRetries", value.coerceIn(1, 10)).apply()
+
+    /** Resets all user preferences to safe defaults without deleting saved servers/subscriptions. */
+    fun resetToDefaults() {
+        prefs.edit()
+            .putBoolean("perApp", false)
+            .putBoolean("bypassIran", true)
+            .putBoolean("bypassRussia", false)
+            .putBoolean("bypassChina", false)
+            .putBoolean("fakeIp2", false)
+            .putBoolean("realConnectivity", true)
+            .putBoolean("detailedLog", false)
+            .putBoolean("enableIpv6", false)
+            .putBoolean("autoConnect", false)
+            .putBoolean("showSpeedNotif", true)
+            .putInt("tunMtu", 9000)
+            .putString("tunStack", "gvisor")
+            .putString("remoteDns", "https://1.1.1.1/dns-query")
+            .putInt("maxRetries", 5)
+            .putBoolean("remoteShareEnabled", false)
+            .apply()
+    }
+
     var remoteShare: RemoteShareConfig
         get() {
             var pass = prefs.getString("remoteSharePass", null)
@@ -284,7 +340,7 @@ class Store(context: Context) {
                 enabled = prefs.getBoolean("remoteShareEnabled", false),
                 port = prefs.getInt("remoteSharePort", 2081),
                 requireAuth = prefs.getBoolean("remoteShareAuth", true),
-                username = prefs.getString("remoteShareUser", "bridge") ?: "bridge",
+                username = prefs.getString("remoteShareUser", "oryvex") ?: "oryvex",
                 password = pass,
                 relayHost = prefs.getString("remoteShareRelay", "") ?: "",
             )
@@ -294,7 +350,7 @@ class Store(context: Context) {
                 .putBoolean("remoteShareEnabled", value.enabled)
                 .putInt("remoteSharePort", value.port.coerceIn(1024, 65535))
                 .putBoolean("remoteShareAuth", value.requireAuth)
-                .putString("remoteShareUser", value.username.ifBlank { "bridge" })
+                .putString("remoteShareUser", value.username.ifBlank { "oryvex" })
                 .putString("remoteSharePass", value.password.ifBlank { RemoteShare.generatePassword() })
                 .putString("remoteShareRelay", value.relayHost.trim())
                 .apply()

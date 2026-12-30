@@ -50,7 +50,7 @@
   ${if} $installDriver == ${BST_CHECKED}
     DetailPrint "Installing the Per-App driver (Windows Packet Filter)..."
     ; OryvexVPN installs for this user without admin rights; the driver needs them, so this one step
-    ; asks Windows. The script checks the file's hash and logs to %TEMP%\bridge-install-driver.log.
+    ; asks Windows. The script checks the file's hash and logs to %TEMP%\oryvex-install-driver.log.
     ; Sysnative: the 64-bit PowerShell, since this installer is 32-bit (the script also checks).
     ExecShellWait "runas" "$WINDIR\Sysnative\WindowsPowerShell\v1.0\powershell.exe" '-NoProfile -ExecutionPolicy Bypass -File "$INSTDIR\resources\perapp\install-driver.ps1"' SW_HIDE
     DetailPrint "Per-App driver step finished"
