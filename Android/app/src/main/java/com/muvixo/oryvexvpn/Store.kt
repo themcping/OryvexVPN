@@ -363,7 +363,7 @@ class Store(context: Context) {
         if (countries.isEmpty()) return
         servers = servers.map { s ->
             val cc = countries[s.id]?.trim()?.uppercase()?.takeIf { it.length == 2 && it != "IR" && it != "XX" && it != "T1" }
-            if (cc != null && s.country != cc) s.copy(country = cc) else s
+            if (cc != null && s.exit != cc) s.copy(exit = cc) else s
         }
     }
 

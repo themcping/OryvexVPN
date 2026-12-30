@@ -45,9 +45,9 @@ object Net {
             return code.takeIf { it.length == 2 && it.all { c -> c in 'A'..'Z' } && it != "IR" && it != "XX" && it != "T1" }
         }
         val endpoints: List<Pair<String, (String) -> String?>> = listOf(
-            "https://api.country.is/$ip" to { b -> Regex("\"country\"\s*:\s*\"([A-Za-z]{2})\"").find(b)?.groupValues?.get(1) },
-            "https://ipwho.is/$ip" to { b -> Regex("\"country_code\"\s*:\s*\"([A-Za-z]{2})\"").find(b)?.groupValues?.get(1) },
-            "https://ipinfo.io/$ip/country" to { b -> Regex("(?m)^([A-Za-z]{2})$").find(b.trim())?.groupValues?.get(1) },
+            "https://api.country.is/$ip" to { b -> runCatching { org.json.JSONObject(b).optString("country") }.getOrNull() },
+            "https://ipwho.is/$ip" to { b -> runCatching { org.json.JSONObject(b).optString("country_code") }.getOrNull() },
+            "https://ipinfo.io/$ip/country" to { b -> b.trim().take(2) },
         )
         for ((url, parse) in endpoints) {
             val found = runCatching {
