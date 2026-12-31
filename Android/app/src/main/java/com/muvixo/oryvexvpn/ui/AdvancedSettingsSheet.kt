@@ -40,40 +40,46 @@ import com.muvixo.oryvexvpn.R
 
 object OryvexPrefs {
     private const val PREF = "oryvex_advanced_prefs"
+    private const val NS = com.muvixo.oryvexvpn.OryvexDatabase.NS_ADVANCED
 
     var currentThemeId by mutableStateOf("royal_blue")
 
+    private fun db(ctx: Context): com.muvixo.oryvexvpn.OryvexDatabase {
+        val database = com.muvixo.oryvexvpn.OryvexDatabase.get(ctx)
+        database.migrateSharedPrefsIfPresent(ctx, PREF, NS)
+        return database
+    }
+
     fun load(ctx: Context) {
-        val sp = ctx.getSharedPreferences(PREF, Context.MODE_PRIVATE)
-        currentThemeId = sp.getString("theme_id", "royal_blue") ?: "royal_blue"
+        currentThemeId = db(ctx).getString(NS, "theme_id", "royal_blue") ?: "royal_blue"
     }
 
     fun setTheme(ctx: Context, id: String) {
         currentThemeId = id
-        ctx.getSharedPreferences(PREF, Context.MODE_PRIVATE).edit().putString("theme_id", id).apply()
+        db(ctx).putString(NS, "theme_id", id)
     }
 
     fun getInt(ctx: Context, key: String, def: Int): Int =
-        ctx.getSharedPreferences(PREF, Context.MODE_PRIVATE).getInt(key, def)
+        db(ctx).getInt(NS, key, def)
 
     fun setInt(ctx: Context, key: String, v: Int) =
-        ctx.getSharedPreferences(PREF, Context.MODE_PRIVATE).edit().putInt(key, v).apply()
+        db(ctx).putInt(NS, key, v)
 
     fun getBool(ctx: Context, key: String, def: Boolean): Boolean =
-        ctx.getSharedPreferences(PREF, Context.MODE_PRIVATE).getBoolean(key, def)
+        db(ctx).getBoolean(NS, key, def)
 
     fun setBool(ctx: Context, key: String, v: Boolean) =
-        ctx.getSharedPreferences(PREF, Context.MODE_PRIVATE).edit().putBoolean(key, v).apply()
+        db(ctx).putBoolean(NS, key, v)
 
     fun getStr(ctx: Context, key: String, def: String): String =
-        ctx.getSharedPreferences(PREF, Context.MODE_PRIVATE).getString(key, def) ?: def
+        db(ctx).getString(NS, key, def) ?: def
 
     fun setStr(ctx: Context, key: String, v: String) =
-        ctx.getSharedPreferences(PREF, Context.MODE_PRIVATE).edit().putString(key, v).apply()
+        db(ctx).putString(NS, key, v)
 
     fun resetToDefaults(ctx: Context) {
         currentThemeId = "royal_blue"
-        ctx.getSharedPreferences(PREF, Context.MODE_PRIVATE).edit().clear().apply()
+        db(ctx).clearNamespace(NS)
         com.muvixo.oryvexvpn.DiscordRpcManager.stop()
     }
 }

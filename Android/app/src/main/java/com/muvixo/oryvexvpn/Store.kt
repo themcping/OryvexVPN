@@ -7,7 +7,7 @@ import java.util.UUID
 
 /**
  * A server the user added, by hand or from a subscription. Only the link is kept; it is parsed
- * when needed. `exit` is the country traffic left from when Bridge was connected through it.
+ * when needed. `exit` is the country traffic left from when OryvexVPN was connected through it.
  */
 data class Server(
     val id: String,
@@ -68,9 +68,13 @@ const val DELAY_FAILED = -1
 /** The choice that lets sing-box pick the fastest working server. */
 const val AUTO = "auto"
 
-/** Everything the user set. Stays on the phone; apps may not back it up (allowBackup is off). */
-class Store(context: Context) {
-    private val prefs = context.getSharedPreferences("oryvex", Context.MODE_PRIVATE)
+/**
+ * Everything the user set. Persisted in the internal OryvexVPN SQLite database (`oryvex.db`)
+ * with automatic one-time migration from legacy SharedPreferences.
+ */
+class Store(private val context: Context) {
+    private val db = OryvexDatabase.get(context)
+    private val ns = OryvexDatabase.NS_ORYVEX
 
     companion object {
         /** A config's own relay that says "no relay", even when the other configs go through a free way (see serverRelays). */
@@ -83,147 +87,121 @@ class Store(context: Context) {
 
     @get:Synchronized @set:Synchronized
     var servers: List<Server>
-        get() = readArray("servers").map { Server.fromJson(it) }
-        set(value) = prefs.edit().putString("servers", JSONArray(value.map { it.toJson() }).toString()).apply()
+        get() = db.getServers()
+        set(value) = db.replaceServers(value)
 
     @get:Synchronized @set:Synchronized
     var subscriptions: List<Subscription>
-        get() = readArray("subscriptions").map { Subscription.fromJson(it) }
-        set(value) = prefs.edit().putString("subscriptions", JSONArray(value.map { it.toJson() }).toString()).apply()
+        get() = db.getSubscriptions()
+        set(value) = db.replaceSubscriptions(value)
 
     /** A server id, or AUTO. */
     var selected: String
-        get() = prefs.getString("selected", AUTO) ?: AUTO
-        set(value) = prefs.edit().putString("selected", value).apply()
+        get() = db.getString(ns, "selected", AUTO) ?: AUTO
+        set(value) = db.putString(ns, "selected", value)
 
     /** On: only the chosen apps use the VPN. Off: every app does. */
     var perApp: Boolean
-        get() = prefs.getBoolean("perApp", false)
-        set(value) = prefs.edit().putBoolean("perApp", value).apply()
+        get() = db.getBoolean(ns, "perApp", false)
+        set(value) = db.putBoolean(ns, "perApp", value)
 
     var apps: Set<String>
-        get() = prefs.getStringSet("apps", emptySet()) ?: emptySet()
-        set(value) = prefs.edit().putStringSet("apps", value).apply()
+        get() = db.getStringSet(ns, "apps", emptySet())
+        set(value) = db.putStringSet(ns, "apps", value)
 
     /** Iranian sites and addresses skip the VPN, as on Windows. */
     var bypassIran: Boolean
-        get() = prefs.getBoolean("bypassIran", true)
-        set(value) = prefs.edit().putBoolean("bypassIran", value).apply()
+        get() = db.getBoolean(ns, "bypassIran", true)
+        set(value) = db.putBoolean(ns, "bypassIran", value)
 
     var bypassRussia: Boolean
-        get() = prefs.getBoolean("bypassRussia", false)
-        set(value) = prefs.edit().putBoolean("bypassRussia", value).apply()
+        get() = db.getBoolean(ns, "bypassRussia", false)
+        set(value) = db.putBoolean(ns, "bypassRussia", value)
 
     var bypassChina: Boolean
-        get() = prefs.getBoolean("bypassChina", false)
-        set(value) = prefs.edit().putBoolean("bypassChina", value).apply()
+        get() = db.getBoolean(ns, "bypassChina", false)
+        set(value) = db.putBoolean(ns, "bypassChina", value)
 
-    /**
-     * Instant made-up DNS answers (see BoxConfig); off: real answers over DNS-over-HTTPS. Off by
-     * default: Android and apps such as Instagram keep made-up answers after a reconnect, and
-     * those only work while sing-box still knows what they stand for.
-     */
     var fakeIp: Boolean
-        get() = prefs.getBoolean("fakeIp2", false)
-        set(value) = prefs.edit().putBoolean("fakeIp2", value).apply()
+        get() = db.getBoolean(ns, "fakeIp2", false)
+        set(value) = db.putBoolean(ns, "fakeIp2", value)
 
-    /** Verify real internet access through the tunnel (up to 5 retries) before marking connected. */
     var realConnectivity: Boolean
-        get() = prefs.getBoolean("realConnectivity", true)
-        set(value) = prefs.edit().putBoolean("realConnectivity", value).apply()
+        get() = db.getBoolean(ns, "realConnectivity", true)
+        set(value) = db.putBoolean(ns, "realConnectivity", value)
 
-    /** Firefox VPN's country code, or empty for the one Mozilla recommends. */
     var foxLocation: String
-        get() = prefs.getString("foxLocation", "") ?: ""
-        set(value) = prefs.edit().putString("foxLocation", value).apply()
+        get() = db.getString(ns, "foxLocation", "") ?: ""
+        set(value) = db.putString(ns, "foxLocation", value)
 
-    /** Free WARP's location (Warp.FASTEST, Warp.IRAN, Warp.ANY or a country Psiphon leaves from). */
     var warpLocation: String
-        get() = Warp.location(prefs.getString("warpLocation", null))
-        set(value) = prefs.edit().putString("warpLocation", value).apply()
+        get() = Warp.location(db.getString(ns, "warpLocation", null))
+        set(value) = db.putString(ns, "warpLocation", value)
 
-    /** Where each free way leaves from (a Hop's location); Free WARP's and Firefox VPN's are their own settings. */
     fun placeOf(kind: WayKind): String = when (kind) {
         WayKind.Warp -> ""
         WayKind.Firefox -> foxLocation
-        else -> prefs.getString("place.${kind.id}", "") ?: ""
+        else -> db.getString(ns, "place.${kind.id}", "") ?: ""
     }
 
     fun setPlace(kind: WayKind, location: String) = when (kind) {
         WayKind.Warp -> warpLocation = location
         WayKind.Firefox -> foxLocation = location
-        else -> prefs.edit().putString("place.${kind.id}", location).apply()
+        else -> db.putString(ns, "place.${kind.id}", location)
     }
 
-    /** What carries each way to its network. Lantern only ever uses the phone's own line. */
-    fun relayOf(kind: WayKind): Relay = Relay.of(prefs.getString("relay.${kind.id}", null))
+    fun relayOf(kind: WayKind): Relay = Relay.of(db.getString(ns, "relay.${kind.id}", null))
 
-    fun setRelay(kind: WayKind, relay: Relay) = prefs.edit().putString("relay.${kind.id}", relay.text()).apply()
+    fun setRelay(kind: WayKind, relay: Relay) = db.putString(ns, "relay.${kind.id}", relay.text())
 
-    /** The advanced connection's tunnels, outer first. */
     var chain: List<Hop>
-        get() = Hop.list(prefs.getString("chain", null)).takeIf { it.size == 2 } ?: listOf(Hop(WayKind.Warp), Hop(WayKind.Opera))
-        set(value) = prefs.edit().putString("chain", Hop.text(value)).apply()
+        get() = Hop.list(db.getString(ns, "chain", null)).takeIf { it.size == 2 } ?: listOf(Hop(WayKind.Warp), Hop(WayKind.Opera))
+        set(value) = db.putString(ns, "chain", Hop.text(value))
 
-    /** What Auto saw on each network (by NetworkCode, which says nothing about the network itself). */
     fun autoSeen(network: String): Map<WayKind, Ways.Seen> {
-        val all = runCatching { org.json.JSONObject(prefs.getString("autoNetworks", null) ?: "{}") }.getOrNull() ?: return emptyMap()
+        val all = runCatching { org.json.JSONObject(db.getString(ns, "autoNetworks", null) ?: "{}") }.getOrNull() ?: return emptyMap()
         val one = all.optJSONObject(network) ?: return emptyMap()
         return one.keys().asSequence().mapNotNull { id -> WayKind.of(id)?.let { k -> one.optJSONObject(id)?.let { k to Ways.Seen(it.optLong("ok"), it.optLong("fail"), it.optInt("n", if (it.optLong("fail") > it.optLong("ok")) 1 else 0)) } } }.toMap()
     }
 
-    /** Notes on this network that `kind` connected or didn't; only the 20 networks seen most lately are kept. */
     fun noteAuto(network: String, kind: WayKind, ok: Boolean) {
-        val all = runCatching { org.json.JSONObject(prefs.getString("autoNetworks", null) ?: "{}") }.getOrNull() ?: org.json.JSONObject()
+        val all = runCatching { org.json.JSONObject(db.getString(ns, "autoNetworks", null) ?: "{}") }.getOrNull() ?: org.json.JSONObject()
         val one = all.optJSONObject(network) ?: org.json.JSONObject()
         val seen = one.optJSONObject(kind.id) ?: org.json.JSONObject()
         seen.put(if (ok) "ok" else "fail", System.currentTimeMillis())
-        // How many times in a row it didn't connect since it last did.
         seen.put("n", if (ok) 0 else seen.optInt("n", if (seen.optLong("fail") > seen.optLong("ok")) 1 else 0) + 1)
         one.put(kind.id, seen)
         all.put(network, one)
         fun newest(net: String): Long = all.optJSONObject(net)?.let { o -> o.keys().asSequence().maxOfOrNull { k -> o.optJSONObject(k)?.let { maxOf(it.optLong("ok"), it.optLong("fail")) } ?: 0L } } ?: 0L
         all.keys().asSequence().toList().sortedByDescending { newest(it) }.drop(20).forEach { all.remove(it) }
-        prefs.edit().putString("autoNetworks", all.toString()).apply()
+        db.putString(ns, "autoNetworks", all.toString())
     }
 
-    /** How long the last five connects to each server took (ms), the newest last. */
     fun connectTimes(id: String): List<Long> =
-        runCatching { org.json.JSONObject(prefs.getString("connectTimes", null) ?: "{}").optJSONArray(id) }.getOrNull()
+        runCatching { org.json.JSONObject(db.getString(ns, "connectTimes", null) ?: "{}").optJSONArray(id) }.getOrNull()
             ?.let { a -> List(a.length()) { a.optLong(it) } }.orEmpty()
 
     fun noteConnectTime(id: String, ms: Long) {
-        val all = runCatching { org.json.JSONObject(prefs.getString("connectTimes", null) ?: "{}") }.getOrNull() ?: org.json.JSONObject()
+        val all = runCatching { org.json.JSONObject(db.getString(ns, "connectTimes", null) ?: "{}") }.getOrNull() ?: org.json.JSONObject()
         all.put(id, org.json.JSONArray((connectTimes(id) + ms).takeLast(5)))
-        prefs.edit().putString("connectTimes", all.toString()).apply()
+        db.putString(ns, "connectTimes", all.toString())
     }
 
-    /** The free way Auto connected through last time; it is tried first next time. */
     var lastAuto: WayKind?
-        get() = WayKind.of(prefs.getString("lastAuto", null).orEmpty())
-        set(value) = prefs.edit().putString("lastAuto", value?.id).apply()
+        get() = WayKind.of(db.getString(ns, "lastAuto", null).orEmpty())
+        set(value) = db.putString(ns, "lastAuto", value?.id)
 
-    /**
-     * What the user's own configs go through: nothing (null, straight), one of the free ways (Ways.idOf),
-     * or Ways.AUTO_FREE. The free way opens first, then the config connects inside it.
-     */
     var through: String?
-        get() = prefs.getString("through", null)?.takeIf { it == Ways.AUTO_FREE || Ways.kindOf(it) != null }
-        set(value) = prefs.edit().putString("through", value).apply()
+        get() = db.getString(ns, "through", null)?.takeIf { it == Ways.AUTO_FREE || Ways.kindOf(it) != null }
+        set(value) = db.putString(ns, "through", value)
 
-    /**
-     * A config's own relay, which wins over `through` for that config: its id to STRAIGHT, a free way
-     * (Ways.idOf or Ways.AUTO_FREE), or another of the user's configs (its id; see OwnRelay).
-     * A config with no entry follows `through`.
-     */
     var serverRelays: Map<String, String>
         get() = runCatching {
-            val o = JSONObject(prefs.getString("serverRelays", null) ?: "{}")
+            val o = JSONObject(db.getString(ns, "serverRelays", null) ?: "{}")
             o.keys().asSequence().associateWith { o.getString(it) }
         }.getOrDefault(emptyMap())
-        set(value) = prefs.edit().putString("serverRelays", JSONObject(value).toString()).apply()
+        set(value) = db.putString(ns, "serverRelays", JSONObject(value).toString())
 
-    /** What the config `selected` goes through: its own relay when it has one that still makes sense, otherwise `through`. */
     fun throughFor(selected: String): String? {
         val own = serverRelays[selected] ?: return through
         return when {
@@ -234,153 +212,126 @@ class Store(context: Context) {
         }
     }
 
-    /** The free ways' part of the Servers page is folded away, for people who only use their own configs. */
     var waysFolded: Boolean
-        get() = prefs.getBoolean("waysFolded", false)
-        set(value) = prefs.edit().putBoolean("waysFolded", value).apply()
+        get() = db.getBoolean(ns, "waysFolded", false)
+        set(value) = db.putBoolean(ns, "waysFolded", value)
 
-    /** The Dashboard's path shows the relay too and lets it be chosen. */
     var pro: Boolean
-        get() = prefs.getBoolean("pro", false)
-        set(value) = prefs.edit().putBoolean("pro", value).apply()
+        get() = db.getBoolean(ns, "pro", false)
+        set(value) = db.putBoolean(ns, "pro", value)
 
-    /** The Telegram channel was offered once (see TelegramInvite); it is not offered again. */
-    /** The background question shown once after Bridge is installed (or updated to 0.6.1 or later). */
     var backgroundAsked: Boolean
-        get() = prefs.getBoolean("backgroundAsked", false)
-        set(value) = prefs.edit().putBoolean("backgroundAsked", value).apply()
+        get() = db.getBoolean(ns, "backgroundAsked", false)
+        set(value) = db.putBoolean(ns, "backgroundAsked", value)
 
     var telegramAsked: Boolean
-        get() = prefs.getBoolean("telegramAsked", false)
-        set(value) = prefs.edit().putBoolean("telegramAsked", value).apply()
+        get() = db.getBoolean(ns, "telegramAsked", false)
+        set(value) = db.putBoolean(ns, "telegramAsked", value)
 
-    /** When GitHub last answered about updates, in milliseconds. */
     var lastUpdateCheck: Long
-        get() = prefs.getLong("lastUpdateCheck", 0)
-        set(value) = prefs.edit().putLong("lastUpdateCheck", value).apply()
+        get() = db.getLong(ns, "lastUpdateCheck", 0)
+        set(value) = db.putLong(ns, "lastUpdateCheck", value)
 
-    /** The version the user chose to leave for later, and when. */
     var postponedUpdate: String?
-        get() = prefs.getString("postponedUpdate", null)
-        set(value) = prefs.edit().putString("postponedUpdate", value).apply()
+        get() = db.getString(ns, "postponedUpdate", null)
+        set(value) = db.putString(ns, "postponedUpdate", value)
 
     var postponedAt: Long
-        get() = prefs.getLong("postponedAt", 0)
-        set(value) = prefs.edit().putLong("postponedAt", value).apply()
+        get() = db.getLong(ns, "postponedAt", 0)
+        set(value) = db.putLong(ns, "postponedAt", value)
 
-    /** Every connection in the log, to find out why something doesn't load. */
     var detailedLog: Boolean
-        get() = prefs.getBoolean("detailedLog", false)
-        set(value) = prefs.edit().putBoolean("detailedLog", value).apply()
+        get() = db.getBoolean(ns, "detailedLog", false)
+        set(value) = db.putBoolean(ns, "detailedLog", value)
 
-    /** IPv6 inside TUN (off by default to prevent Android uid 1051 / DoT port 853 IPv6 reject spam). */
     var enableIpv6: Boolean
-        get() = prefs.getBoolean("enableIpv6", false)
-        set(value) = prefs.edit().putBoolean("enableIpv6", value).apply()
+        get() = db.getBoolean(ns, "enableIpv6", false)
+        set(value) = db.putBoolean(ns, "enableIpv6", value)
 
-    /** Auto-connect VPN on app launch. */
     var autoConnect: Boolean
-        get() = prefs.getBoolean("autoConnect", false)
-        set(value) = prefs.edit().putBoolean("autoConnect", value).apply()
+        get() = db.getBoolean(ns, "autoConnect", false)
+        set(value) = db.putBoolean(ns, "autoConnect", value)
 
-    /** Show live upload/download speed in the foreground VPN notification. */
     var showSpeedNotif: Boolean
-        get() = prefs.getBoolean("showSpeedNotif", true)
-        set(value) = prefs.edit().putBoolean("showSpeedNotif", value).apply()
+        get() = db.getBoolean(ns, "showSpeedNotif", true)
+        set(value) = db.putBoolean(ns, "showSpeedNotif", value)
 
-    /** TUN MTU (1280..9000, default 9000). */
     var tunMtu: Int
-        get() = prefs.getInt("tunMtu", 9000).coerceIn(1280, 9000)
-        set(value) = prefs.edit().putInt("tunMtu", value.coerceIn(1280, 9000)).apply()
+        get() = db.getInt(ns, "tunMtu", 9000).coerceIn(1280, 9000)
+        set(value) = db.putInt(ns, "tunMtu", value.coerceIn(1280, 9000))
 
-    /** TUN network stack: gvisor (default on Android), mixed, or system. */
     var tunStack: String
-        get() = prefs.getString("tunStack", "gvisor") ?: "gvisor"
-        set(value) = prefs.edit().putString("tunStack", value).apply()
+        get() = db.getString(ns, "tunStack", "gvisor") ?: "gvisor"
+        set(value) = db.putString(ns, "tunStack", value)
 
-    /** Remote DNS server URL (DoH/DoT/IP). */
     var remoteDns: String
-        get() = prefs.getString("remoteDns", "https://1.1.1.1/dns-query") ?: "https://1.1.1.1/dns-query"
-        set(value) = prefs.edit().putString("remoteDns", value.trim().ifEmpty { "https://1.1.1.1/dns-query" }).apply()
+        get() = db.getString(ns, "remoteDns", "https://1.1.1.1/dns-query") ?: "https://1.1.1.1/dns-query"
+        set(value) = db.putString(ns, "remoteDns", value.trim().ifEmpty { "https://1.1.1.1/dns-query" })
 
-    /** Connection retry count for Real Connectivity / reconnect. */
     var maxRetries: Int
-        get() = prefs.getInt("maxRetries", 5).coerceIn(1, 10)
-        set(value) = prefs.edit().putInt("maxRetries", value.coerceIn(1, 10)).apply()
+        get() = db.getInt(ns, "maxRetries", 5).coerceIn(1, 10)
+        set(value) = db.putInt(ns, "maxRetries", value.coerceIn(1, 10))
 
-    /** Resets all user preferences to safe defaults without deleting saved servers/subscriptions. */
     fun resetToDefaults() {
-        prefs.edit()
-            .putBoolean("perApp", false)
-            .putBoolean("bypassIran", true)
-            .putBoolean("bypassRussia", false)
-            .putBoolean("bypassChina", false)
-            .putBoolean("fakeIp2", false)
-            .putBoolean("realConnectivity", true)
-            .putBoolean("detailedLog", false)
-            .putBoolean("enableIpv6", false)
-            .putBoolean("autoConnect", false)
-            .putBoolean("showSpeedNotif", true)
-            .putInt("tunMtu", 9000)
-            .putString("tunStack", "gvisor")
-            .putString("remoteDns", "https://1.1.1.1/dns-query")
-            .putInt("maxRetries", 5)
-            .putBoolean("remoteShareEnabled", false)
-            .apply()
+        db.putBoolean(ns, "perApp", false)
+        db.putBoolean(ns, "bypassIran", true)
+        db.putBoolean(ns, "bypassRussia", false)
+        db.putBoolean(ns, "bypassChina", false)
+        db.putBoolean(ns, "fakeIp2", false)
+        db.putBoolean(ns, "realConnectivity", true)
+        db.putBoolean(ns, "detailedLog", false)
+        db.putBoolean(ns, "enableIpv6", false)
+        db.putBoolean(ns, "autoConnect", false)
+        db.putBoolean(ns, "showSpeedNotif", true)
+        db.putInt(ns, "tunMtu", 9000)
+        db.putString(ns, "tunStack", "gvisor")
+        db.putString(ns, "remoteDns", "https://1.1.1.1/dns-query")
+        db.putInt(ns, "maxRetries", 5)
+        db.putBoolean(ns, "remoteShareEnabled", false)
     }
 
     var remoteShare: RemoteShareConfig
         get() {
-            var pass = prefs.getString("remoteSharePass", null)
+            var pass = db.getString(ns, "remoteSharePass", null)
             if (pass.isNullOrBlank()) {
                 pass = RemoteShare.generatePassword()
-                prefs.edit().putString("remoteSharePass", pass).apply()
+                db.putString(ns, "remoteSharePass", pass)
             }
             return RemoteShareConfig(
-                enabled = prefs.getBoolean("remoteShareEnabled", false),
-                port = prefs.getInt("remoteSharePort", 2081),
-                requireAuth = prefs.getBoolean("remoteShareAuth", true),
-                username = prefs.getString("remoteShareUser", "oryvex") ?: "oryvex",
+                enabled = db.getBoolean(ns, "remoteShareEnabled", false),
+                port = db.getInt(ns, "remoteSharePort", 2081),
+                requireAuth = db.getBoolean(ns, "remoteShareAuth", true),
+                username = db.getString(ns, "remoteShareUser", "oryvex") ?: "oryvex",
                 password = pass,
-                relayHost = prefs.getString("remoteShareRelay", "") ?: "",
+                relayHost = db.getString(ns, "remoteShareRelay", "") ?: "",
             )
         }
         set(value) {
-            prefs.edit()
-                .putBoolean("remoteShareEnabled", value.enabled)
-                .putInt("remoteSharePort", value.port.coerceIn(1024, 65535))
-                .putBoolean("remoteShareAuth", value.requireAuth)
-                .putString("remoteShareUser", value.username.ifBlank { "oryvex" })
-                .putString("remoteSharePass", value.password.ifBlank { RemoteShare.generatePassword() })
-                .putString("remoteShareRelay", value.relayHost.trim())
-                .apply()
+            db.putBoolean(ns, "remoteShareEnabled", value.enabled)
+            db.putInt(ns, "remoteSharePort", value.port.coerceIn(1024, 65535))
+            db.putBoolean(ns, "remoteShareAuth", value.requireAuth)
+            db.putString(ns, "remoteShareUser", value.username.ifBlank { "oryvex" })
+            db.putString(ns, "remoteSharePass", value.password.ifBlank { RemoteShare.generatePassword() })
+            db.putString(ns, "remoteShareRelay", value.relayHost.trim())
         }
 
-    /**
-     * Set while a connection that has proven itself is up, and taken away when it ends in any way
-     * Bridge takes part in (see KeepUp). Still there in a new process: Android ended Oryvex.
-     * Written at once, since the process may not last.
-     */
     var upMark: String?
-        get() = prefs.getString("upMark", null)
+        get() = db.getString(ns, "upMark", null)
         set(value) {
-            if (value != upMark) prefs.edit().putString("upMark", value).commit()
+            if (value != upMark) db.putString(ns, "upMark", value)
         }
 
-    /** Android ended Bridge while it was connected, and the user hasn't been told yet. */
     var cutByPhone: Boolean
-        get() = prefs.getBoolean("cutByPhone", false)
-        set(value) = prefs.edit().putBoolean("cutByPhone", value).apply()
+        get() = db.getBoolean(ns, "cutByPhone", false)
+        set(value) = db.putBoolean(ns, "cutByPhone", value)
 
-    /** For the emulator test only: OryvexVPN's own traffic normally skips the VPN, so it can reach servers directly. */
-    /** What Proton's sign-in goes through: "auto", "direct", a way's id or "server:<id>". */
     var protonSignInVia: String
-        get() = prefs.getString("protonSignInVia", "auto") ?: "auto"
-        set(value) = prefs.edit().putString("protonSignInVia", value).apply()
+        get() = db.getString(ns, "protonSignInVia", "auto") ?: "auto"
+        set(value) = db.putString(ns, "protonSignInVia", value)
 
     var includeSelf: Boolean
-        get() = prefs.getBoolean("includeSelf", false)
-        set(value) = prefs.edit().putBoolean("includeSelf", value).apply()
+        get() = db.getBoolean(ns, "includeSelf", false)
+        set(value) = db.putBoolean(ns, "includeSelf", value)
 
     @Synchronized
     fun addLinks(links: List<String>, subscription: String? = null): Int {
@@ -428,13 +379,11 @@ class Store(context: Context) {
         }
     }
 
-    /** Subscriptions saved before 0.4.2 still list their traffic-and-days configs as servers. */
     private fun dropInfoConfigs() {
         val all = servers
         val info = all.filter { it.subscription != null && SubInfo.isInfo(it.name) }
         if (info.isEmpty()) return
         val bySub = info.groupBy { it.subscription }
-        // A subscription that is nothing but such names keeps them: they may be real servers.
         val drop = bySub.filter { (sub, list) -> all.count { it.subscription == sub } > list.size }.values.flatten().map { it.id }.toSet()
         if (drop.isEmpty()) return
         servers = all.filter { it.id !in drop }
@@ -445,49 +394,46 @@ class Store(context: Context) {
         if (selected in drop) selected = AUTO
     }
 
-    private fun readArray(key: String): List<JSONObject> {
-        val text = prefs.getString(key, null) ?: return emptyList()
-        val array = runCatching { JSONArray(text) }.getOrNull() ?: return emptyList()
-        return (0 until array.length()).mapNotNull { array.optJSONObject(it) }
-    }
-
-    /** Saved WARP configs are gone: whoever had one picked is on Free WARP. */
     private fun dropWarpConfigs() {
         if (selected.startsWith("${Warp.ID}:")) selected = Warp.ID
-        prefs.edit().remove("warpConfigs").apply()
+        db.remove(ns, "warpConfigs")
     }
 
-    /** 0.1.0 kept one link. */
-    /**
-     * 0.4.5 and older had a connection method and a separate Psiphon country. Psiphon with a
-     * country becomes that country, Psiphon with none "Any country", and the rest Fastest, since
-     * the foreign-exit method is gone.
-     */
-    private fun moveWarpChoice() {
-        if (!prefs.contains("warpChoice") && !prefs.contains("psiphonRegion")) return
-        if (!prefs.contains("warpLocation")) {
-            val location = if (prefs.getString("warpChoice", null) == "Psiphon") prefs.getString("psiphonRegion", null) ?: Warp.ANY else Warp.FASTEST
-            prefs.edit().putString("warpLocation", Warp.location(location)).apply()
+    private fun moveWarpChoice(legacyHadWarpLocation: Boolean) {
+        if (!db.contains(ns, "warpChoice") && !db.contains(ns, "psiphonRegion")) return
+        if (!legacyHadWarpLocation) {
+            val location = if (db.getString(ns, "warpChoice", null) == "Psiphon") {
+                db.getString(ns, "psiphonRegion", null) ?: Warp.ANY
+            } else {
+                Warp.FASTEST
+            }
+            db.putString(ns, "warpLocation", Warp.location(location))
         }
-        prefs.edit().remove("warpChoice").remove("psiphonRegion").apply()
+        db.remove(ns, "warpChoice")
+        db.remove(ns, "psiphonRegion")
     }
 
     private fun migrate() {
+        val legacyPrefs = context.applicationContext.getSharedPreferences("oryvex", Context.MODE_PRIVATE)
+        val legacyHadWarpLocation = legacyPrefs.contains("warpLocation")
+        if (legacyPrefs.all.isNotEmpty()) {
+            db.migrateSharedPrefsIfPresent(context, "oryvex", ns)
+        }
         dropInfoConfigs()
         dropWarpConfigs()
-        moveWarpChoice()
-        val old = prefs.getString("link", null) ?: return
-        if (old.isNotBlank() && !prefs.contains("servers")) {
+        moveWarpChoice(legacyHadWarpLocation)
+        val old = db.getString(ns, "link", null) ?: return
+        if (old.isNotBlank() && servers.isEmpty()) {
             val server = Server.fromLink(old)
-            prefs.edit().putString("servers", JSONArray(listOf(server.toJson())).toString()).putString("selected", server.id).apply()
+            servers = listOf(server)
+            selected = server.id
         }
-        prefs.edit().remove("link").apply()
+        db.remove(ns, "link")
     }
 }
 
 /** Server list rules that don't need Android, so unit tests can check them. */
 object Servers {
-    /** The subscription's new links, keeping the id (and so the selection) of links it already had. */
     fun replace(servers: List<Server>, subscription: String, links: List<String>, names: (Int, String) -> String? = { _, _ -> null }): List<Server> {
         val old = servers.filter { it.subscription == subscription }.associateBy { it.link }
         val fresh = links.map { it.trim() }.distinct().mapIndexed { i, link ->
@@ -500,10 +446,6 @@ object Servers {
         return before + fresh + others.drop(before.size)
     }
 
-    /**
-     * The servers Auto picks from: the user's own, or the public ones when there are none. The best
-     * measured first, so the group stays small enough to test often.
-     */
     fun autoGroup(servers: List<Server>, publicSubscriptions: Set<String>, max: Int): List<Server> {
         val own = servers.filter { it.subscription !in publicSubscriptions }
         val pool = own.ifEmpty { servers }

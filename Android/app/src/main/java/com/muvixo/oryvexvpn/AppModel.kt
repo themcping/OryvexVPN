@@ -1709,8 +1709,7 @@ class AppModel(context: Context) {
 
     fun resetAllSettings() {
         store.resetToDefaults()
-        app.getSharedPreferences("oryvex_advanced_prefs", android.content.Context.MODE_PRIVATE).edit().clear().apply()
-        com.muvixo.oryvexvpn.ui.OryvexPrefs.load(app)
+        com.muvixo.oryvexvpn.ui.OryvexPrefs.resetToDefaults(app)
         DiscordRpcManager.stop()
         perApp = store.perApp
         bypassIran = store.bypassIran

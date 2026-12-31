@@ -1,13 +1,24 @@
-// Persists app state (servers, subscriptions, app rules, settings) as JSON in the user data folder.
+// Persists app state (servers, subscriptions, app rules, theme, settings) in the internal
+// OryvexVPN SQLite database (`oryvex.db`), with automatic one-time migration from legacy `state.json`.
 import { randomUUID } from 'node:crypto'
 import { existsSync, mkdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs'
-import { dirname } from 'node:path'
+import { dirname, join } from 'node:path'
 import type { AppState, Settings } from '../shared/types'
+import { OryvexDatabase } from './db'
 import { isWarp, isWarpConfig } from './warp'
 import { newWayServer } from './ways'
 
 export const DEFAULT_SETTINGS: Settings = {
   mode: 'per-app',
+  proMode: false,
+  mirrorUrl: '',
+  mirrorAutoSync: true,
+  warpMode: 'auto',
+  warpNoizeProfile: 'auto',
+  warpEch: false,
+  warpIpStack: 'auto',
+  warpCustomEndpoint: '',
+  warpCustomSni: '',
   bypassIran: true,
   bypassRussia: false,
   bypassChina: false,
@@ -28,6 +39,7 @@ export const DEFAULT_SETTINGS: Settings = {
   buttonStyle: 'dashboard',
   warpPsiphon: '',
   through: '',
+  oryvexTheme: 'royal_blue',
   realConnectivity: true,
   enableIpv6: false,
   autoConnect: false,
@@ -51,58 +63,76 @@ export const DEFAULT_SETTINGS: Settings = {
 
 export class Store {
   state: AppState
+  private readonly db: OryvexDatabase
 
   constructor(private file: string) {
+    this.db = new OryvexDatabase(join(dirname(file), 'oryvex.db'))
     this.state = this.load()
+  }
+
+  private normalize(saved: Partial<AppState>): AppState {
+    const empty: AppState = { servers: [], subscriptions: [], appRules: [], settings: { ...DEFAULT_SETTINGS } }
+    // Keep all known settings (including theme, mirror, WARP, and nested advanced connection settings).
+    const settings: Settings = { ...DEFAULT_SETTINGS }
+    for (const key of Object.keys(DEFAULT_SETTINGS) as (keyof Settings)[]) {
+      if (saved.settings?.[key] !== undefined) Object.assign(settings, { [key]: saved.settings[key] })
+    }
+    if (saved.settings?.advanced && typeof saved.settings.advanced === 'object') {
+      settings.advanced = { ...saved.settings.advanced }
+    }
+    const version = saved.settings?.settingsVersion ?? 1
+    if (version < 2) {
+      settings.dnsMode = DEFAULT_SETTINGS.dnsMode
+      settings.strictRoute = DEFAULT_SETTINGS.strictRoute
+    }
+    if (version < 3) settings.showInDiscord = true
+    settings.settingsVersion = DEFAULT_SETTINGS.settingsVersion
+    const servers = (saved.servers || []).filter((s) => !(s as { otherVpn?: boolean }).otherVpn)
+    let selectedServerId = servers.some((s) => s.id === saved.selectedServerId) ? saved.selectedServerId : undefined
+    if (version < 4) {
+      const choice = settings.warpPsiphon
+      if (choice === 'auto' || (choice && choice !== 'IR' && /^[A-Z]{2}$/.test(choice))) {
+        const psiphon = servers.find((s) => s.protocol === 'psiphon') ?? newWayServer(randomUUID(), [{ kind: 'psiphon', location: choice === 'auto' ? undefined : choice }], 'auto')
+        if (!servers.includes(psiphon)) servers.unshift(psiphon)
+        if (servers.some((s) => s.id === selectedServerId && isWarp(s) && !isWarpConfig(s))) selectedServerId = psiphon.id
+        settings.warpPsiphon = ''
+      }
+      for (const s of servers) if (s.protocol === 'chain') s.name = s.server = 'Advanced connection'
+    }
+    for (const s of servers) if (s.protocol === 'autofree' && s.name === 'Free, auto') s.name = s.server = 'Auto connection'
+    return { ...empty, ...saved, servers, selectedServerId, settings }
   }
 
   private load(): AppState {
     const empty: AppState = { servers: [], subscriptions: [], appRules: [], settings: { ...DEFAULT_SETTINGS } }
+
+    // 1. Primary source: internal OryvexVPN SQLite database (`oryvex.db`).
+    const fromDb = this.db.loadState()
+    if (fromDb) {
+      return this.normalize(fromDb)
+    }
+
+    // 2. One-time automatic migration from legacy `state.json` into `oryvex.db`.
     if (!existsSync(this.file)) return empty
     try {
       const saved = JSON.parse(readFileSync(this.file, 'utf8')) as Partial<AppState>
-      // Only keep known settings, so options removed in newer versions disappear.
-      const settings = { ...DEFAULT_SETTINGS }
-      for (const key of Object.keys(DEFAULT_SETTINGS) as (keyof Settings)[]) {
-        if (saved.settings?.[key] !== undefined) Object.assign(settings, { [key]: saved.settings[key] })
+      const normalized = this.normalize(saved)
+      try {
+        this.db.saveState(normalized)
+      } catch {
+        // Non-fatal; state.json still holds the data.
       }
-      // Until 0.4.14 the defaults suited a PC with another VPN or game tool open. Settings saved
-      // then mostly hold those old defaults, so they move once to the new ones. Home offers the
-      // way back when such a tool is active.
-      const version = saved.settings?.settingsVersion ?? 1
-      if (version < 2) {
-        settings.dnsMode = DEFAULT_SETTINGS.dnsMode
-        settings.strictRoute = DEFAULT_SETTINGS.strictRoute
-      }
-      // 0.7.6 turns the Discord activity on once for everyone, also where it was turned off.
-      if (version < 3) settings.showInDiscord = true
-      settings.settingsVersion = DEFAULT_SETTINGS.settingsVersion
-      // The "Via EZConnect" server of the 0.4.7 test builds was removed again.
-      const servers = (saved.servers || []).filter((s) => !(s as { otherVpn?: boolean }).otherVpn)
-      let selectedServerId = servers.some((s) => s.id === saved.selectedServerId) ? saved.selectedServerId : undefined
-      if (version < 4) {
-        // Until 0.9.0 Psiphon was a location of Free WARP; now it is a network of its own, carried by
-        // WARP or whatever else gets it there. Whoever used it keeps it, with the same country.
-        const choice = settings.warpPsiphon
-        if (choice === 'auto' || (choice && choice !== 'IR' && /^[A-Z]{2}$/.test(choice))) {
-          const psiphon = servers.find((s) => s.protocol === 'psiphon') ?? newWayServer(randomUUID(), [{ kind: 'psiphon', location: choice === 'auto' ? undefined : choice }], 'auto')
-          if (!servers.includes(psiphon)) servers.unshift(psiphon)
-          if (servers.some((s) => s.id === selectedServerId && isWarp(s) && !isWarpConfig(s))) selectedServerId = psiphon.id
-          settings.warpPsiphon = ''
-        }
-        for (const s of servers) if (s.protocol === 'chain') s.name = s.server = 'Advanced connection'
-      }
-      // "Free, auto" was renamed "Auto connection" after 0.9.16.
-      for (const s of servers) if (s.protocol === 'autofree' && s.name === 'Free, auto') s.name = s.server = 'Auto connection'
-      return { ...empty, ...saved, servers, selectedServerId, settings }
+      return normalized
     } catch {
-      // Keep the broken file for inspection and start fresh.
       renameSync(this.file, this.file + '.broken')
       return empty
     }
   }
 
   save(): void {
+    // Write atomically to the internal SQLite database (`oryvex.db`).
+    this.db.saveState(this.state)
+    // Keep legacy `state.json` updated as a readable snapshot.
     mkdirSync(dirname(this.file), { recursive: true })
     const tmp = this.file + '.tmp'
     writeFileSync(tmp, JSON.stringify(this.state, null, 2))
@@ -112,5 +142,9 @@ export class Store {
   update(fn: (s: AppState) => void): void {
     fn(this.state)
     this.save()
+  }
+
+  close(): void {
+    this.db.close()
   }
 }

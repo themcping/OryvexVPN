@@ -108,39 +108,46 @@ object DiscordRpcManager {
     @Volatile private var mirrorLargeImage: String = DEFAULT_LARGE_IMAGE
     @Volatile private var mirrorLargeText: String = "OryvexVPN"
 
+    private fun db(ctx: Context): OryvexDatabase {
+        val database = OryvexDatabase.get(ctx)
+        database.migrateSharedPrefsIfPresent(ctx, PREF, OryvexDatabase.NS_DISCORD)
+        return database
+    }
+
     fun loadConfig(ctx: Context): Config {
-        val sp = ctx.getSharedPreferences(PREF, Context.MODE_PRIVATE)
-        val storedCid = sp.getString("discord_client_id", "")?.trim().orEmpty()
+        val database = db(ctx)
+        val ns = OryvexDatabase.NS_DISCORD
+        val storedCid = database.getString(ns, "discord_client_id", "")?.trim().orEmpty()
         val cid = when {
             storedCid.matches(Regex("^\\d{17,20}$")) -> storedCid
             !mirrorClientId.isNullOrBlank() -> mirrorClientId!!
             else -> DEFAULT_APP_ID
         }
         return Config(
-            enabled = sp.getBoolean("discord_rpc", false),
-            token = sp.getString("discord_token", "")?.trim().orEmpty(),
+            enabled = database.getBoolean(ns, "discord_rpc", false),
+            token = database.getString(ns, "discord_token", "")?.trim().orEmpty(),
             clientId = cid,
-            showServer = sp.getBoolean("discord_show_server", true),
-            showCountry = sp.getBoolean("discord_show_country", true),
-            showProtocol = sp.getBoolean("discord_show_protocol", true),
-            showTimer = sp.getBoolean("discord_show_timer", true),
-            showWhenDisconnected = sp.getBoolean("discord_show_idle", false),
-            autoReconnect = sp.getBoolean("discord_auto_reconnect", true),
+            showServer = database.getBoolean(ns, "discord_show_server", true),
+            showCountry = database.getBoolean(ns, "discord_show_country", true),
+            showProtocol = database.getBoolean(ns, "discord_show_protocol", true),
+            showTimer = database.getBoolean(ns, "discord_show_timer", true),
+            showWhenDisconnected = database.getBoolean(ns, "discord_show_idle", false),
+            autoReconnect = database.getBoolean(ns, "discord_auto_reconnect", true),
         )
     }
 
     fun saveConfig(ctx: Context, cfg: Config, applyNow: Boolean = true) {
-        ctx.getSharedPreferences(PREF, Context.MODE_PRIVATE).edit()
-            .putBoolean("discord_rpc", cfg.enabled)
-            .putString("discord_token", cfg.token.trim())
-            .putString("discord_client_id", cfg.clientId.trim())
-            .putBoolean("discord_show_server", cfg.showServer)
-            .putBoolean("discord_show_country", cfg.showCountry)
-            .putBoolean("discord_show_protocol", cfg.showProtocol)
-            .putBoolean("discord_show_timer", cfg.showTimer)
-            .putBoolean("discord_show_idle", cfg.showWhenDisconnected)
-            .putBoolean("discord_auto_reconnect", cfg.autoReconnect)
-            .apply()
+        val database = db(ctx)
+        val ns = OryvexDatabase.NS_DISCORD
+        database.putBoolean(ns, "discord_rpc", cfg.enabled)
+        database.putString(ns, "discord_token", cfg.token.trim())
+        database.putString(ns, "discord_client_id", cfg.clientId.trim())
+        database.putBoolean(ns, "discord_show_server", cfg.showServer)
+        database.putBoolean(ns, "discord_show_country", cfg.showCountry)
+        database.putBoolean(ns, "discord_show_protocol", cfg.showProtocol)
+        database.putBoolean(ns, "discord_show_timer", cfg.showTimer)
+        database.putBoolean(ns, "discord_show_idle", cfg.showWhenDisconnected)
+        database.putBoolean(ns, "discord_auto_reconnect", cfg.autoReconnect)
         appContext = ctx.applicationContext
         if (!applyNow) return
         if (!cfg.enabled) {

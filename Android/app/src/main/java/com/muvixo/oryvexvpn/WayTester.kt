@@ -22,8 +22,7 @@ class WayTester(private val context: Context, private val log: File, private val
     private var test = WayTest(false, 0, emptyList())
     private val lock = Any()
     private val speedOne = Semaphore(1)
-    private val mobileCap: Int = context.getSharedPreferences("oryvex_advanced_prefs", Context.MODE_PRIVATE)
-        .getInt("full_test_concurrency", OUTER_AT_ONCE).coerceIn(1, 6)
+    private val mobileCap: Int = com.muvixo.oryvexvpn.ui.OryvexPrefs.getInt(context, "full_test_concurrency", OUTER_AT_ONCE).coerceIn(1, 6)
     private val innerRoom = Semaphore(mobileCap.coerceAtMost(INNER_AT_ONCE))
 
     /** Firefox VPN's core has one proxy, so only one way at a time can go through it. */

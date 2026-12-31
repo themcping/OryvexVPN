@@ -91,22 +91,22 @@ class WarpRunner(private val context: Context, private val log: File) {
     private var halt: () -> Boolean = { false }
 
     private fun preferredWarpMode(): String =
-        context.getSharedPreferences("oryvex_advanced_prefs", Context.MODE_PRIVATE).getString("warp_mode", "auto") ?: "auto"
+        com.muvixo.oryvexvpn.ui.OryvexPrefs.getStr(context, "warp_mode", "auto")
 
     private fun customWarpSni(): String =
-        (context.getSharedPreferences("oryvex_advanced_prefs", Context.MODE_PRIVATE).getString("warp_custom_sni", "") ?: "").trim()
+        com.muvixo.oryvexvpn.ui.OryvexPrefs.getStr(context, "warp_custom_sni", "").trim()
 
     private fun customWarpEndpoint(): String =
-        (context.getSharedPreferences("oryvex_advanced_prefs", Context.MODE_PRIVATE).getString("warp_custom_endpoint", "") ?: "").trim()
+        com.muvixo.oryvexvpn.ui.OryvexPrefs.getStr(context, "warp_custom_endpoint", "").trim()
 
     private fun warpEch(): Boolean =
-        context.getSharedPreferences("oryvex_advanced_prefs", Context.MODE_PRIVATE).getBoolean("warp_ech", false)
+        com.muvixo.oryvexvpn.ui.OryvexPrefs.getBool(context, "warp_ech", false)
 
     private fun warpIpStack(): String =
-        (context.getSharedPreferences("oryvex_advanced_prefs", Context.MODE_PRIVATE).getString("warp_ip_stack", "auto") ?: "auto").trim()
+        com.muvixo.oryvexvpn.ui.OryvexPrefs.getStr(context, "warp_ip_stack", "auto").trim()
 
     private fun warpNoizeProfile(): String? {
-        val raw = (context.getSharedPreferences("oryvex_advanced_prefs", Context.MODE_PRIVATE).getString("warp_noize_profile", "auto") ?: "auto").trim()
+        val raw = com.muvixo.oryvexvpn.ui.OryvexPrefs.getStr(context, "warp_noize_profile", "auto").trim()
         return if (raw.isEmpty() || raw == "auto") null else raw
     }
 

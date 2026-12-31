@@ -9,6 +9,9 @@ import java.io.File
 class App : Application() {
     override fun onCreate() {
         super.onCreate()
+        // Initialize internal OryvexVPN SQLite database (`oryvex.db`) and load saved theme/settings before first UI frame.
+        OryvexDatabase.get(this)
+        com.muvixo.oryvexvpn.ui.OryvexPrefs.load(this)
         val working = File(filesDir, "working").apply { mkdirs() }
         Libbox.setup(
             SetupOptions().also {

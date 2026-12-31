@@ -54,43 +54,41 @@ object MirrorClient {
         "discord-rpc.json",
     )
 
+    private fun db(context: Context): OryvexDatabase {
+        val database = OryvexDatabase.get(context)
+        database.migrateSharedPrefsIfPresent(context, PREF_FILE, OryvexDatabase.NS_MIRROR)
+        return database
+    }
+
     fun init(context: Context) {
-        val prefs = context.applicationContext.getSharedPreferences(PREF_FILE, Context.MODE_PRIVATE)
-        customBaseUrl = prefs.getString(KEY_CUSTOM_URL, "").orEmpty().trim().trimEnd('/')
+        customBaseUrl = db(context).getString(OryvexDatabase.NS_MIRROR, KEY_CUSTOM_URL, "").orEmpty().trim().trimEnd('/')
     }
 
     fun getCustomBaseUrl(context: Context): String {
-        val prefs = context.applicationContext.getSharedPreferences(PREF_FILE, Context.MODE_PRIVATE)
-        return prefs.getString(KEY_CUSTOM_URL, "").orEmpty().trim()
+        return db(context).getString(OryvexDatabase.NS_MIRROR, KEY_CUSTOM_URL, "").orEmpty().trim()
     }
 
     fun setCustomBaseUrl(context: Context, url: String) {
         val clean = url.trim().trimEnd('/')
         customBaseUrl = clean
-        context.applicationContext.getSharedPreferences(PREF_FILE, Context.MODE_PRIVATE)
-            .edit().putString(KEY_CUSTOM_URL, clean).apply()
+        db(context).putString(OryvexDatabase.NS_MIRROR, KEY_CUSTOM_URL, clean)
     }
 
     fun isAutoSync(context: Context): Boolean =
-        context.applicationContext.getSharedPreferences(PREF_FILE, Context.MODE_PRIVATE)
-            .getBoolean(KEY_AUTO_SYNC, true)
+        db(context).getBoolean(OryvexDatabase.NS_MIRROR, KEY_AUTO_SYNC, true)
 
     fun setAutoSync(context: Context, enabled: Boolean) {
-        context.applicationContext.getSharedPreferences(PREF_FILE, Context.MODE_PRIVATE)
-            .edit().putBoolean(KEY_AUTO_SYNC, enabled).apply()
+        db(context).putBoolean(OryvexDatabase.NS_MIRROR, KEY_AUTO_SYNC, enabled)
     }
 
     fun getLastSyncAt(context: Context): Long =
-        context.applicationContext.getSharedPreferences(PREF_FILE, Context.MODE_PRIVATE)
-            .getLong(KEY_LAST_SYNC, 0L)
+        db(context).getLong(OryvexDatabase.NS_MIRROR, KEY_LAST_SYNC, 0L)
 
     fun getLastManifestAt(context: Context): String =
-        context.applicationContext.getSharedPreferences(PREF_FILE, Context.MODE_PRIVATE)
-            .getString(KEY_LAST_MANIFEST, "").orEmpty()
+        db(context).getString(OryvexDatabase.NS_MIRROR, KEY_LAST_MANIFEST, "").orEmpty()
 
     fun getSyncedCount(context: Context): Int =
-        context.applicationContext.getSharedPreferences(PREF_FILE, Context.MODE_PRIVATE)
-            .getInt(KEY_SYNCED_COUNT, 0)
+        db(context).getInt(OryvexDatabase.NS_MIRROR, KEY_SYNCED_COUNT, 0)
 
     fun urlsFor(filename: String): List<String> {
         val clean = filename.trimStart('/')
@@ -160,11 +158,10 @@ object MirrorClient {
 
         val now = System.currentTimeMillis()
         if (okCount > 0) {
-            context.applicationContext.getSharedPreferences(PREF_FILE, Context.MODE_PRIVATE).edit()
-                .putLong(KEY_LAST_SYNC, now)
-                .putString(KEY_LAST_MANIFEST, manifestAt)
-                .putInt(KEY_SYNCED_COUNT, okCount)
-                .apply()
+            val database = db(context)
+            database.putLong(OryvexDatabase.NS_MIRROR, KEY_LAST_SYNC, now)
+            database.putString(OryvexDatabase.NS_MIRROR, KEY_LAST_MANIFEST, manifestAt)
+            database.putInt(OryvexDatabase.NS_MIRROR, KEY_SYNCED_COUNT, okCount)
         }
 
         return SyncResult(
