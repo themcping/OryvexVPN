@@ -1,43 +1,50 @@
 {
-  "updatedAt": "2027-01-01T00:16:00Z",
+  "updatedAt": "2027-01-01T01:30:54Z",
   "engine": "lantern",
   "schemaVersion": 2,
-  "count": 6,
+  "count": 9,
   "servers": [
     {
-      "tag": "samizdat-out-samizdat-free-oci-v2-e2b64d6d-a2de-45ac-924f-1fcfbe48849b",
+      "tag": "hysteria2-out-hysteria2-linode-free-2e2f2b7f-38b5-4e45-b3e6-37685d218d64",
       "type": "lantern",
-      "countryCode": "GERMANY",
-      "country": "GERMANY",
-      "city": "Frankfurt"
+      "countryCode": "CANADA",
+      "country": "CANADA",
+      "city": "Toronto"
     },
     {
-      "tag": "vless-out-vless-reality-global-cee37788-2cb7-4835-b2fe-861b371aa6a2",
+      "tag": "vless-out-vless-reality-global-e34ff5f9-f7f7-42fc-bce3-f44cf157b76e",
       "type": "lantern",
-      "countryCode": "FRANCE",
-      "country": "FRANCE",
-      "city": "Marseille"
+      "countryCode": "MEXICO",
+      "country": "MEXICO",
+      "city": "Monterrey"
     },
     {
-      "tag": "vless-out-vless-reality-free-vps-4f6212e8-46b7-44ba-8d76-9fd9b73ab57c",
+      "tag": "samizdat-out-samizdat-free-oci-v2-a760a6b9-d812-4333-afb8-cd85171a3f24",
       "type": "lantern",
       "countryCode": "NETHERLANDS",
       "country": "NETHERLANDS",
       "city": "Amsterdam"
     },
     {
-      "tag": "vless-out-vless-reality-global-edefe815-d4d6-4cd4-8380-f39c8a5d217a",
+      "tag": "vless-out-vless-reality-global-b41966c4-ba1b-4207-9c01-653d4020f435",
       "type": "lantern",
       "countryCode": "SWEDEN",
       "country": "SWEDEN",
       "city": "Stockholm"
     },
     {
-      "tag": "hysteria2-out-hysteria2-linode-free-3b760d38-9689-4645-a7d3-0f0b6a139a5a",
+      "tag": "hysteria2-out-hysteria2-linode-free-31b9b2af-2157-4812-9ceb-fe065a1cdc2e",
       "type": "lantern",
       "countryCode": "U.S.A.",
       "country": "U.S.A.",
       "city": "Los Angeles"
+    },
+    {
+      "tag": "samizdat-out-samizdat-free-oci-v2-953645ae-cc4a-481a-8688-6334ace79499",
+      "type": "lantern",
+      "countryCode": "U.S.A.",
+      "country": "U.S.A.",
+      "city": "Ashburn"
     },
     {
       "tag": "samizdat-out-samizdat-free-oci-v2-f8636cdc-ee9c-479c-aa24-063c69165534",
@@ -45,6 +52,20 @@
       "countryCode": "U.S.A.",
       "country": "U.S.A.",
       "city": "Phoenix"
+    },
+    {
+      "tag": "shadowsocks-out-ss2022-phx-oci-free-vps-b3fdb0be-b8d4-4815-b6cf-231d2eca77f6",
+      "type": "lantern",
+      "countryCode": "U.S.A.",
+      "country": "U.S.A.",
+      "city": "Phoenix"
+    },
+    {
+      "tag": "unbounded-out-unbounded-linode-free-ef4d0b69-bbb9-4991-b9a5-828ca2da65ad",
+      "type": "lantern",
+      "countryCode": "U.S.A.",
+      "country": "U.S.A.",
+      "city": "Newark"
     }
   ]
 }

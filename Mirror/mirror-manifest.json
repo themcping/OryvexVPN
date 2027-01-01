@@ -3,12 +3,12 @@
   "branch": "main",
   "mirrorBaseUrl": "https://raw.githubusercontent.com/TheMcPing/OryvexVPN/main/Mirror",
   "refreshIntervalHours": 3,
-  "updatedAt": "2027-01-01T00:20:49Z",
+  "updatedAt": "2027-01-01T01:38:00Z",
   "counts": {
     "psiphonRegions": 52,
     "psiphonServers": 52,
     "lanternPlaces": 5,
-    "lanternServers": 6,
+    "lanternServers": 9,
     "vpngateServers": 98,
     "veepnLocations": 7,
     "onevpnLocations": 3,
@@ -19,7 +19,7 @@
     "warpAccounts": 60,
     "sniHosts": 484,
     "cleanConfigs": 300,
-    "cloudflareConfigs": 210,
+    "cloudflareConfigs": 222,
     "publicConfigs": 600,
     "cloudflareIpv4Cidrs": 15
   },

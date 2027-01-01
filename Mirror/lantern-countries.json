@@ -1,17 +1,17 @@
 {
-  "updatedAt": "2027-01-01T00:16:00Z",
+  "updatedAt": "2027-01-01T01:30:54Z",
   "engine": "lantern",
-  "totalServers": 6,
+  "totalServers": 9,
   "places": [
     {
-      "code": "DE",
-      "country": "DE",
-      "name": "Frankfurt"
+      "code": "CA",
+      "country": "CA",
+      "name": "Toronto"
     },
     {
-      "code": "FR",
-      "country": "FR",
-      "name": "Marseille"
+      "code": "MX",
+      "country": "MX",
+      "name": "Monterrey"
     },
     {
       "code": "NL",
@@ -26,7 +26,7 @@
     {
       "code": "US",
       "country": "US",
-      "name": "Los Angeles"
+      "name": "Ashburn"
     }
   ],
   "countries": [
@@ -35,20 +35,20 @@
       "country": "U.S.A.",
       "name": "Los Angeles",
       "countryName": "U.S.A.",
-      "servers": 2
+      "servers": 5
     },
     {
-      "code": "FRANCE",
-      "country": "FRANCE",
-      "name": "Marseille",
-      "countryName": "FRANCE",
+      "code": "CANADA",
+      "country": "CANADA",
+      "name": "Toronto",
+      "countryName": "CANADA",
       "servers": 1
     },
     {
-      "code": "GERMANY",
-      "country": "GERMANY",
-      "name": "Frankfurt",
-      "countryName": "GERMANY",
+      "code": "MEXICO",
+      "country": "MEXICO",
+      "name": "Monterrey",
+      "countryName": "MEXICO",
       "servers": 1
     },
     {
