@@ -1475,4 +1475,12 @@ export const fa: Record<string, string> = {
   'Tor ({way}): bootstrapping…': 'تور ({way}): در حال راه‌اندازی اولیه…',
   'Tor ({way}): {n}% — {stage}': 'تور ({way}): {n}٪ — {stage}',
   'Tor ({way}): {n}%': 'تور ({way}): {n}٪',
+
+  'Close OryvexVPN': 'بستن OryvexVPN',
+  'VPN is currently active': 'اتصال VPN در حال حاضر فعال است',
+  'Choose how you want to close the app': 'انتخاب کنید برنامه چگونه بسته شود',
+  'You can keep OryvexVPN running quietly in the system tray, or completely disconnect, restore Windows proxy settings, and exit.': 'می‌توانید OryvexVPN را در پس‌زمینه (نوار وظیفه / Tray) باز نگه دارید، یا اتصال را کاملاً قطع کرده، پروکسی و DNS ویندوز را به حالت اول برگردانید و خارج شوید.',
+  'Minimize to system tray': 'انتقال به نوار وظیفه (Tray)',
+  'Disconnect & exit completely': 'قطع کامل و خروج از برنامه',
+  'Disconnecting & restoring proxy…': 'در حال قطع اتصال و بازگردانی پروکسی…',
 }

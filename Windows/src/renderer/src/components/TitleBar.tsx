@@ -9,6 +9,7 @@ interface Props {
   version?: string
   language?: Lang
   onLanguageChange?: (lang: Lang) => void
+  onCloseRequest?: () => void
 }
 
 const LANG_OPTIONS: { code: Lang; short: string; label: string; fontClass: string; dir: 'ltr' | 'rtl' }[] = [
@@ -18,7 +19,7 @@ const LANG_OPTIONS: { code: Lang; short: string; label: string; fontClass: strin
   { code: 'zh', short: '中文', label: '简体中文', fontClass: 'oryvex-lang-zh', dir: 'ltr' }
 ]
 
-export function TitleBar({ status, healthOk, version, language = 'en', onLanguageChange }: Props) {
+export function TitleBar({ status, healthOk, version, language = 'en', onLanguageChange, onCloseRequest }: Props) {
   const [maximized, setMaximized] = useState(false)
   const [langOpen, setLangOpen] = useState(false)
   const [langRendered, setLangRendered] = useState(false)
@@ -172,7 +173,7 @@ export function TitleBar({ status, healthOk, version, language = 'en', onLanguag
         </button>
         <button
           type="button"
-          onClick={() => void window.oryvex.winClose()}
+          onClick={() => (onCloseRequest ? onCloseRequest() : void window.oryvex.winClose())}
           className="flex h-7 w-8 cursor-pointer items-center justify-center rounded-md text-slate-400 hover:bg-red-600 hover:text-white transition-colors"
           aria-label={t('Close')}
           title={t('Close')}

@@ -1474,4 +1474,12 @@ export const ru: Record<string, string> = {
   'Tor ({way}): bootstrapping…': 'Tor ({way}): инициализация…',
   'Tor ({way}): {n}% — {stage}': 'Tor ({way}): {n}% — {stage}',
   'Tor ({way}): {n}%': 'Tor ({way}): {n}%',
+
+  'Close OryvexVPN': 'Закрыть OryvexVPN',
+  'VPN is currently active': 'VPN сейчас активен',
+  'Choose how you want to close the app': 'Выберите, как закрыть приложение',
+  'You can keep OryvexVPN running quietly in the system tray, or completely disconnect, restore Windows proxy settings, and exit.': 'Вы можете свернуть OryvexVPN в системный трей или полностью отключиться, восстановить прокси и DNS Windows и выйти.',
+  'Minimize to system tray': 'Свернуть в системный трей',
+  'Disconnect & exit completely': 'Отключить и полностью выйти',
+  'Disconnecting & restoring proxy…': 'Отключение и сброс прокси…',
 }

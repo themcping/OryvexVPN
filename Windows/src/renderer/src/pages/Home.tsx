@@ -61,7 +61,7 @@ const MODES: {
 ]
 
 /** Steps that have a sentence of their own. */
-const SAID_WHOLE = { 'Connecting WARP through Firefox VPN': 1, 'Connecting Psiphon through Firefox VPN': 1 }
+const SAID_WHOLE = { 'Connecting WARP through Firefox VPN': 1, 'Connecting Psiphon through Firefox VPN': 1, 'Connecting Psiphon through WARP for an exit outside Iran': 1 }
 
 /** The tunnels traffic is in, outer first. */
 function tunnelsOf(status: CoreStatus, { servers, selectedServerId }: AppState): Hop[] {

@@ -39,6 +39,21 @@
 !endif
 !define MUI_FINISHPAGE_LINK_COLOR "3B82F6"
 
+!ifdef MUI_FINISHPAGE_RUN
+  !undef MUI_FINISHPAGE_RUN
+!endif
+!define MUI_FINISHPAGE_RUN
+!ifdef MUI_FINISHPAGE_RUN_FUNCTION
+  !undef MUI_FINISHPAGE_RUN_FUNCTION
+!endif
+!define MUI_FINISHPAGE_RUN_FUNCTION "launchOryvexAfterInstall"
+
+!ifndef BUILD_UNINSTALLER
+  Function launchOryvexAfterInstall
+    ExecShell "" "$INSTDIR\OryvexVPN.exe"
+  FunctionEnd
+!endif
+
 ; The uninstaller is built from this file too, without these pages.
 !ifndef BUILD_UNINSTALLER
   Var installDriver

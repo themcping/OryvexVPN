@@ -1474,4 +1474,12 @@ export const zh: Record<string, string> = {
   'Tor ({way}): bootstrapping…': 'Tor ({way})：正在引导启动…',
   'Tor ({way}): {n}% — {stage}': 'Tor ({way})：{n}% — {stage}',
   'Tor ({way}): {n}%': 'Tor ({way})：{n}%',
+
+  'Close OryvexVPN': '关闭 OryvexVPN',
+  'VPN is currently active': 'VPN 当前处于活动状态',
+  'Choose how you want to close the app': '选择如何关闭应用',
+  'You can keep OryvexVPN running quietly in the system tray, or completely disconnect, restore Windows proxy settings, and exit.': '您可以让 OryvexVPN 在系统托盘中静默运行，或完全断开连接、恢复 Windows 代理和 DNS 设置并退出。',
+  'Minimize to system tray': '最小化到系统托盘',
+  'Disconnect & exit completely': '断开连接并完全退出',
+  'Disconnecting & restoring proxy…': '正在断开连接并恢复代理…',
 }

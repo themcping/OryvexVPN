@@ -1,4 +1,5 @@
 import { TitleBar } from './components/TitleBar'
+import { CloseConfirmModal } from './components/CloseConfirmModal'
 import { getOryvexTheme } from '../../shared/themes'
 import { memo, startTransition, useCallback, useEffect, useMemo, useRef, useState, type ReactElement, type ReactNode } from 'react'
 import { ArrowDown, ArrowUp, Download, Globe, Loader2, Sliders, Zap } from 'lucide-react'
@@ -127,6 +128,11 @@ export function App() {
   const [showUpdateModal, setShowUpdateModal] = useState(false)
   const [langLoader, setLangLoader] = useState<{ target: Lang; exiting: boolean } | null>(null)
   const langTimerRef = useRef<number[]>([])
+
+  useEffect(() => {
+    const off = (window.oryvex as any).onWinCloseRequest?.(() => setCloseModalOpen(true))
+    return () => { off?.() }
+  }, [])
 
   const switchLanguage = useCallback((next: Lang) => {
     langTimerRef.current.forEach((id) => window.clearTimeout(id))
@@ -279,6 +285,7 @@ export function App() {
           version={update.current}
           language={state.settings.language ?? 'en'}
           onLanguageChange={switchLanguage}
+          onCloseRequest={() => setCloseModalOpen(true)}
         />
 
         {/* OryvexVPN Top Pill Navigation Header */}

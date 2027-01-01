@@ -18,7 +18,7 @@ import { fetchSubscription, SubscriptionAnswer, type SubscriptionResult } from '
 import { forgetLan } from './lan'
 import { RemoteShareManager } from './remoteshare'
 import { CloudflareScanner } from './cfscanner'
-import { NativeTrayMenu } from './traypopup'
+import { CustomTrayPopup } from './traypopup'
 import { fetchMirrorJson, setCustomMirrorBase, syncMirrorAll } from './mirror'
 import { EndpointCacheStore } from './endpointCache'
 import { TorBridgeScoreStore } from './torEngine'
@@ -388,7 +388,7 @@ core.on('stats', (s: TrafficStats) => {
 core.on('warpDiagnosis', (d) => send('warpDiagnosis', d))
 core.on('diagnosticAlert', (a) => send('diagnosticAlert', a))
 const cfScanner = new CloudflareScanner()
-let trayMenu: NativeTrayMenu | null = null
+let trayPopup: CustomTrayPopup | null = null
 const remoteShare = new RemoteShareManager(join(app.getPath('userData'), 'core'))
 remoteShare.on('change', (s) => send('remoteShare', s))
 core.on('firefoxInfo', (i) => send('firefoxInfo', i))
@@ -1741,7 +1741,7 @@ function createWindow(): void {
   win.on('close', (e) => {
     if (!quitting) {
       e.preventDefault()
-      win?.hide()
+      win?.webContents.send('win:closeRequest')
     }
   })
   win.webContents.setWindowOpenHandler(({ url }) => {
@@ -1773,17 +1773,6 @@ function updateTray(): void {
       : lang === 'zh' ? 'OryvexVPN：已断开'
       : 'OryvexVPN: disconnected'
   tray.setToolTip(tip)
-  if (trayMenu) {
-    tray.setContextMenu(
-      trayMenu.buildMenu({
-        status: core.status.state,
-        serverName: server?.name || 'OryvexVPN',
-        country: core.status.exit?.country || '',
-        ip: core.status.exit?.ip || '',
-        lang
-      })
-    )
-  }
 }
 
 app.on('second-instance', showWindow)
@@ -1810,17 +1799,36 @@ app.whenReady().then(async () => {
   if (leftover) core.log(`Stopped ${leftover} engine program(s) a previous run of OryvexVPN left running`, 'warn')
   createWindow()
   tray = new Tray(nativeImage.createFromPath(iconPath()).resize({ width: 16, height: 16 }))
-  trayMenu = new NativeTrayMenu({
-    onShowMain: () => showWindow(),
+  const fontDirs = [
+    join(resourcesDir, 'fonts'),
+    join(__dirname, '../renderer/assets'),
+    join(__dirname, '../renderer/src/assets/fonts'),
+    join(__dirname, '../../Assets/fonts')
+  ]
+  trayPopup = new CustomTrayPopup(fontDirs, {
     onToggleConnect: () => {
       if (core.status.state === 'running' || core.status.state === 'starting') void core.stop()
       else void connect()
     },
-    onCheckUpdates: () => { void checkUpdate(false) },
+    onShowMain: () => showWindow(),
     onQuit: () => { quitting = true; app.quit() }
   })
+  const openTrayPopup = (bounds?: Electron.Rectangle) => {
+    const active = store.state.servers.find((sv) => sv.id === store.state.selectedServerId)
+    trayPopup?.toggle(
+      {
+        status: core.status.state,
+        serverName: active?.name || 'OryvexVPN',
+        country: core.status.exit?.country || '',
+        ip: core.status.exit?.ip || '',
+        lang: store.state.settings.language || 'fa',
+        themeId: store.state.settings.oryvexTheme || 'royal_blue'
+      },
+      bounds
+    )
+  }
   tray.on('click', showWindow)
-  tray.on('double-click', showWindow)
+  tray.on('right-click', (_e, bounds) => openTrayPopup(bounds))
   updateTray()
   discord.setEnabled(store.state.settings.showInDiscord)
   void loadDiscordRpcConfig()
@@ -1865,7 +1873,15 @@ ipcMain.handle('win:maximize', () => {
   win.maximize()
   return true
 })
-ipcMain.handle('win:close', () => { if (store.state.settings.closeToTray === false) { quitting = true; app.quit() } else { win?.hide() } })
+ipcMain.handle('win:close', () => { win?.webContents.send('win:closeRequest') })
+ipcMain.handle('win:hideToTray', () => { win?.hide() })
+ipcMain.handle('win:quitFull', async () => {
+  quitting = true
+  try { await core.stop() } catch {}
+  try { await clearSystemProxy() } catch {}
+  try { await flushDns() } catch {}
+  app.quit()
+})
 ipcMain.handle('win:isMaximized', () => Boolean(win?.isMaximized()))
 
 // Cloudflare & WARP Clean IP Scanner

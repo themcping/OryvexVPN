@@ -121,6 +121,13 @@ const api: OryvexApi = {
   winMinimize: () => ipcRenderer.invoke('win:minimize'),
   winMaximize: () => ipcRenderer.invoke('win:maximize'),
   winClose: () => ipcRenderer.invoke('win:close'),
+  winHideToTray: () => ipcRenderer.invoke('win:hideToTray'),
+  winQuitFull: () => ipcRenderer.invoke('win:quitFull'),
+  onWinCloseRequest: (fn: () => void) => {
+    const h = () => fn()
+    ipcRenderer.on('win:closeRequest', h)
+    return () => ipcRenderer.removeListener('win:closeRequest', h)
+  },
   winIsMaximized: () => ipcRenderer.invoke('win:isMaximized'),
   cfScanStart: (opts: { mode: 'cdn' | 'warp'; port?: number; maxIps?: number; concurrency?: number; timeoutMs?: number; earlyStopCount?: number; maxPingMs?: number }) => ipcRenderer.invoke('cf:scanStart', opts),
   cfScanStop: () => ipcRenderer.invoke('cf:scanStop'),

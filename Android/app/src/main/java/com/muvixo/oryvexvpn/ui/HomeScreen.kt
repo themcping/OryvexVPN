@@ -33,7 +33,9 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.selection.toggleable
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -96,45 +98,51 @@ fun HomeScreen(model: AppModel, onConnect: () -> Unit, onOpenServers: () -> Unit
         VpnState.Status.Stopped -> KeyState.Off
         else -> KeyState.Busy
     }
-    BoxWithConstraints(Modifier.fillMaxSize().padding(horizontal = 16.dp)) {
-        // The map gives way first on a short phone, so the key and the numbers keep their room.
-        val mapHeight = (maxHeight - 48.dp - 168.dp - 116.dp - (if (model.waySelected) 126.dp else 72.dp) - 30.dp).coerceIn(0.dp, 140.dp).let { if (it < 64.dp) 0.dp else it }
-        Column(Modifier.fillMaxSize()) {
-            AppHeader(
-                title = "OryvexVPN ${if (PersianDigits.isPersian()) "نسخه ${PersianDigits.format(com.muvixo.oryvexvpn.BuildConfig.VERSION_NAME)}" else "v${com.muvixo.oryvexvpn.BuildConfig.VERSION_NAME}"}",
-                tile = { LogoTile() },
-            ) {
-                RealConnectivityChip(model)
-                HeaderAction(Icons.Plus, stringResource(R.string.add_servers), onAdd)
-            }
-            BoxWithConstraints(Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.Center) {
-                val adding = status == VpnState.Status.Stopped && !canConnect
-                val label = stringResource(
-                    when {
-                        adding -> R.string.add_servers
-                        status == VpnState.Status.Stopped -> R.string.connect
-                        status == VpnState.Status.Starting -> R.string.cancel
-                        else -> R.string.disconnect
-                    },
-                )
-                ConnectKey(
-                    state = keyState,
-                    label = label,
-                    contentDescription = label,
-                    enabled = status != VpnState.Status.Stopping,
-                    onClick = if (adding) onAdd else onConnect,
-                    side = min(maxHeight - 48.dp, 210.dp).coerceAtLeast(96.dp),
-                    icon = if (adding) Icons.Plus else Icons.Power,
-                    note = if (status == VpnState.Status.Running) ({ elapsed(model.connectedAt) }) else null,
-                )
-            }
+    Column(Modifier.fillMaxSize().padding(horizontal = 16.dp)) {
+        AppHeader(
+            title = "OryvexVPN",
+            tile = { LogoTile() },
+        ) {
+            RealConnectivityChip(model)
+            HeaderAction(Icons.Plus, stringResource(R.string.add_servers), onAdd)
+        }
+        Column(
+            modifier = Modifier
+                .weight(1f)
+                .fillMaxWidth()
+                .verticalScroll(rememberScrollState()),
+            horizontalAlignment = Alignment.CenterHorizontally,
+        ) {
+            Spacer(Modifier.height(10.dp))
+            val adding = status == VpnState.Status.Stopped && !canConnect
+            val label = stringResource(
+                when {
+                    adding -> R.string.add_servers
+                    status == VpnState.Status.Stopped -> R.string.connect
+                    status == VpnState.Status.Starting -> R.string.cancel
+                    else -> R.string.disconnect
+                },
+            )
+            // Hero ConnectKey ALWAYS visible at top (never squeezed or hidden when connecting)
+            ConnectKey(
+                state = keyState,
+                label = label,
+                contentDescription = label,
+                enabled = status != VpnState.Status.Stopping,
+                onClick = if (adding) onAdd else onConnect,
+                side = 192.dp,
+                icon = if (adding) Icons.Plus else Icons.Power,
+                note = if (status == VpnState.Status.Running) ({ elapsed(model.connectedAt) }) else null,
+            )
+            Spacer(Modifier.height(12.dp))
+            ConnectionCard(model, canConnect, 144.dp)
             Spacer(Modifier.height(10.dp))
             ConnectionProcessCard(model)
-            Spacer(Modifier.height(8.dp))
-            ConnectionCard(model, canConnect, mapHeight)
-            Spacer(Modifier.height(10.dp))
+            if (status == VpnState.Status.Starting || status == VpnState.Status.Running) {
+                Spacer(Modifier.height(10.dp))
+            }
             ServerBox(model, onOpenServers) { pick = it }
-            Spacer(Modifier.height(10.dp))
+            Spacer(Modifier.height(14.dp))
         }
     }
     WaySheet(model, pick) { pick = it }
