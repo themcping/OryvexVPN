@@ -1,46 +1,46 @@
 {
-  "updatedAt": "2027-01-01T17:42:00Z",
+  "updatedAt": "2027-01-01T19:09:48Z",
   "engine": "lantern",
   "schemaVersion": 2,
   "count": 6,
   "servers": [
     {
-      "tag": "hysteria2-out-hysteria2-oci-free-vps-c00a3b36-4b55-4cf4-994a-338345344471",
-      "type": "lantern",
-      "countryCode": "CANADA",
-      "country": "CANADA",
-      "city": "Toronto"
-    },
-    {
-      "tag": "shadowsocks-out-ss2022-cardiff-oci-free-vps-2920a9ab-d101-4ed9-99f7-307a0d70fc52",
+      "tag": "shadowsocks-out-ss2022-cardiff-oci-free-vps-9aaebb6a-2826-4ee2-b236-e98acdd7fe6d",
       "type": "lantern",
       "countryCode": "UNITED KINGDOM",
       "country": "UNITED KINGDOM",
       "city": "Cardiff"
     },
     {
-      "tag": "samizdat-out-samizdat-free-oci-v2-feafeee5-bfa7-4a38-9b8d-fa5548ea7934",
+      "tag": "samizdat-out-samizdat-free-oci-v2-3843406a-44c4-4601-a819-0ced0f21ab98",
       "type": "lantern",
       "countryCode": "NETHERLANDS",
       "country": "NETHERLANDS",
       "city": "Amsterdam"
     },
     {
-      "tag": "vless-out-vless-reality-global-84f247b0-5d3e-4076-8548-300eb86fc5f3",
+      "tag": "vless-out-vless-reality-global-a4015257-e11f-4b82-8d76-b739b97f7098",
       "type": "lantern",
       "countryCode": "SWEDEN",
       "country": "SWEDEN",
       "city": "Stockholm"
     },
     {
-      "tag": "shadowsocks-out-ss2022-phx-oci-free-vps-149e6ea8-c5a9-4644-839f-ec9ea823f34d",
+      "tag": "hysteria2-out-hysteria2-linode-free-ce64200d-0536-4ad2-9933-81b02b965484",
+      "type": "lantern",
+      "countryCode": "U.S.A.",
+      "country": "U.S.A.",
+      "city": "Los Angeles"
+    },
+    {
+      "tag": "samizdat-out-samizdat-free-oci-v2-a8159bbb-e58a-47de-b063-fc32422229a9",
       "type": "lantern",
       "countryCode": "U.S.A.",
       "country": "U.S.A.",
       "city": "Phoenix"
     },
     {
-      "tag": "vless-out-vless-reality-global-3a135af4-f5f6-4534-812f-b29485d6f341",
+      "tag": "vless-out-vless-reality-global-26979f4b-9273-43dc-89d2-730d69d0e128",
       "type": "lantern",
       "countryCode": "U.S.A.",
       "country": "U.S.A.",

@@ -1,5 +1,5 @@
 {
-  "updatedAt": "2027-01-01T17:42:15Z",
+  "updatedAt": "2027-01-01T19:09:51Z",
   "engine": "veepn",
   "host": "antpeak.com",
   "places": [
@@ -42,47 +42,47 @@
   "serversByRegion": {
     "fr-prs": [
       {
-        "port": 55620,
+        "port": 52066,
         "addresses": [
           "merlot-fr.nexorcdn.com"
         ]
       },
       {
-        "port": 34345,
+        "port": 52152,
         "addresses": [
-          "pinot-fr.nexorcdn.com"
+          "camembert-7-fr.nexorcdn.com"
         ]
       },
       {
-        "port": 47200,
+        "port": 19490,
         "addresses": [
-          "camembert-7-fr.nexorcdn.com"
+          "parisian-2-fr.nexorcdn.com"
         ]
       }
     ],
     "nl": [
       {
-        "port": 17580,
+        "port": 49174,
         "addresses": [
-          "maasdam-7-nl.nexorcdn.com"
+          "maasdam-4-nl.nexorcdn.com"
         ]
       },
       {
-        "port": 44488,
+        "port": 16986,
         "addresses": [
-          "maasdam-2-nl.nexorcdn.com"
+          "maasdam-6-nl.nexorcdn.com"
         ]
       },
       {
-        "port": 47772,
+        "port": 36978,
         "addresses": [
-          "maasdam-8-nl.nexorcdn.com"
+          "maasdam-5-nl.nexorcdn.com"
         ]
       }
     ],
     "ru-spb": [
       {
-        "port": 36816,
+        "port": 36618,
         "addresses": [
           "brolen-ru.nexorcdn.com"
         ]
@@ -90,39 +90,39 @@
     ],
     "sg": [
       {
-        "port": 30256,
+        "port": 40176,
+        "addresses": [
+          "naga-sg.nexorcdn.com"
+        ]
+      },
+      {
+        "port": 18759,
         "addresses": [
           "singha-sg.nexorcdn.com"
         ]
       },
       {
-        "port": 32866,
+        "port": 58464,
         "addresses": [
           "octopus-5-sg.nexorcdn.com"
-        ]
-      },
-      {
-        "port": 54662,
-        "addresses": [
-          "naga-sg.nexorcdn.com"
         ]
       }
     ],
     "gb-lnd": [
       {
-        "port": 31361,
-        "addresses": [
-          "erith-2-uk.nexorcdn.com"
-        ]
-      },
-      {
-        "port": 11352,
+        "port": 29349,
         "addresses": [
           "erith-5-uk.nexorcdn.com"
         ]
       },
       {
-        "port": 21084,
+        "port": 52822,
+        "addresses": [
+          "erith-6-uk.nexorcdn.com"
+        ]
+      },
+      {
+        "port": 24074,
         "addresses": [
           "erith-3-uk.nexorcdn.com"
         ]
@@ -130,41 +130,41 @@
     ],
     "us-va": [
       {
-        "port": 32758,
+        "port": 36879,
         "addresses": [
-          "trout-east-7-us.nexorcdn.com"
+          "trout-east-6-us.nexorcdn.com"
         ]
       },
       {
-        "port": 21288,
-        "addresses": [
-          "prime-us.nexorcdn.com"
-        ]
-      },
-      {
-        "port": 58034,
+        "port": 55736,
         "addresses": [
           "trout-east-5-us.nexorcdn.com"
+        ]
+      },
+      {
+        "port": 45570,
+        "addresses": [
+          "mackerel-7-us.nexorcdn.com"
         ]
       }
     ],
     "us-or": [
       {
-        "port": 56764,
+        "port": 17452,
         "addresses": [
-          "trout-west-3-us.nexorcdn.com"
+          "trout-west-7-us.nexorcdn.com"
         ]
       },
       {
-        "port": 10792,
+        "port": 52826,
         "addresses": [
           "trout-west-4-us.nexorcdn.com"
         ]
       },
       {
-        "port": 46288,
+        "port": 55624,
         "addresses": [
-          "trout-west-5-us.nexorcdn.com"
+          "trout-west-6-us.nexorcdn.com"
         ]
       }
     ]
