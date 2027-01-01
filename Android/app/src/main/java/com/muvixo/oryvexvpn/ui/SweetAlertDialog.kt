@@ -69,6 +69,7 @@ internal fun sweetAlertAccent(tone: DiagnosticAlertTone): Color = when (tone) {
 
 private fun actionIconFor(id: DiagnosticAlertActionId): ImageVector = when (id) {
     DiagnosticAlertActionId.RetryConnect -> Icons.RefreshCw
+    DiagnosticAlertActionId.OpenFree -> Icons.KeyRound
     DiagnosticAlertActionId.OpenWarpTools -> Icons.Globe
     DiagnosticAlertActionId.OpenServers -> Icons.Server
     DiagnosticAlertActionId.OpenSettings -> Icons.SlidersHorizontal

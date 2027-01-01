@@ -480,9 +480,9 @@ fun displayName(server: Server): String {
     val cleaned = server.name
         .replace(Regex("[\uD83C][\uDDE6-\uDDFF][\uD83C][\uDDE6-\uDDFF]"), "")
         .replace(IRAN_FLAG, "")
-        .replace(Regex("\s*\|\s*\|\s*"), " | ")
-        .replace(Regex("^\s*\|\s*|\s*\|\s*$"), "")
-        .replace(Regex("\s{2,}"), " ")
+        .replace(Regex("""\s*\|\s*\|\s*"""), " | ")
+        .replace(Regex("""^\s*\|\s*|\s*\|\s*$"""), "")
+        .replace(Regex("""\s{2,}"""), " ")
         .trim()
     return cleaned.ifEmpty { server.name }
 }

@@ -959,11 +959,14 @@ export type DiagnosticAlertCode =
   | 'real_connectivity_failed'
   | 'port_53_conflict'
   | 'lan_port_conflict'
+  | 'firefox_sign_in_required'
+  | 'proton_sign_in_required'
   | 'core_start_failed'
 
 export type DiagnosticAlertActionId =
   | 'switch-system-proxy'
   | 'retry-connect'
+  | 'open-free'
   | 'open-warp-tools'
   | 'open-servers'
   | 'open-settings'

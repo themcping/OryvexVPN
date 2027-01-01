@@ -9,11 +9,14 @@ enum class DiagnosticAlertCode {
     CensoredDns,
     RemoteSharePortConflict,
     RealConnectivityFailed,
+    FirefoxSignInRequired,
+    ProtonSignInRequired,
     CoreStartFailed,
 }
 
 enum class DiagnosticAlertActionId {
     RetryConnect,
+    OpenFree,
     OpenWarpTools,
     OpenServers,
     OpenSettings,
@@ -42,9 +45,35 @@ object DiagnosticClassifier {
      * Classifies a VPN or WARP failure message into a structured SweetAlert modal
      * with clear human-readable guidance and one-click recovery actions.
      */
-    fun fromError(raw: String, isWarpSelected: Boolean): DiagnosticAlert {
+    fun fromError(raw: String, isWarpSelected: Boolean, foxSignInLocalized: String? = null): DiagnosticAlert {
         val lower = raw.lowercase()
+        val trimmed = raw.trim()
+        val isFirefoxSignIn = (foxSignInLocalized != null && trimmed == foxSignInLocalized.trim()) ||
+            ("firefox vpn" in lower && ("sign in" in lower || "وارد" in lower || "войдите" in lower || "登录" in lower))
+        val isProtonSignIn = "proton" in lower && ("sign in" in lower || "وارد" in lower || "войдите" in lower || "登录" in lower)
         return when {
+            isFirefoxSignIn -> DiagnosticAlert(
+                code = DiagnosticAlertCode.FirefoxSignInRequired,
+                tone = DiagnosticAlertTone.Info,
+                titleRes = R.string.alert_firefox_signin_title,
+                messageRes = R.string.alert_firefox_signin_body,
+                detail = null,
+                actions = listOf(
+                    DiagnosticAlertAction(DiagnosticAlertActionId.OpenFree, R.string.alert_action_signin_firefox, primary = true),
+                ),
+            )
+
+            isProtonSignIn -> DiagnosticAlert(
+                code = DiagnosticAlertCode.ProtonSignInRequired,
+                tone = DiagnosticAlertTone.Info,
+                titleRes = R.string.alert_proton_signin_title,
+                messageRes = R.string.alert_proton_signin_body,
+                detail = null,
+                actions = listOf(
+                    DiagnosticAlertAction(DiagnosticAlertActionId.OpenFree, R.string.alert_action_signin_proton, primary = true),
+                ),
+            )
+
             "real_connectivity_failed" in lower -> DiagnosticAlert(
                 code = DiagnosticAlertCode.RealConnectivityFailed,
                 tone = DiagnosticAlertTone.Error,

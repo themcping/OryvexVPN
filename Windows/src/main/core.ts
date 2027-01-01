@@ -2403,11 +2403,11 @@ export class Core extends EventEmitter {
         if (stopped()) throw new Cancelled()
       }
       if (!won && !stopped()) {
-        // UAC-style bounded parallel fast endpoint scan (max 30s) racing all lanes concurrently — never stalls for 270s+.
+        // Bounded parallel fast endpoint scan (max 30s) racing all lanes concurrently — never stalls for 270s+.
         const deepNoize: AetherNoizeProfile = this.settings?.warpNoizeProfile && this.settings.warpNoizeProfile !== 'auto' ? (this.settings.warpNoizeProfile as AetherNoizeProfile) : 'gfw'
-        this.log(`Free WARP (via-WARP chain): fast gateways did not answer; starting bounded parallel fast scan (--scan fast --noize ${deepNoize}, 30s cap)`)
+        this.log(`Free WARP (via-WARP chain): fast gateways did not answer; starting bounded parallel fast scan (--scan turbo --noize ${deepNoize}, 30s cap)`)
         const deepMethods: WarpMethod[] = [...new Set([...methods, 'h3', 'h2', 'h2-fragment', 'wireguard'])] as WarpMethod[]
-        const deepOpts: WarpLaunch = { ...opts, peer: undefined, fresh: true, scanMode: 'fast', noize: deepNoize, timeoutMs: 30_000 }
+        const deepOpts: WarpLaunch = { ...opts, peer: undefined, fresh: true, scanMode: 'turbo', noize: deepNoize, timeoutMs: 30_000 }
         try {
           const deepTries = this.readyMethods(deepMethods).map(async (m) => {
             const up = await this.launchWarp(m, await freePort(), deepOpts)
@@ -3368,7 +3368,7 @@ export class Core extends EventEmitter {
               account,
               fresh: true,
               peer: undefined,
-              scanMode: 'fast',
+              scanMode: 'turbo',
               noize: deepNoize,
               timeoutMs: 30_000,
               halt
@@ -4772,6 +4772,34 @@ export class Core extends EventEmitter {
       }
       await this.cleanup()
       const msg = e instanceof Error ? e.message : String(e)
+      const isFirefoxSignIn = msg === FIREFOX_SIGN_IN || /sign in to firefox vpn/i.test(msg)
+      const isProtonSignIn = /sign in to proton vpn/i.test(msg)
+      if (isFirefoxSignIn || isProtonSignIn) {
+        this.log(msg, 'warn')
+        this.setStatus({ state: 'stopped' })
+        this.emitAlert(
+          isFirefoxSignIn
+            ? {
+                code: 'firefox_sign_in_required',
+                tone: 'info',
+                title: 'Sign in to Firefox VPN',
+                message: 'Please sign in to your Firefox VPN account before connecting. Open the Connections page to sign in.',
+                actions: [
+                  { id: 'open-free', label: 'Sign in to Firefox VPN', variant: 'primary' }
+                ]
+              }
+            : {
+                code: 'proton_sign_in_required',
+                tone: 'info',
+                title: 'Sign in to Proton VPN',
+                message: 'Please sign in to your Proton VPN account before connecting. Open the Connections page to sign in.',
+                actions: [
+                  { id: 'open-free', label: 'Sign in to Proton VPN', variant: 'primary' }
+                ]
+              }
+        )
+        return
+      }
       this.log(msg, 'error')
       this.setStatus({ state: 'stopped', error: msg })
       // Emit actionable SweetAlert diagnostics for the exact failure cause.

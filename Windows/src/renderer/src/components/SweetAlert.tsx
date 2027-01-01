@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
-import { Check, Copy, Globe, RefreshCw, ScrollText, Server, Shield, SlidersHorizontal, Wrench, X } from 'lucide-react'
+import { Check, Copy, Globe, LogIn, RefreshCw, ScrollText, Server, Shield, SlidersHorizontal, Wrench, X } from 'lucide-react'
 import type { DiagnosticAlert, DiagnosticAlertActionId, DiagnosticAlertTone } from '../../../shared/types'
 import { toast } from 'sonner'
 import { t, toLocalizedDigits } from '../i18n'
@@ -64,6 +64,8 @@ function ActionIcon({ id }: { id: DiagnosticAlertActionId }) {
       return <RefreshCw className={cls} />
     case 'switch-system-proxy':
       return <Shield className={cls} />
+    case 'open-free':
+      return <LogIn className={cls} />
     case 'open-warp-tools':
       return <Globe className={cls} />
     case 'open-servers':

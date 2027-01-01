@@ -787,4 +787,10 @@
     <string name="process_step_route">Preparing route &amp; relay</string>
     <string name="process_step_tunnel">Establishing encrypted tunnel</string>
     <string name="process_step_verify">Verifying connection &amp; exit</string>
+    <string name="alert_firefox_signin_title">Sign in to Firefox VPN</string>
+    <string name="alert_firefox_signin_body">Please sign in to your Firefox VPN account before connecting. Open the Connections page to sign in.</string>
+    <string name="alert_action_signin_firefox">Sign in to Firefox VPN</string>
+    <string name="alert_proton_signin_title">Sign in to Proton VPN</string>
+    <string name="alert_proton_signin_body">Please sign in to your Proton VPN account before connecting. Open the Connections page to sign in.</string>
+    <string name="alert_action_signin_proton">Sign in to Proton VPN</string>
 </resources>

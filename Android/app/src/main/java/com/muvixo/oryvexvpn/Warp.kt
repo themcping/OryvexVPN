@@ -94,7 +94,7 @@ object Warp {
 
     /** Ports that Cloudflare MASQUE (HTTP/2 & HTTP/3) accepts. Non-MASQUE UDP ports (e.g. 2408, 8742) are WireGuard-only. */
     private val MASQUE_PORTS = setOf(443, 894, 8443, 2053, 2083, 2087, 2096)
-    private val RTT_PATTERN = Regex("(?:rtt\s*=\s*|rtt\s+)([\d.]+)(ms|s)\b|\b(\d+)ms to cloudflare", RegexOption.IGNORE_CASE)
+    private val RTT_PATTERN = Regex("""(?:rtt\s*=\s*|rtt\s+)([\d.]+)(ms|s)\b|\b(\d+)ms to cloudflare""", RegexOption.IGNORE_CASE)
 
     /** Resolves a cached lane name (e.g. "WIREGUARD", "wg_c6", "H2_FRAGMENT") to its Warp.Method, if known. */
     fun methodForLane(lane: String?): Method? {

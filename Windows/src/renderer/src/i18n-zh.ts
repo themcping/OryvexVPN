@@ -1441,4 +1441,7 @@ export const zh: Record<string, string> = {
   'Connecting to 1VPN': '正在连接 1VPN',
   'Connecting to Psiphon': '正在连接 Psiphon',
   'Connecting to server': '正在连接服务器',
+  'Sign in to Proton VPN': '登录 Proton VPN',
+  'Please sign in to your Firefox VPN account before connecting. Open the Connections page to sign in.': '连接前请先登录您的 Firefox VPN 账号。请打开「连接」页面进行登录。',
+  'Please sign in to your Proton VPN account before connecting. Open the Connections page to sign in.': '连接前请先登录您的 Proton VPN 账号。请打开「连接」页面进行登录。',
 }

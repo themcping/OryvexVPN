@@ -511,11 +511,18 @@ class AppModel(context: Context) {
     private fun onVpnState() {
         val wasRunning = status == VpnState.Status.Running
         status = VpnState.status
-        vpnError = VpnState.error
         val err = VpnState.error
+        val classified = if (!err.isNullOrBlank()) {
+            DiagnosticClassifier.fromError(err, warpSelected, app.getString(R.string.fox_sign_in_first))
+        } else {
+            null
+        }
+        val isSignInPrompt = classified?.code == DiagnosticAlertCode.FirefoxSignInRequired ||
+            classified?.code == DiagnosticAlertCode.ProtonSignInRequired
+        vpnError = if (isSignInPrompt) null else err
         if (!err.isNullOrBlank() && err != lastAlertError) {
             lastAlertError = err
-            activeAlert = DiagnosticClassifier.fromError(err, warpSelected)
+            activeAlert = classified
         } else if (err == null) {
             lastAlertError = null
         }

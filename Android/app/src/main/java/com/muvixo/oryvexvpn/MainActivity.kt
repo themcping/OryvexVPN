@@ -341,6 +341,7 @@ private fun OryvexApp(model: AppModel, page: Screen, onPage: (Screen) -> Unit, o
         onAction = { act ->
             when (act) {
                 DiagnosticAlertActionId.RetryConnect -> onConnect()
+                DiagnosticAlertActionId.OpenFree -> onPage(Screen.Free)
                 DiagnosticAlertActionId.OpenWarpTools -> onPage(Screen.Free)
                 DiagnosticAlertActionId.OpenServers -> onPage(Screen.Servers)
                 DiagnosticAlertActionId.OpenSettings -> onPage(Screen.Settings)

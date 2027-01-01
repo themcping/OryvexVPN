@@ -1441,4 +1441,7 @@ export const ru: Record<string, string> = {
   'Connecting to 1VPN': 'Подключение к 1VPN',
   'Connecting to Psiphon': 'Подключение к Psiphon',
   'Connecting to server': 'Подключение к серверу',
+  'Sign in to Proton VPN': 'Войти в Proton VPN',
+  'Please sign in to your Firefox VPN account before connecting. Open the Connections page to sign in.': 'Пожалуйста, войдите в свой аккаунт Firefox VPN перед подключением. Откройте страницу «Подключения», чтобы войти.',
+  'Please sign in to your Proton VPN account before connecting. Open the Connections page to sign in.': 'Пожалуйста, войдите в свой аккаунт Proton VPN перед подключением. Откройте страницу «Подключения», чтобы войти.',
 }

@@ -1442,4 +1442,7 @@ export const fa: Record<string, string> = {
   'Connecting to 1VPN': 'در حال اتصال به 1VPN',
   'Connecting to Psiphon': 'در حال اتصال به Psiphon',
   'Connecting to server': 'در حال اتصال به سرور',
+  'Sign in to Proton VPN': 'ورود به Proton VPN',
+  'Please sign in to your Firefox VPN account before connecting. Open the Connections page to sign in.': 'لطفاً قبل از اتصال وارد حساب Firefox VPN خود شوید. برای ورود، صفحه اتصال‌ها را باز کنید.',
+  'Please sign in to your Proton VPN account before connecting. Open the Connections page to sign in.': 'لطفاً قبل از اتصال وارد حساب Proton VPN خود شوید. برای ورود، صفحه اتصال‌ها را باز کنید.',
 }

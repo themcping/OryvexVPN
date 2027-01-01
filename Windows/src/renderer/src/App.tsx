@@ -180,6 +180,10 @@ export function App() {
       await api.connect()
       return
     }
+    if (actionId === 'open-free') {
+      setPage('free')
+      return
+    }
     if (actionId === 'open-warp-tools') {
       setPage('tools')
       return

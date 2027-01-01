@@ -784,4 +784,10 @@
     <string name="process_step_route">正在准备路由与中继</string>
     <string name="process_step_tunnel">正在建立加密隧道</string>
     <string name="process_step_verify">正在验证实际连通性与出口</string>
+    <string name="alert_firefox_signin_title">登录 Firefox VPN</string>
+    <string name="alert_firefox_signin_body">连接前请先登录您的 Firefox VPN 账号。请打开「连接」页面进行登录。</string>
+    <string name="alert_action_signin_firefox">登录 Firefox VPN</string>
+    <string name="alert_proton_signin_title">登录 Proton VPN</string>
+    <string name="alert_proton_signin_body">连接前请先登录您的 Proton VPN 账号。请打开「连接」页面进行登录。</string>
+    <string name="alert_action_signin_proton">登录 Proton VPN</string>
 </resources>

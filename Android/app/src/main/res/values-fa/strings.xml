@@ -787,4 +787,10 @@
     <string name="process_step_route">آماده‌سازی مسیر و رله</string>
     <string name="process_step_tunnel">برقراری تونل رمزنگاری‌شده</string>
     <string name="process_step_verify">تأیید اتصال واقعی و خروجی</string>
+    <string name="alert_firefox_signin_title">ورود به Firefox VPN</string>
+    <string name="alert_firefox_signin_body">لطفاً قبل از اتصال وارد حساب Firefox VPN خود شوید. برای ورود، صفحه اتصال‌ها را باز کنید.</string>
+    <string name="alert_action_signin_firefox">ورود به Firefox VPN</string>
+    <string name="alert_proton_signin_title">ورود به Proton VPN</string>
+    <string name="alert_proton_signin_body">لطفاً قبل از اتصال وارد حساب Proton VPN خود شوید. برای ورود، صفحه اتصال‌ها را باز کنید.</string>
+    <string name="alert_action_signin_proton">ورود به Proton VPN</string>
 </resources>

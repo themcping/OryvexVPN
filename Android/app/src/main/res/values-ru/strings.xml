@@ -784,4 +784,10 @@
     <string name="process_step_route">Подготовка маршрута и ретранслятора</string>
     <string name="process_step_tunnel">Установка зашифрованного туннеля</string>
     <string name="process_step_verify">Проверка подключения и выхода</string>
+    <string name="alert_firefox_signin_title">Войти в Firefox VPN</string>
+    <string name="alert_firefox_signin_body">Пожалуйста, войдите в свой аккаунт Firefox VPN перед подключением. Откройте страницу «Подключения», чтобы войти.</string>
+    <string name="alert_action_signin_firefox">Войти в Firefox VPN</string>
+    <string name="alert_proton_signin_title">Войти в Proton VPN</string>
+    <string name="alert_proton_signin_body">Пожалуйста, войдите в свой аккаунт Proton VPN перед подключением. Откройте страницу «Подключения», чтобы войти.</string>
+    <string name="alert_action_signin_proton">Войти в Proton VPN</string>
 </resources>
