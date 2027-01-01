@@ -4,10 +4,10 @@
 
 <div align="center">
   <br />
-  <a href="https://github.com/TheMcPing/OryvexVPN/releases"><img src=".github/readme/badge-download.jpg" alt="دانلود آخرین نسخه" height="48" /></a>&nbsp;
-  <img src=".github/readme/badge-platforms.jpg" alt="پلتفرم‌ها: اندروید و ویندوز" height="48" />&nbsp;
-  <a href="LICENSE"><img src=".github/readme/badge-license.jpg" alt="لایسنس GPL-3.0" height="48" /></a>&nbsp;
-  <a href="https://t.me/oryvexprojects"><img src=".github/readme/badge-telegram.jpg" alt="تلگرام @oryvexprojects" height="48" /></a>
+  <a href="https://github.com/TheMcPing/OryvexVPN/releases"><img src=".github/readme/badge-download.png" alt="دانلود آخرین نسخه" height="44" /></a>&nbsp;&nbsp;
+  <a href="#دانلود"><img src=".github/readme/badge-platforms.png" alt="پلتفرم‌ها: اندروید و ویندوز" height="44" /></a>&nbsp;&nbsp;
+  <a href="LICENSE"><img src=".github/readme/badge-license.png" alt="لایسنس GPL-3.0" height="44" /></a>&nbsp;&nbsp;
+  <a href="https://t.me/oryvexprojects"><img src=".github/readme/badge-telegram.png" alt="تلگرام @oryvexprojects" height="44" /></a>
   <br /><br />
   <a href="README.md">English</a> · <b>فارسی (Persian)</b>
 </div>
