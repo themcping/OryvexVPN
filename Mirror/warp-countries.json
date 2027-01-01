@@ -1,0 +1,125 @@
+{
+  "updatedAt": "2026-12-30T23:34:41Z",
+  "source": "https://raw.githubusercontent.com/TheMcPing/OryvexVPN/main/Mirror/warp-countries.json",
+  "warpFullSpeed": [
+    {
+      "code": "DE",
+      "name": "Germany",
+      "nameFa": "آلمان"
+    },
+    {
+      "code": "NL",
+      "name": "Netherlands",
+      "nameFa": "هلند"
+    },
+    {
+      "code": "GB",
+      "name": "United Kingdom",
+      "nameFa": "بریتانیا"
+    },
+    {
+      "code": "FR",
+      "name": "France",
+      "nameFa": "فرانسه"
+    },
+    {
+      "code": "SE",
+      "name": "Sweden",
+      "nameFa": "سوئد"
+    },
+    {
+      "code": "FI",
+      "name": "Finland",
+      "nameFa": "فنلاند"
+    },
+    {
+      "code": "CH",
+      "name": "Switzerland",
+      "nameFa": "سوئیس"
+    },
+    {
+      "code": "AT",
+      "name": "Austria",
+      "nameFa": "اتریش"
+    },
+    {
+      "code": "PL",
+      "name": "Poland",
+      "nameFa": "لهستان"
+    },
+    {
+      "code": "US",
+      "name": "United States",
+      "nameFa": "ایالات متحده"
+    },
+    {
+      "code": "CA",
+      "name": "Canada",
+      "nameFa": "کانادا"
+    },
+    {
+      "code": "JP",
+      "name": "Japan",
+      "nameFa": "ژاپن"
+    },
+    {
+      "code": "SG",
+      "name": "Singapore",
+      "nameFa": "سنگاپور"
+    }
+  ],
+  "psiphonRegions": [
+    "AL",
+    "AT",
+    "AU",
+    "BE",
+    "BG",
+    "BR",
+    "CA",
+    "CH",
+    "CL",
+    "CO",
+    "CZ",
+    "DE",
+    "DK",
+    "EE",
+    "ES",
+    "FI",
+    "FR",
+    "GB",
+    "GR",
+    "HK",
+    "HR",
+    "HU",
+    "ID",
+    "IE",
+    "IL",
+    "IN",
+    "IT",
+    "JP",
+    "KR",
+    "LT",
+    "LV",
+    "MD",
+    "MX",
+    "MY",
+    "NL",
+    "NO",
+    "NZ",
+    "PE",
+    "PH",
+    "PL",
+    "PT",
+    "RO",
+    "RS",
+    "SE",
+    "SG",
+    "SK",
+    "TH",
+    "TR",
+    "TW",
+    "UA",
+    "US",
+    "ZA"
+  ]
+}

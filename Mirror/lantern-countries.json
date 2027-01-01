@@ -1,0 +1,69 @@
+{
+  "updatedAt": "2026-12-30T23:30:08Z",
+  "engine": "lantern",
+  "totalServers": 7,
+  "places": [
+    {
+      "code": "CA",
+      "country": "CA",
+      "name": "Toronto"
+    },
+    {
+      "code": "DE",
+      "country": "DE",
+      "name": "Frankfurt"
+    },
+    {
+      "code": "FR",
+      "country": "FR",
+      "name": "Marseille"
+    },
+    {
+      "code": "NL",
+      "country": "NL",
+      "name": "Amsterdam"
+    },
+    {
+      "code": "US",
+      "country": "US",
+      "name": "Phoenix"
+    }
+  ],
+  "countries": [
+    {
+      "code": "GERMANY",
+      "country": "GERMANY",
+      "name": "Frankfurt",
+      "countryName": "GERMANY",
+      "servers": 2
+    },
+    {
+      "code": "U.S.A.",
+      "country": "U.S.A.",
+      "name": "Phoenix",
+      "countryName": "U.S.A.",
+      "servers": 2
+    },
+    {
+      "code": "CANADA",
+      "country": "CANADA",
+      "name": "Toronto",
+      "countryName": "CANADA",
+      "servers": 1
+    },
+    {
+      "code": "FRANCE",
+      "country": "FRANCE",
+      "name": "Marseille",
+      "countryName": "FRANCE",
+      "servers": 1
+    },
+    {
+      "code": "NETHERLANDS",
+      "country": "NETHERLANDS",
+      "name": "Amsterdam",
+      "countryName": "NETHERLANDS",
+      "servers": 1
+    }
+  ]
+}

@@ -1,0 +1,74 @@
+# OryvexVPN — Pure-Source Repository .gitignore
+# Zero compiled binaries or downloaded bundles are ever committed to Git.
+# All cores, Tor bundles, WinTun, and GeoIP/GeoSite rules are built/downloaded in CI.
+
+# Compiled binaries & libraries
+*.exe
+*.dll
+*.so
+*.dylib
+*.aar
+*.apk
+*.aab
+*.msi
+*.bin
+*.pdb
+*.o
+*.a
+*.obj
+
+# Downloaded/generated runtime bundles & geo databases
+**/assets/tor/
+**/assets/licenses/
+**/jniLibs/
+**/geoip
+**/geoip6
+**/geoip*.dat
+**/geoip*.srs
+**/geosite*.dat
+**/geosite*.srs
+**/wintun.dll
+**/pt_config.json
+**/tor-expert-bundle*
+
+# Windows build outputs & downloaded runtime resources
+Windows/node_modules/
+Windows/out/
+Windows/dist/
+Windows/resources/core/
+Windows/resources/xray/
+Windows/resources/aether/
+Windows/resources/fox/
+Windows/resources/rules/
+Windows/resources/perapp/
+Windows/resources/hello/
+Windows/resources/free/
+Windows/resources/tor/
+Windows/resources/lantern/
+Windows/resources/proton/
+Windows/resources/ownways/
+Windows/resources/oryvex-pt/
+Windows/resources/oryvex-direct/
+Windows/native/setup/ui/fonts/
+
+# Android build outputs
+Android/.gradle/
+Android/build/
+Android/app/build/
+Android/app/libs/
+Android/local.properties
+*.jks
+*.keystore
+
+# CI / Mirror helper caches
+.mirror-bin/
+cores/
+.DS_Store
+Thumbs.db
+*.log
+*.tmp
+*.bak
+*~
+__pycache__/
+*.pyc
+.pytest_cache/

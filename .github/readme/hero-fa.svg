@@ -1,0 +1,33 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 320" width="1200" height="320" role="img" aria-label="OryvexVPN فیلترشکن هوشمند چندموتوره">
+  <defs>
+    <linearGradient id="bgFa" x1="100%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#090D16"/>
+      <stop offset="55%" stop-color="#0E172A"/>
+      <stop offset="100%" stop-color="#0B1324"/>
+    </linearGradient>
+    <linearGradient id="accentFa" x1="100%" y1="0%" x2="0%" y2="0%">
+      <stop offset="0%" stop-color="#3B82F6"/>
+      <stop offset="50%" stop-color="#06B6D4"/>
+      <stop offset="100%" stop-color="#22C55E"/>
+    </linearGradient>
+  </defs>
+  <rect width="1200" height="320" rx="22" fill="url(#bgFa)" stroke="#1E293B" stroke-width="1.5"/>
+  <rect x="1072" y="54" width="64" height="64" rx="16" fill="#1D4ED8"/>
+  <circle cx="1104" cy="86" r="18" fill="none" stroke="#FFFFFF" stroke-width="5.5" stroke-dasharray="84 26"/>
+  <circle cx="1116" cy="74" r="4.5" fill="#38BDF8"/>
+  <text x="1050" y="88" text-anchor="end" font-family="Vazirmatn, Tahoma, Segoe UI, sans-serif" font-size="40" font-weight="800" fill="#F8FAFC">OryvexVPN</text>
+  <text x="1050" y="118" text-anchor="end" direction="rtl" unicode-bidi="embed" font-family="Vazirmatn, Tahoma, Segoe UI, sans-serif" font-size="16" fill="#94A3B8">فیلترشکن چندموتوره، مقاوم و کراس‌پلتفرم برای اندروید و ویندوز</text>
+  <text x="1136" y="176" text-anchor="end" direction="rtl" unicode-bidi="embed" font-family="Vazirmatn, Tahoma, Segoe UI, sans-serif" font-size="22" font-weight="700" fill="#E2E8F0">موتور ۵روشه OryvexVPN Direct  •  تور موجی هوشمند  •  Xray و روش‌های رایگان</text>
+  <text x="1136" y="210" text-anchor="end" direction="rtl" unicode-bidi="embed" font-family="Vazirmatn, Tahoma, Segoe UI, sans-serif" font-size="15" fill="#94A3B8">کش هوشمند اندپوینت، تکه‌تکه‌سازی TLS روی WebTunnel، پشتیبانی از AMP Cache و هم‌ترازی کامل اندروید و ویندوز</text>
+  <g transform="translate(410,238)">
+    <rect x="0" y="0" width="166" height="34" rx="17" fill="#111C33" stroke="#A855F7" stroke-opacity="0.6"/>
+    <text x="83" y="22" text-anchor="middle" direction="rtl" font-family="Vazirmatn, Tahoma, sans-serif" font-size="13" font-weight="600" fill="#D8B4FE">موتور موجی Tor</text>
+    <rect x="180" y="0" width="186" height="34" rx="17" fill="#111C33" stroke="#22C55E" stroke-opacity="0.6"/>
+    <text x="273" y="22" text-anchor="middle" font-family="Vazirmatn, Tahoma, sans-serif" font-size="13" font-weight="600" fill="#86EFAC">OryvexVPN Direct</text>
+    <rect x="380" y="0" width="166" height="34" rx="17" fill="#111C33" stroke="#06B6D4" stroke-opacity="0.6"/>
+    <text x="463" y="22" text-anchor="middle" direction="rtl" font-family="Vazirmatn, Tahoma, sans-serif" font-size="13" font-weight="600" fill="#67E8F9">ویندوز Electron</text>
+    <rect x="560" y="0" width="166" height="34" rx="17" fill="#111C33" stroke="#2563EB" stroke-opacity="0.6"/>
+    <text x="643" y="22" text-anchor="middle" direction="rtl" font-family="Vazirmatn, Tahoma, sans-serif" font-size="13" font-weight="600" fill="#93C5FD">اندروید Compose</text>
+  </g>
+  <rect x="64" y="294" width="1072" height="4" rx="2" fill="url(#accentFa)" opacity="0.85"/>
+</svg>

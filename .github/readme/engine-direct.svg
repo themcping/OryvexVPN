@@ -1,0 +1,12 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 580 220" width="580" height="220" role="img" aria-label="OryvexVPN Direct (5-Method WARP)">
+  <rect width="580" height="220" rx="18" fill="#0D1424" stroke="#1E293B" stroke-width="1.5"/>
+  <rect x="0" y="0" width="6" height="220" rx="3" fill="#3B82F6"/>
+  <rect x="36" y="24" width="136" height="26" rx="13" fill="#3B82F6" fill-opacity="0.16" stroke="#3B82F6" stroke-opacity="0.45"/>
+  <text x="104" y="41" text-anchor="middle" font-family="Inter, Segoe UI, system-ui, sans-serif" font-size="12" font-weight="700" fill="#3B82F6">5-LANE RACE</text>
+  <text x="36" y="80" font-family="Inter, Segoe UI, system-ui, sans-serif" font-size="24" font-weight="800" fill="#F8FAFC">OryvexVPN Direct (5-Method WARP)</text>
+  <text x="36" y="102" font-family="Inter, Segoe UI, system-ui, sans-serif" font-size="13.5" fill="#94A3B8">Concurrent 5-lane race with per-ISP EndpointCacheStore</text>
+  <text x="36" y="128" font-family="Inter, Segoe UI, system-ui, sans-serif" font-size="13.5" fill="#CBD5E1">•  H2V4 &amp; H2V6: MASQUE over HTTP/2 + SNI rotation &amp; TLS fragment</text>
+  <text x="36" y="152" font-family="Inter, Segoe UI, system-ui, sans-serif" font-size="13.5" fill="#CBD5E1">•  H3 / H3Scout: QUIC HTTP/3 with STUN opener for low latency</text>
+  <text x="36" y="176" font-family="Inter, Segoe UI, system-ui, sans-serif" font-size="13.5" fill="#CBD5E1">•  XHope: 5-prefix NAT64 IPv6 relay with shared H2/H3 carrier</text>
+  <text x="36" y="200" font-family="Inter, Segoe UI, system-ui, sans-serif" font-size="13.5" fill="#CBD5E1">•  WireGuard C6: Direct UDP with stun-c0 anti-DPI noise profile</text>
+</svg>

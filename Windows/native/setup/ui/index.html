@@ -1,0 +1,708 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>OryvexVPN Setup</title>
+<style>
+@font-face { font-family: 'Geist'; src: url('{{GEIST}}') format('woff2'); font-weight: 100 900; font-style: normal; font-display: block; }
+@font-face { font-family: 'GeistMono'; src: url('{{GEIST_MONO}}') format('woff2'); font-weight: 100 900; font-style: normal; font-display: block; }
+@font-face { font-family: 'Vazirmatn'; src: url('{{VAZIR_REGULAR}}') format('woff2'); font-weight: 400; font-style: normal; font-display: block; }
+@font-face { font-family: 'Vazirmatn'; src: url('{{VAZIR_MEDIUM}}') format('woff2'); font-weight: 500; font-style: normal; font-display: block; }
+@font-face { font-family: 'Vazirmatn'; src: url('{{VAZIR_SEMIBOLD}}') format('woff2'); font-weight: 600; font-style: normal; font-display: block; }
+@font-face { font-family: 'Vazirmatn'; src: url('{{VAZIR_BOLD}}') format('woff2'); font-weight: 700; font-style: normal; font-display: block; }
+
+:root {
+  --bg: #080C15;
+  --surface: #0F1726;
+  --surface-2: #162136;
+  --border: #1E293B;
+  --border-hi: #2B3B54;
+  --fg: #F1F5F9;
+  --muted: #94A3B8;
+  --primary: #2563EB;
+  --primary-hi: #60A5FA;
+  --primary-hover: #1D4ED8;
+  --primary-soft: rgba(37, 99, 235, 0.14);
+  --primary-border: rgba(37, 99, 235, 0.45);
+  --success: #10B981;
+  --success-hi: #34D399;
+  --danger: #EF4444;
+}
+
+* { box-sizing: border-box; margin: 0; padding: 0; }
+html, body { height: 100%; overflow: hidden; background: var(--bg); color: var(--fg); }
+body {
+  font-family: 'Geist', 'Vazirmatn', 'Segoe UI Variable', 'Segoe UI', system-ui, sans-serif;
+  font-size: 13.5px;
+  line-height: 1.5;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+  text-rendering: optimizeLegibility;
+  font-feature-settings: "cv02", "cv03", "cv04", "cv11";
+  user-select: none;
+  display: flex;
+  flex-direction: column;
+  background: radial-gradient(480px circle at 50% -60px, var(--primary-soft), transparent 70%), var(--bg);
+}
+html[lang='fa'] body,
+html[lang='fa'] .tb-ver,
+html[lang='fa'] .prog-top b {
+  font-family: 'Vazirmatn', 'Geist', 'Segoe UI', sans-serif;
+  font-feature-settings: normal;
+}
+
+/* Title Bar */
+.titlebar {
+  height: 52px; flex: none; display: flex; align-items: center; gap: 10px;
+  padding: 0 14px 0 16px; border-bottom: 1px solid var(--border);
+  background: rgba(8, 12, 21, 0.96);
+}
+.tb-brand {
+  display: flex; align-items: center; gap: 9px; font-weight: 700; font-size: 14px;
+  letter-spacing: -0.015em; white-space: nowrap; flex-shrink: 0;
+}
+.tb-brand .mini-logo {
+  width: 28px; height: 28px; border-radius: 8px; background: var(--primary);
+  display: grid; place-items: center; flex: none;
+  transition: background 200ms ease;
+}
+.tb-brand .mini-logo svg { width: 17px; height: 17px; }
+.tb-ver {
+  font-family: 'GeistMono', ui-monospace, Consolas, monospace;
+  font-variant-numeric: tabular-nums;
+  font-size: 11px; font-weight: 600; color: var(--muted);
+  background: var(--surface); border: 1px solid var(--border);
+  padding: 3px 9px; border-radius: 7px;
+  white-space: nowrap; flex-shrink: 0; direction: ltr;
+}
+.drag { flex: 1; min-width: 12px; align-self: stretch; }
+
+.swatches {
+  display: flex; align-items: center; gap: 6px; padding: 4px 7px;
+  border-radius: 999px; background: var(--surface); border: 1px solid var(--border);
+  flex-shrink: 0;
+}
+.swatch {
+  width: 14px; height: 14px; border-radius: 50%; border: 1.5px solid rgba(255,255,255,0.22);
+  cursor: pointer; transition: transform 160ms cubic-bezier(0.22, 1, 0.36, 1), border-color 160ms ease;
+}
+.swatch:hover { transform: scale(1.16); }
+.swatch.active { border-color: #FFFFFF; transform: scale(1.12); box-shadow: 0 0 0 2px rgba(255,255,255,0.16); }
+
+.lang-btn {
+  border: 1px solid var(--border); background: var(--surface); color: var(--fg);
+  border-radius: 8px; padding: 5px 11px; font: inherit; font-size: 11.5px; font-weight: 600;
+  cursor: pointer; white-space: nowrap; flex-shrink: 0;
+  transition: background 150ms ease, border-color 150ms ease, transform 120ms ease;
+}
+.lang-btn:hover { border-color: var(--primary); background: var(--surface-2); }
+.lang-btn:active { transform: scale(0.96); }
+
+.win-controls { display: flex; align-items: center; gap: 4px; flex-shrink: 0; }
+.win-btn {
+  width: 30px; height: 28px; display: grid; place-items: center; border: 0; border-radius: 7px;
+  background: transparent; color: var(--muted); cursor: pointer; flex-shrink: 0;
+  transition: background 140ms ease, color 140ms ease;
+}
+.win-btn:hover { background: var(--surface-2); color: var(--fg); }
+.win-btn.close:hover { background: #DC2626; color: #FFFFFF; }
+.win-btn svg { width: 14px; height: 14px; }
+
+/* Main Layout */
+main {
+  flex: 1; min-height: 0; display: flex; flex-direction: column;
+  padding: 20px 24px 18px;
+}
+.view {
+  display: flex; flex-direction: column; flex: 1; min-height: 0;
+  animation: viewEnter 260ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+[hidden] { display: none !important; }
+
+/* Stepper Bar */
+.stepper {
+  display: flex; align-items: center; gap: 10px; margin-bottom: 16px;
+}
+.step-chip {
+  flex: 1; min-width: 0; display: flex; align-items: center; gap: 8px;
+  padding: 7px 11px; border-radius: 11px; font-size: 12px; font-weight: 600;
+  background: var(--surface); border: 1px solid var(--border); color: var(--muted);
+  transition: border-color 220ms ease, background 220ms ease, color 220ms ease;
+}
+.step-chip span:last-child { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.step-chip .num {
+  width: 20px; height: 20px; border-radius: 6px; display: grid; place-items: center;
+  font-size: 11px; font-weight: 700; font-variant-numeric: tabular-nums;
+  background: var(--surface-2); color: var(--muted); flex: none;
+  transition: background 220ms ease, color 220ms ease;
+}
+.step-chip .num svg { width: 12px; height: 12px; }
+.step-chip.active { border-color: var(--primary); background: var(--primary-soft); color: var(--fg); }
+.step-chip.active .num { background: var(--primary); color: #FFFFFF; }
+.step-chip.done { border-color: rgba(16, 185, 129, 0.45); color: var(--success-hi); }
+.step-chip.done .num { background: var(--success); color: #FFFFFF; animation: popIn 280ms cubic-bezier(0.34, 1.56, 0.64, 1); }
+
+/* Hero Panel */
+.hero-panel {
+  display: flex; align-items: center; gap: 16px;
+  padding: 16px 18px; border-radius: 16px;
+  background: var(--surface); border: 1px solid var(--border);
+}
+.logo-box {
+  position: relative; width: 56px; height: 56px; flex: none; border-radius: 16px;
+  display: grid; place-items: center; background: var(--primary);
+  box-shadow: 0 8px 20px rgba(0, 0, 0, 0.28);
+  transition: background 200ms ease;
+}
+.logo-box svg.ox-mark { width: 32px; height: 32px; position: relative; z-index: 2; }
+/* Clean concentric circular orbital ring while installing (never a rotating square!) */
+.logo-box.installing {
+  width: 60px; height: 60px; border-radius: 50%;
+  background: var(--primary-soft);
+  border: 1px solid var(--primary-border);
+  box-shadow: none;
+}
+.logo-box.installing .logo-inner {
+  width: 46px; height: 46px; border-radius: 50%;
+  background: var(--primary); display: grid; place-items: center;
+  position: relative; z-index: 2;
+}
+.logo-box.installing svg.ox-mark { width: 26px; height: 26px; animation: breathe 2.2s ease-in-out infinite; }
+.logo-box.installing svg.orbit-ring {
+  position: absolute; inset: -3px; width: calc(100% + 6px); height: calc(100% + 6px);
+  z-index: 1; pointer-events: none;
+  animation: spin 1.15s linear infinite;
+}
+.hero-copy { flex: 1; min-width: 0; overflow-wrap: break-word; }
+.hero-copy h1 { font-size: 18px; font-weight: 700; line-height: 1.28; letter-spacing: -0.015em; }
+.hero-copy .sub { color: var(--muted); font-size: 12.5px; margin-top: 4px; line-height: 1.5; }
+.badges { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 10px; }
+.badge {
+  font-size: 10.5px; font-weight: 600; padding: 3px 9px; border-radius: 6px;
+  background: var(--surface-2); border: 1px solid var(--border-hi); color: var(--primary-hi);
+  transition: color 200ms ease, border-color 200ms ease;
+}
+
+/* Settings Card */
+.card {
+  margin-top: 14px; background: var(--surface); border: 1px solid var(--border);
+  border-radius: 16px; overflow: hidden;
+}
+.row {
+  display: flex; align-items: center; gap: 12px; padding: 12px 15px;
+  border-bottom: 1px solid var(--border); transition: background 140ms ease;
+}
+.row:last-child { border-bottom: 0; }
+label.row { cursor: pointer; }
+label.row:hover { background: var(--surface-2); }
+.row-ico {
+  width: 36px; height: 36px; flex: none; border-radius: 10px; display: grid; place-items: center;
+  background: var(--surface-2); border: 1px solid var(--border-hi); color: var(--primary-hi);
+  transition: color 200ms ease, border-color 200ms ease;
+}
+.row-ico svg { width: 17px; height: 17px; }
+.row-body { flex: 1; min-width: 0; }
+.row-title { font-size: 13px; font-weight: 600; display: flex; align-items: center; flex-wrap: wrap; gap: 6px; }
+.row-hint { font-size: 11.5px; color: var(--muted); margin-top: 2px; line-height: 1.4; }
+.path {
+  font-family: 'GeistMono', ui-monospace, 'Cascadia Mono', Consolas, monospace;
+  font-size: 11px; direction: ltr; text-align: start;
+  overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+}
+html[lang='fa'] .path { text-align: end; }
+.rec-tag {
+  font-size: 10px; padding: 1px 7px; border-radius: 5px; font-weight: 600;
+  color: var(--primary-hi); background: var(--primary-soft); border: 1px solid var(--primary-border);
+}
+
+/* Toggle Switch */
+.switch { position: relative; width: 42px; height: 23px; flex: none; }
+.switch input { position: absolute; opacity: 0; inset: 0; cursor: pointer; }
+.switch span {
+  position: absolute; inset: 0; border-radius: 999px;
+  background: var(--surface-2); border: 1px solid var(--border-hi);
+  transition: background 180ms ease, border-color 180ms ease;
+}
+.switch span::after {
+  content: ''; position: absolute; top: 2px; inset-inline-start: 2px;
+  width: 17px; height: 17px; border-radius: 50%; background: var(--muted);
+  transition: transform 200ms cubic-bezier(0.34, 1.56, 0.64, 1), background 180ms ease;
+}
+.switch input:checked + span { background: var(--primary); border-color: var(--primary); }
+.switch input:checked + span::after { background: #FFFFFF; transform: translateX(19px); }
+html[lang='fa'] .switch input:checked + span::after { transform: translateX(-19px); }
+
+/* Buttons */
+.btn {
+  font: inherit; font-weight: 600; border: 0; border-radius: 11px; height: 44px; padding: 0 18px;
+  cursor: pointer; display: inline-flex; align-items: center; justify-content: center; gap: 8px;
+  transition: background 150ms ease, border-color 150ms ease, transform 120ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+.btn:active { transform: scale(0.975); }
+.btn-primary { color: #FFFFFF; background: var(--primary); }
+.btn-primary:hover { background: var(--primary-hover); }
+.btn-ghost { color: var(--fg); background: var(--surface-2); border: 1px solid var(--border-hi); }
+.btn-ghost:hover { border-color: var(--primary); }
+.btn-sm { height: 30px; font-size: 11.5px; padding: 0 12px; border-radius: 8px; flex-shrink: 0; }
+.actions { margin-top: auto; display: flex; flex-direction: column; gap: 9px; padding-top: 14px; }
+.actions .btn { width: 100%; }
+.credit { text-align: center; font-size: 11px; color: var(--muted); }
+
+/* Progress Screen */
+.prog-wrap {
+  margin-top: 14px; background: var(--surface); border: 1px solid var(--border);
+  border-radius: 16px; padding: 18px; flex: 1; display: flex; flex-direction: column;
+}
+.prog-top { display: flex; justify-content: space-between; align-items: center; gap: 12px; margin-bottom: 12px; }
+.prog-top span { font-size: 13.5px; font-weight: 600; color: var(--fg); min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.prog-top b {
+  font-family: 'GeistMono', ui-monospace, Consolas, monospace;
+  font-variant-numeric: tabular-nums;
+  font-size: 12.5px; font-weight: 700; color: var(--primary-hi);
+  background: var(--primary-soft); border: 1px solid var(--primary-border);
+  padding: 3px 10px; border-radius: 8px; white-space: nowrap; flex-shrink: 0;
+}
+.bar {
+  position: relative; height: 10px; border-radius: 999px;
+  background: var(--surface-2); overflow: hidden; border: 1px solid var(--border);
+}
+.fill {
+  position: relative; height: 100%; width: 0; border-radius: 999px;
+  background: linear-gradient(90deg, var(--primary), var(--primary-hi));
+  transition: width 320ms cubic-bezier(0.22, 1, 0.36, 1);
+  overflow: hidden;
+}
+.fill::after {
+  content: ''; position: absolute; inset: 0;
+  background: linear-gradient(90deg, transparent 0%, rgba(255,255,255,0.34) 50%, transparent 100%);
+  transform: translateX(-100%);
+  animation: shimmer 1.6s ease-in-out infinite;
+}
+.steps { margin-top: 16px; display: flex; flex-direction: column; gap: 10px; }
+.steps li {
+  list-style: none; display: flex; align-items: center; gap: 11px;
+  font-size: 13px; color: var(--muted); padding: 10px 13px;
+  border-radius: 11px; background: var(--bg); border: 1px solid var(--border);
+  transition: border-color 220ms ease, background 220ms ease, color 220ms ease;
+}
+.steps li .dot {
+  width: 23px; height: 23px; border-radius: 7px; border: 1.5px solid var(--border-hi);
+  background: var(--surface); display: grid; place-items: center; flex: none;
+  color: var(--muted); transition: all 220ms ease;
+}
+.steps li .dot svg { width: 13px; height: 13px; }
+.steps li .dot .pending-pip { width: 5px; height: 5px; border-radius: 50%; background: var(--muted); opacity: 0.55; }
+.steps li.active {
+  color: var(--fg); font-weight: 600;
+  border-color: var(--primary); background: var(--primary-soft);
+}
+.steps li.active .dot {
+  border-color: var(--primary); background: var(--primary); color: #FFFFFF;
+}
+.steps li.active .dot svg.spin-ico { animation: spin 0.85s linear infinite; }
+.steps li.done { color: var(--fg); border-color: rgba(16, 185, 129, 0.42); }
+.steps li.done .dot {
+  border-color: var(--success); background: var(--success); color: #FFFFFF;
+  animation: popIn 280ms cubic-bezier(0.34, 1.56, 0.64, 1);
+}
+
+/* Result View */
+.result-box { margin: auto 0; display: flex; flex-direction: column; align-items: center; text-align: center; padding: 16px; }
+.done-mark {
+  width: 72px; height: 72px; border-radius: 22px; display: grid; place-items: center;
+  background: rgba(16, 185, 129, 0.14); border: 1.5px solid rgba(16, 185, 129, 0.48); color: var(--success-hi);
+  margin-bottom: 16px;
+  animation: popIn 400ms cubic-bezier(0.34, 1.56, 0.64, 1);
+}
+.done-mark.error-mark { background: rgba(239, 68, 68, 0.14); border-color: rgba(239, 68, 68, 0.48); color: var(--danger); }
+.done-mark svg { width: 34px; height: 34px; }
+.errtext {
+  margin-top: 12px; width: 100%; font-family: 'GeistMono', ui-monospace, Consolas, monospace;
+  font-size: 11px; color: var(--muted); background: var(--surface);
+  border: 1px solid var(--border); border-radius: 10px; padding: 10px 12px; max-height: 120px;
+  overflow: auto; direction: ltr; text-align: left; white-space: pre-wrap; user-select: text;
+}
+
+@keyframes viewEnter { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: none; } }
+@keyframes spin { from { transform: rotate(0deg); } to { transform: rotate(360deg); } }
+@keyframes shimmer { 0% { transform: translateX(-100%); } 100% { transform: translateX(220%); } }
+@keyframes popIn { 0% { opacity: 0; transform: scale(0.72); } 100% { opacity: 1; transform: scale(1); } }
+@keyframes breathe { 0%, 100% { transform: scale(1); } 50% { transform: scale(1.06); } }
+</style>
+</head>
+<body>
+
+<header class="titlebar">
+  <div class="tb-brand">
+    <span class="mini-logo">
+      <svg viewBox="0 0 512 512" fill="none">
+        <path d="M361.93,263.82 A118,118 0 1,1 248.18,150.07" stroke="#FFFFFF" stroke-width="76" stroke-linecap="round"/>
+        <circle cx="368.45" cy="143.55" r="46" fill="#FFFFFF"/>
+      </svg>
+    </span>
+    <span>OryvexVPN</span>
+    <span class="tb-ver" id="version">v1.0.0</span>
+  </div>
+  <div class="drag" id="drag"></div>
+  <div class="swatches" id="swatches" title="Theme">
+    <button class="swatch active" data-t="royal_blue" style="background:#2563EB"></button>
+    <button class="swatch" data-t="emerald" style="background:#10B981"></button>
+    <button class="swatch" data-t="cyan" style="background:#06B6D4"></button>
+    <button class="swatch" data-t="violet" style="background:#8B5CF6"></button>
+  </div>
+  <button class="lang-btn" id="lang"></button>
+  <div class="win-controls">
+    <button class="win-btn" id="min" aria-label="Minimize"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M5 12h14"/></svg></button>
+    <button class="win-btn close" id="close" aria-label="Close"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M18 6 6 18M6 6l12 12"/></svg></button>
+  </div>
+</header>
+
+<main>
+  <!-- Step 1: Configure -->
+  <section class="view" id="choose">
+    <div class="stepper">
+      <div class="step-chip active"><span class="num" data-n="1">1</span><span data-t="stepConfig"></span></div>
+      <div class="step-chip"><span class="num" data-n="2">2</span><span data-t="stepInstall"></span></div>
+      <div class="step-chip"><span class="num" data-n="3">3</span><span data-t="stepReady"></span></div>
+    </div>
+
+    <div class="hero-panel">
+      <div class="logo-box">
+        <svg class="ox-mark" viewBox="0 0 512 512" fill="none">
+          <path d="M361.93,263.82 A118,118 0 1,1 248.18,150.07" stroke="#FFFFFF" stroke-width="76" stroke-linecap="round"/>
+          <circle cx="368.45" cy="143.55" r="46" fill="#FFFFFF"/>
+        </svg>
+      </div>
+      <div class="hero-copy">
+        <h1 data-t="title"></h1>
+        <p class="sub" data-t="subtitle"></p>
+        <div class="badges">
+          <span class="badge" data-t="pillMirror"></span>
+          <span class="badge" data-t="pillScanner"></span>
+          <span class="badge" data-t="pillThemes"></span>
+        </div>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="row">
+        <div class="row-ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m6 14 1.45-2.9A2 2 0 0 1 9.24 10H20a2 2 0 0 1 1.94 2.5l-1.55 6a2 2 0 0 1-1.94 1.5H4a2 2 0 0 1-2-2V5c0-1.1.9-2 2-2h3.93a2 2 0 0 1 1.66.9l.82 1.2a2 2 0 0 0 1.66.9H18a2 2 0 0 1 2 2v2"/></svg></div>
+        <div class="row-body"><div class="row-title" data-t="where"></div><div class="row-hint path" id="path"></div></div>
+        <button class="btn btn-ghost btn-sm" id="change" data-t="change"></button>
+      </div>
+      <label class="row" id="driverRow">
+        <div class="row-ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M16 3h5v5"/><path d="M8 3H3v5"/><path d="M12 22v-8.3a4 4 0 0 0-1.172-2.872L3 3"/><path d="m15 9 6-6"/></svg></div>
+        <div class="row-body">
+          <div class="row-title"><span data-t="driver"></span><span class="rec-tag" data-t="recommended"></span></div>
+          <div class="row-hint" data-t="driverHint"></div>
+        </div>
+        <span class="switch"><input type="checkbox" id="driver" checked><span></span></span>
+      </label>
+      <label class="row">
+        <div class="row-ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect width="20" height="14" x="2" y="3" rx="2"/><path d="M8 21h8"/><path d="M12 17v4"/></svg></div>
+        <div class="row-body"><div class="row-title" data-t="shortcut"></div></div>
+        <span class="switch"><input type="checkbox" id="shortcut" checked><span></span></span>
+      </label>
+    </div>
+
+    <div class="actions">
+      <button class="btn btn-primary" id="install">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 15V3"/><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><path d="m7 10 5 5 5-5"/></svg>
+        <span id="installText"></span>
+      </button>
+      <p class="credit" data-t="credit"></p>
+    </div>
+  </section>
+
+  <!-- Step 2: Installing -->
+  <section class="view" id="working" hidden>
+    <div class="stepper">
+      <div class="step-chip done"><span class="num"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6 9 17l-5-5"/></svg></span><span data-t="stepConfig"></span></div>
+      <div class="step-chip active"><span class="num" data-n="2">2</span><span data-t="stepInstall"></span></div>
+      <div class="step-chip"><span class="num" data-n="3">3</span><span data-t="stepReady"></span></div>
+    </div>
+
+    <div class="hero-panel">
+      <div class="logo-box installing">
+        <svg class="orbit-ring" viewBox="0 0 66 66" fill="none" aria-hidden="true">
+          <circle cx="33" cy="33" r="30.5" stroke="var(--primary-hi)" stroke-width="2.4" stroke-linecap="round" stroke-dasharray="56 140"/>
+        </svg>
+        <div class="logo-inner">
+          <svg class="ox-mark" viewBox="0 0 512 512" fill="none">
+            <path d="M361.93,263.82 A118,118 0 1,1 248.18,150.07" stroke="#FFFFFF" stroke-width="76" stroke-linecap="round"/>
+            <circle cx="368.45" cy="143.55" r="46" fill="#FFFFFF"/>
+          </svg>
+        </div>
+      </div>
+      <div class="hero-copy">
+        <h1 data-t="installing"></h1>
+        <p class="sub" data-t="installingHint"></p>
+      </div>
+    </div>
+
+    <div class="prog-wrap">
+      <div class="prog-top"><span id="stepText"></span><b id="percent">0%</b></div>
+      <div class="bar"><div class="fill" id="fill"></div></div>
+      <ul class="steps" id="steps"></ul>
+    </div>
+  </section>
+
+  <!-- Step 3: Done / Error -->
+  <section class="view" id="finished" hidden>
+    <div class="stepper">
+      <div class="step-chip done"><span class="num"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6 9 17l-5-5"/></svg></span><span data-t="stepConfig"></span></div>
+      <div class="step-chip done"><span class="num"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6 9 17l-5-5"/></svg></span><span data-t="stepInstall"></span></div>
+      <div class="step-chip active"><span class="num" data-n="3">3</span><span data-t="stepReady"></span></div>
+    </div>
+
+    <div class="result-box">
+      <div class="done-mark" id="mark"></div>
+      <h1 id="doneTitle" style="font-size:20px;font-weight:700;letter-spacing:-0.015em"></h1>
+      <p class="sub" id="doneText" style="margin-top:6px;max-width:40ch;color:var(--muted)"></p>
+      <pre class="errtext" id="errText" hidden></pre>
+    </div>
+
+    <div class="actions">
+      <button class="btn btn-primary" id="open"><span id="openText"></span></button>
+      <button class="btn btn-ghost" id="done" data-t="close"></button>
+      <p class="credit" data-t="credit"></p>
+    </div>
+  </section>
+</main>
+
+<script>
+const THEMES = {
+  royal_blue: { primary: '#2563EB', hi: '#60A5FA', hover: '#1D4ED8', soft: 'rgba(37,99,235,0.14)', border: 'rgba(37,99,235,0.45)' },
+  emerald:    { primary: '#10B981', hi: '#34D399', hover: '#059669', soft: 'rgba(16,185,129,0.14)', border: 'rgba(16,185,129,0.45)' },
+  cyan:       { primary: '#06B6D4', hi: '#22D3EE', hover: '#0891B2', soft: 'rgba(6,182,212,0.14)', border: 'rgba(6,182,212,0.45)' },
+  violet:     { primary: '#8B5CF6', hi: '#A78BFA', hover: '#7C3AED', soft: 'rgba(139,92,246,0.14)', border: 'rgba(139,92,246,0.45)' }
+}
+
+const LANGS = ['fa', 'en', 'ru', 'zh']
+const FA_DIGITS = ['۰','۱','۲','۳','۴','۵','۶','۷','۸','۹']
+const locNum = (v) => lang === 'fa' ? String(v).replace(/[0-9]/g, (d) => FA_DIGITS[d.charCodeAt(0) - 48]) : String(v)
+
+const T = {
+  en: {
+    langName: 'English',
+    stepConfig: 'Options', stepInstall: 'Install', stepReady: 'Ready',
+    title: 'Install OryvexVPN', update: 'Update OryvexVPN',
+    subtitle: 'Modern multi-protocol VPN with live Mirror sync & split tunneling.',
+    pillMirror: 'Auto Mirror', pillScanner: 'Endpoint Scanner', pillThemes: 'Custom Themes',
+    where: 'Install folder', change: 'Change', driver: 'Per-App Split-Tunnel Driver', recommended: 'Recommended',
+    driverHint: 'Route only chosen apps through VPN without interrupting games.',
+    driverInstalled: 'Already installed on this PC', shortcut: 'Create Desktop shortcut',
+    install: 'Install OryvexVPN', updateTo: 'Update to',
+    credit: 'Created by Muvixo · All Rights Reserved · TheMcPing/OryvexVPN',
+    installing: 'Installing OryvexVPN', updating: 'Updating OryvexVPN', installingHint: 'Copying core engines and configuring components…',
+    sFiles: 'Copying OryvexVPN files', sDriver: 'Installing Per-App driver', sShortcut: 'Creating shortcuts', sDone: 'Complete',
+    doneTitle: 'OryvexVPN is ready', doneText: 'Launch OryvexVPN and connect with one click.',
+    updatedText: 'Updated cleanly — your servers, themes, and settings are kept.',
+    open: 'Launch OryvexVPN', close: 'Close', failTitle: 'Installation failed', retry: 'Try again',
+    driverSkipped: 'OryvexVPN is installed. You can install the Per-App driver later from Apps.'
+  },
+  fa: {
+    langName: 'فارسی',
+    stepConfig: 'تنظیمات', stepInstall: 'نصب', stepReady: 'آماده',
+    title: 'نصب اوریوکس وی‌پی‌ان', update: 'به‌روزرسانی اوریوکس وی‌پی‌ان',
+    subtitle: 'فیلترشکن چندپروتکله مدرن با همگام‌سازی خودکار Mirror و تونل برنامه‌محور.',
+    pillMirror: 'سینک خودکار Mirror', pillScanner: 'اسکنر اندپوینت', pillThemes: 'تم‌های اختصاصی',
+    where: 'مسیر نصب', change: 'تغییر', driver: 'درایور برنامه‌محور (Split-Tunnel)', recommended: 'پیشنهادی',
+    driverHint: 'فقط برنامه‌های انتخابی از VPN عبور می‌کنند بدون قطع شدن بازی‌ها.',
+    driverInstalled: 'از قبل روی سیستم نصب شده است', shortcut: 'ایجاد میانبر روی دسکتاپ',
+    install: 'نصب OryvexVPN', updateTo: 'به‌روزرسانی به نسخه',
+    credit: 'ساخته‌شده توسط Muvixo · تمامی حقوق محفوظ است · TheMcPing/OryvexVPN',
+    installing: 'در حال نصب OryvexVPN', updating: 'در حال به‌روزرسانی OryvexVPN', installingHint: 'در حال کپی هسته‌ها و آماده‌سازی اجزای برنامه…',
+    sFiles: 'کپی کردن فایل‌های OryvexVPN', sDriver: 'نصب درایور برنامه‌محور', sShortcut: 'ایجاد میانبرها', sDone: 'نصب کامل شد',
+    doneTitle: 'OryvexVPN آماده استفاده است', doneText: 'برنامه را اجرا کنید و با یک کلیک متصل شوید.',
+    updatedText: 'نسخه جدید نصب شد؛ سرورها، تم‌ها و تنظیمات شما حفظ شده‌اند.',
+    open: 'اجرای OryvexVPN', close: 'بستن', failTitle: 'نصب با خطا مواجه شد', retry: 'تلاش مجدد',
+    driverSkipped: 'OryvexVPN نصب شد. درایور برنامه‌محور را می‌توانید بعداً از بخش برنامه‌ها نصب کنید.'
+  },
+  ru: {
+    langName: 'Русский',
+    stepConfig: 'Параметры', stepInstall: 'Установка', stepReady: 'Готово',
+    title: 'Установка OryvexVPN', update: 'Обновление OryvexVPN',
+    subtitle: 'Современный мультипротокольный VPN с автосинхронизацией Mirror.',
+    pillMirror: 'Авто Mirror', pillScanner: 'Сканер IP', pillThemes: 'Темы',
+    where: 'Папка установки', change: 'Изменить', driver: 'Драйвер раздельного туннелирования', recommended: 'Рекомендуется',
+    driverHint: 'Направляет через VPN только выбранные приложения.',
+    driverInstalled: 'Уже установлен на этом ПК', shortcut: 'Создать ярлык на рабочем столе',
+    install: 'Установить OryvexVPN', updateTo: 'Обновить до',
+    credit: 'Создано Muvixo · Все права защищены · TheMcPing/OryvexVPN',
+    installing: 'Установка OryvexVPN', updating: 'Обновление OryvexVPN', installingHint: 'Копирование ядер и настройка компонентов…',
+    sFiles: 'Копирование файлов OryvexVPN', sDriver: 'Установка драйвера', sShortcut: 'Создание ярлыков', sDone: 'Готово',
+    doneTitle: 'OryvexVPN готов к работе', doneText: 'Запустите OryvexVPN и подключитесь в один клик.',
+    updatedText: 'Обновление завершено — серверы, темы и настройки сохранены.',
+    open: 'Запустить OryvexVPN', close: 'Закрыть', failTitle: 'Ошибка установки', retry: 'Повторить',
+    driverSkipped: 'OryvexVPN установлен. Драйвер можно установить позже в разделе Приложения.'
+  },
+  zh: {
+    langName: '简体中文',
+    stepConfig: '选项', stepInstall: '安装', stepReady: '完成',
+    title: '安装 OryvexVPN', update: '更新 OryvexVPN',
+    subtitle: '新一代多协议 VPN，支持 Mirror 自动同步与分应用代理。',
+    pillMirror: '自动 Mirror', pillScanner: '节点扫描器', pillThemes: '自定义主题',
+    where: '安装路径', change: '更改', driver: '分应用代理驱动', recommended: '推荐',
+    driverHint: '仅让选定应用走 VPN，不影响游戏和其他连接。',
+    driverInstalled: '此电脑已安装该驱动', shortcut: '创建桌面快捷方式',
+    install: '安装 OryvexVPN', updateTo: '更新至版本',
+    credit: '由 Muvixo 开发 · 保留所有权利 · TheMcPing/OryvexVPN',
+    installing: '正在安装 OryvexVPN', updating: '正在更新 OryvexVPN', installingHint: '正在复制核心组件并配置环境…',
+    sFiles: '正在复制 OryvexVPN 文件', sDriver: '正在安装分应用驱动', sShortcut: '正在创建快捷方式', sDone: '已完成',
+    doneTitle: 'OryvexVPN 已就绪', doneText: '启动 OryvexVPN，一键安全连接。',
+    updatedText: '更新完成 — 您的服务器、主题和设置均已保留。',
+    open: '启动 OryvexVPN', close: '关闭', failTitle: '安装失败', retry: '重试',
+    driverSkipped: 'OryvexVPN 已安装。您稍后可在“应用”页面安装分应用驱动。'
+  }
+}
+
+const $ = (id) => document.getElementById(id)
+let info = { version: '1.0.4', lang: 'fa', dir: '', existing: '', driverInstalled: false }
+let lang = 'fa'
+let lastStep = 'files'
+let lastFraction = 0
+let result
+
+function applyTheme(id) {
+  const p = THEMES[id] || THEMES.royal_blue
+  const r = document.documentElement.style
+  r.setProperty('--primary', p.primary)
+  r.setProperty('--primary-hi', p.hi)
+  r.setProperty('--primary-hover', p.hover)
+  r.setProperty('--primary-soft', p.soft)
+  r.setProperty('--primary-border', p.border)
+  document.querySelectorAll('.swatch').forEach((b) => b.classList.toggle('active', b.dataset.t === id))
+}
+document.querySelectorAll('.swatch').forEach((b) => (b.onclick = () => applyTheme(b.dataset.t)))
+
+function normalizeStepKey(step) {
+  const s = String(step || '').toLowerCase()
+  if (s === 'files' || s.includes('copy') || s.includes('file')) return 'files'
+  if (s === 'driver' || s.includes('driver')) return 'driver'
+  if (s === 'shortcut' || s.includes('shortcut')) return 'shortcut'
+  if (s === 'done' || s.includes('complete')) return 'done'
+  return 'files'
+}
+
+function render() {
+  const t = T[lang] || T.en
+  document.documentElement.lang = lang
+  document.documentElement.dir = lang === 'fa' ? 'rtl' : 'ltr'
+  for (const el of document.querySelectorAll('[data-t]')) el.textContent = t[el.dataset.t]
+  for (const el of document.querySelectorAll('[data-n]')) el.textContent = locNum(el.dataset.n)
+  $('lang').textContent = t.langName
+  const updating = !!info.existing
+  document.querySelector('#choose h1').textContent = updating ? t.update : t.title
+  $('version').textContent = updating ? `${locNum(info.existing)} → ${locNum(info.version)}` : `v${locNum(info.version)}`
+  $('installText').textContent = updating ? `${t.updateTo} ${locNum(info.version)}` : t.install
+  $('path').textContent = info.dir
+  $('change').hidden = updating
+  if (info.driverInstalled) {
+    $('driver').checked = true
+    $('driver').disabled = true
+    document.querySelector('#driverRow .row-hint').textContent = t.driverInstalled
+  }
+  $('working').querySelector('h1').textContent = updating ? t.updating : t.installing
+  if (!$('working').hidden) window.onProgress(lastStep, lastFraction)
+  if (result) showResult(result)
+}
+
+function steps(currentRaw) {
+  const current = normalizeStepKey(currentRaw)
+  const t = T[lang] || T.en
+  const list = [
+    ['files', t.sFiles],
+    ...($('driver').checked && !info.driverInstalled ? [['driver', t.sDriver]] : []),
+    ['shortcut', t.sShortcut]
+  ]
+  const at = list.findIndex(([k]) => k === current)
+  $('steps').innerHTML = list.map(([k, label], i) => {
+    const state = current === 'done' || i < at ? 'done' : i === at ? 'active' : ''
+    let icon = '<span class="pending-pip"></span>'
+    if (state === 'done') {
+      icon = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6 9 17l-5-5"/></svg>'
+    } else if (state === 'active') {
+      icon = '<svg class="spin-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"><path d="M21 12a9 9 0 1 1-6.219-8.56"/></svg>'
+    }
+    return `<li class="${state}"><span class="dot">${icon}</span><span>${label}</span></li>`
+  }).join('')
+  $('stepText').textContent = list[at]?.[1] ?? t.sDone
+}
+
+window.onProgress = (step, fraction) => {
+  lastStep = step
+  lastFraction = fraction
+  steps(step)
+  const pct = Math.round(Math.max(0, Math.min(1, fraction)) * 100)
+  $('fill').style.width = pct + '%'
+  $('percent').textContent = lang === 'fa' ? `${locNum(pct)}٪` : `${pct}%`
+}
+
+window.onFinished = (r) => { result = r; showResult(r) }
+
+function showResult(r) {
+  const t = T[lang] || T.en
+  $('working').hidden = true
+  $('finished').hidden = false
+  const ok = r.ok
+  $('mark').className = 'done-mark' + (ok ? '' : ' error-mark')
+  $('mark').innerHTML = ok
+    ? '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6 9 17l-5-5"/></svg>'
+    : '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M18 6 6 18M6 6l12 12"/></svg>'
+  $('doneTitle').textContent = ok ? t.doneTitle : t.failTitle
+  $('doneText').textContent = ok ? (r.driverFailed ? t.driverSkipped : info.existing ? t.updatedText : t.doneText) : ''
+  $('errText').hidden = ok
+  $('errText').textContent = r.error || ''
+  $('openText').textContent = ok ? t.open : t.retry
+}
+
+$('lang').onclick = () => {
+  lang = LANGS[(LANGS.indexOf(lang) + 1) % LANGS.length]
+  render()
+}
+$('drag').onmousedown = (e) => e.button === 0 && window.setupDrag?.()
+$('min').onclick = () => window.setupMinimize?.()
+$('close').onclick = () => window.setupClose?.()
+$('done').onclick = () => window.setupClose?.()
+$('change').onclick = async () => {
+  const dir = await window.setupChooseFolder(info.dir)
+  if (dir) { info.dir = dir; render() }
+}
+$('install').onclick = () => {
+  $('choose').hidden = true
+  $('working').hidden = false
+  result = undefined
+  window.onProgress('files', 0)
+  window.setupInstall({ dir: info.dir, driver: $('driver').checked && !info.driverInstalled, shortcut: $('shortcut').checked })
+}
+$('open').onclick = () => {
+  if (result?.ok) { window.setupOpen(); return }
+  $('finished').hidden = true
+  $('choose').hidden = false
+}
+
+if (!window.setupInfo) {
+  window.setupInfo = async () => ({ version: '1.0.4', lang: 'fa', dir: 'C:\\Users\\User\\AppData\\Local\\Programs\\OryvexVPN', existing: '1.0.3', driverInstalled: false })
+  window.setupChooseFolder = async (d) => d
+  window.setupInstall = () => {
+    let f = 0
+    const timer = setInterval(() => {
+      f += 0.05
+      window.onProgress(f < 0.7 ? 'files' : f < 0.9 ? 'driver' : 'shortcut', f)
+      if (f >= 1) { clearInterval(timer); window.onFinished({ ok: true }) }
+    }, 110)
+  }
+  window.setupOpen = () => {}
+}
+
+applyTheme('royal_blue')
+window.setupInfo().then((i) => {
+  info = i
+  lang = LANGS.includes(i.lang) ? i.lang : 'en'
+  render()
+})
+</script>
+</body>
+</html>
