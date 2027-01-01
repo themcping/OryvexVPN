@@ -62,7 +62,7 @@ nsis:
   allowToChangeInstallationDirectory: true
   createDesktopShortcut: true
   createStartMenuShortcut: true
-  runAfterFinish: true
+  runAfterFinish: false
   deleteAppDataOnUninstall: false
   displayLanguageSelector: true
   # Note: NSIS 3.0.4.1 in electron-builder maps fa_IR -> Persian.nlf which does not exist (NSIS uses Farsi.nlf).
