@@ -793,4 +793,12 @@
     <string name="alert_proton_signin_title">Sign in to Proton VPN</string>
     <string name="alert_proton_signin_body">Please sign in to your Proton VPN account before connecting. Open the Connections page to sign in.</string>
     <string name="alert_action_signin_proton">Sign in to Proton VPN</string>
+    <string name="progress_checking_saved_endpoints">Checking saved endpoints in parallel…</string>
+    <string name="progress_testing_endpoint">Testing endpoint %1$s…</string>
+    <string name="progress_scanning_endpoints_parallel">Scanning endpoints in parallel…</string>
+    <string name="progress_racing_lanes">Racing fast connection lanes…</string>
+    <string name="progress_tor_prescan_racing">Tor: pre-scanning &amp; racing parallel bridge waves…</string>
+    <string name="progress_tor_prescan_bridges">Tor: pre-scanning %1$s bridges in parallel…</string>
+    <string name="progress_tor_wave">Tor: wave %1$s/%2$s (%3$s bridges)…</string>
+    <string name="logs_loading">Loading logs…</string>
 </resources>

@@ -11,6 +11,7 @@ import { t } from '@/i18n'
 import { ConnectButton } from '@/components/ConnectButton'
 import { ConnectionProcessCard } from '@/components/ConnectionProcessCard'
 import { OryvexRouteMap } from '@/components/OryvexRouteMap'
+import { RollingNumber } from '@/components/RollingNumber'
 import { AppsTable, busiestApps } from '@/components/AppsTable'
 import { AppIcon, FirefoxMark, countryName, Flag, LatencyPill, RoundFlag, StatusDot, WarpMark, warpLocation } from '@/components/common'
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/misc'
@@ -75,25 +76,65 @@ function tunnelsOf(status: CoreStatus, { servers, selectedServerId }: AppState):
 }
 
 /** A connecting step from the core (English, sometimes with a number or a method name in it), translated. */
-function progressText(text: string): string {
+export function progressText(text: string): string {
+  const realConn = text.match(/^Verifying real connectivity \(attempt (\d+)\/5\)\.?…?$/)
+  if (realConn) return toLocalizedDigits(t('Verifying real connectivity (attempt {n}/5)…', { n: realConn[1] }))
+  const scanPar = text.match(/^Scanning (\d+) endpoints in parallel…$/)
+  if (scanPar) return toLocalizedDigits(t('Scanning {n} endpoints in parallel…', { n: scanPar[1] }))
+  const foundPar = text.match(/^Found (\d+) healthy endpoints \(best (\d+)ms\)…$/)
+  if (foundPar) return toLocalizedDigits(t('Found {n} healthy endpoints (best {ms}ms)…', { n: foundPar[1], ms: foundPar[2] }))
+  const connEp = text.match(/^Connecting to endpoint (.+) \((\d+)ms\)…$/)
+  if (connEp) return toLocalizedDigits(t('Connecting to endpoint {endpoint} ({ms}ms)…', { endpoint: connEp[1], ms: connEp[2] }))
+  const handshakeEdge = text.match(/^Handshaking with edge (.+)…$/)
+  if (handshakeEdge) return toLocalizedDigits(t('Handshaking with edge {endpoint}…', { endpoint: handshakeEdge[1] }))
+  const torPre = text.match(/^Tor: pre-scanning (\d+) bridges in parallel…$/)
+  if (torPre) return toLocalizedDigits(t('Tor: pre-scanning {n} bridges in parallel…', { n: torPre[1] }))
+  const torWave = text.match(/^Tor: wave (\d+)\/(\d+) \((\d+) bridges\)…$/)
+  if (torWave) return toLocalizedDigits(t('Tor: wave {wave}/{total} ({n} bridges)…', { wave: torWave[1], total: torWave[2], n: torWave[3] }))
+  const warpConnVia = text.match(/^WARP: connecting via (.+) \((.+)\)…$/)
+  if (warpConnVia) return toLocalizedDigits(t('WARP: connecting via {method} ({peer})…', { method: warpConnVia[1], peer: warpConnVia[2] }))
+  const warpAutoTest = text.match(/^WARP: auto-testing (.+) on (.+)…$/)
+  if (warpAutoTest) return toLocalizedDigits(t('WARP: auto-testing {methods} on {peer}…', { methods: warpAutoTest[1], peer: warpAutoTest[2] }))
+  const warpAutoSimple = text.match(/^WARP: auto-testing (.+)…$/)
+  if (warpAutoSimple) return toLocalizedDigits(t('WARP: auto-testing {methods}…', { methods: warpAutoSimple[1] }))
+  const warpViaSimple = text.match(/^WARP: connecting via (.+)…$/)
+  if (warpViaSimple) return toLocalizedDigits(t('WARP: connecting via {method}…', { method: warpViaSimple[1] }))
+  const warpExitFull = text.match(/^WARP: connecting with exit in ([A-Z]{2}) at full speed…$/)
+  if (warpExitFull) return toLocalizedDigits(t('WARP: connecting with exit in {country} at full speed…', { country: countryName(warpExitFull[1]) }))
+  const warpPsiphonHand = text.match(/^WARP: starting Psiphon in ([A-Z]{2}) for handshake…$/)
+  if (warpPsiphonHand) return toLocalizedDigits(t('WARP: starting Psiphon in {country} for handshake…', { country: countryName(warpPsiphonHand[1]) }))
+  const torAutoTest = text.match(/^Tor: auto-testing (\d+) bridges \(WebTunnel \/ obfs4\)…$/)
+  if (torAutoTest) return toLocalizedDigits(t('Tor: auto-testing {n} bridges (WebTunnel / obfs4)…', { n: torAutoTest[1] }))
+  const torFound = text.match(/^Tor: (\d+)\/(\d+) working bridges \((.+), (\d+)ms\)…$/)
+  if (torFound) return toLocalizedDigits(t('Tor: {found}/{total} working bridges ({kind}, {ms}ms)…', { found: torFound[1], total: torFound[2], kind: torFound[3], ms: torFound[4] }))
+  const torReady = text.match(/^Tor: (\d+) working bridge\(s\) ready — starting tunnel…$/)
+  if (torReady) return toLocalizedDigits(t('Tor: {n} working bridge(s) ready — starting tunnel…', { n: torReady[1] }))
+  const torBoot = text.match(/^Tor \((.+)\): bootstrapping…$/)
+  if (torBoot) return toLocalizedDigits(t('Tor ({way}): bootstrapping…', { way: t(torBoot[1]) }))
+  const torPctStage = text.match(/^Tor \((.+)\): (\d+)% — (.+)$/)
+  if (torPctStage) return toLocalizedDigits(t('Tor ({way}): {n}% — {stage}', { way: t(torPctStage[1]), n: torPctStage[2], stage: t(torPctStage[3]) }))
+  const torPct = text.match(/^Tor \((.+)\): (\d+)%$/)
+  if (torPct) return toLocalizedDigits(t('Tor ({way}): {n}%', { way: t(torPct[1]), n: torPct[2] }))
   const warpScanStart = text.match(/^Scanning WARP endpoints \((\d+) candidates\)…$/)
-  if (warpScanStart) return t('Scanning WARP endpoints ({n} candidates)…', { n: warpScanStart[1] })
+  if (warpScanStart) return toLocalizedDigits(t('Scanning WARP endpoints ({n} candidates)…', { n: warpScanStart[1] }))
   const warpScanFound = text.match(/^Scanning WARP \((\d+) found · best (\d+)ms\)…$/)
-  if (warpScanFound) return t('Scanning WARP ({n} found · best {ms}ms)…', { n: warpScanFound[1], ms: warpScanFound[2] })
+  if (warpScanFound) return toLocalizedDigits(t('Scanning WARP ({n} found · best {ms}ms)…', { n: warpScanFound[1], ms: warpScanFound[2] }))
   const warpEdge = text.match(/^Connecting to WARP edge (.+)…$/)
-  if (warpEdge) return t('Connecting to WARP edge {endpoint}…', { endpoint: warpEdge[1] })
+  if (warpEdge) return toLocalizedDigits(t('Connecting to WARP edge {endpoint}…', { endpoint: warpEdge[1] }))
   const warpFast = text.match(/^Fast-connecting to WARP endpoint (.+) \((\d+)ms\)…$/)
-  if (warpFast) return t('Fast-connecting to WARP endpoint {endpoint} ({ms}ms)…', { endpoint: warpFast[1], ms: warpFast[2] })
+  if (warpFast) return toLocalizedDigits(t('Fast-connecting to WARP endpoint {endpoint} ({ms}ms)…', { endpoint: warpFast[1], ms: warpFast[2] }))
   const trying = text.match(/^Finding a way through your network \(trying (\d+) at once\)$/)
-  if (trying) return t('Finding a way through your network (trying {n} at once)', { n: trying[1] })
+  if (trying) return toLocalizedDigits(t('Finding a way through your network (trying {n} at once)', { n: trying[1] }))
   const every = text.match(/^Trying every way: (.+)$/)
   if (every) return t('Trying every way: {name}', { name: t(every[1]) })
   const own = OWN_KINDS.find((k) => text === `Connecting to ${WAY_NAMES[k]}`)
   if (own) return t('Connecting to {name}', { name: t(WAY_NAMES[own]) })
   const tor = text.match(/^Connecting to Tor \((\d+)%\)$/)
-  if (tor) return t('Connecting to Tor ({n}%)', { n: tor[1] })
+  if (tor) return toLocalizedDigits(t('Connecting to Tor ({n}%)', { n: tor[1] }))
   const signIn = text.match(/^Signing in to (.+) through Tor$/)
-  if (signIn) return t('Signing in to {name} through Tor', { name: signIn[1] })
+  if (signIn) return t('Signing in to {name} through Tor', { name: t(signIn[1]) })
+  const signInWarp = text.match(/^Signing in to (.+) through WARP$/)
+  if (signInWarp) return t('Signing in to {name} through WARP', { name: t(signInWarp[1]) })
   const auto = text.match(/^Auto: trying (.+)$/)
   if (auto) return t('Auto: trying {name}', { name: t(auto[1]) })
   const opening = text.match(/^Opening (.+) for your config$/)
@@ -101,20 +142,18 @@ function progressText(text: string): string {
   const yours = text.match(/^Connecting your config through (.+)$/)
   if (yours) return t('Connecting your config through {name}', { name: t(yours[1]) })
   const moved = text.match(/^Switching the relay: connecting (.+) through (.+)$/)
-  if (moved) return t('No answer; trying {inner} through {outer}', { inner: moved[1], outer: moved[2] })
-  const inside = text.match(/^Connecting (.+) through ([^ ]+(?: VPN)?)$/)
-  if (inside && !(text in SAID_WHOLE)) return t('Connecting {inner} through {outer}', { inner: inside[1], outer: inside[2] })
-  const to = text.match(/^Connecting to (Psiphon|VeePN|1VPN|VPN Gate|Tor|WARP)$/)
-  if (to) return t('Connecting to {name}', { name: to[1] })
+  if (moved) return t('No answer; trying {inner} through {outer}', { inner: t(moved[1]), outer: t(moved[2]) })
+  const inside = text.match(/^Connecting (.+) through (.+)$/)
+  if (inside && !(text in SAID_WHOLE)) return t('Connecting {inner} through {outer}', { inner: t(inside[1]), outer: t(inside[2]) })
+  const to = text.match(/^Connecting to (.+)$/)
+  if (to) return t('Connecting to {name}', { name: t(to[1]) })
   const fullSpeed = text.match(/^Connecting with an exit in ([A-Z]{2}) at full speed$/)
   if (fullSpeed) return t('Connecting with an exit in {country} at full speed', { country: countryName(fullSpeed[1]) })
   const method = text.match(/^Connecting with (.+)$/)
   if (method) return t('Connecting with {method}', { method: t(method[1]) })
   const via = text.match(/^Starting Psiphon in ([A-Z]{2}) for the handshake \(up to three minutes\)$/)
   if (via) return t('Starting Psiphon in {country} for the handshake (up to three minutes)', { country: countryName(via[1]) })
-  const realConn = text.match(/^Verifying real connectivity \(attempt (\d+)\/5\)$/)
-  if (realConn) return t('Verifying real connectivity (attempt {n}/5)…', { n: toLocalizedDigits(realConn[1]) })
-  return t(text)
+  return toLocalizedDigits(t(text))
 }
 
 /** How many apps the Dashboard lists; the Logs page has them all. */
@@ -296,7 +335,20 @@ export function Home({ state, status, stats, run, go }: PageProps) {
             </div>
 
             {/* As tall as each other, with their lines meeting. */}
-            <ExitCard status={status} viaWarp={viaWarp} warpCode={warpLocation(state.settings.warpPsiphon)} down={stats?.downSpeed} up={stats?.upSpeed} />
+            <ExitCard
+              status={status}
+              viaWarp={viaWarp}
+              warpCode={warpLocation(state.settings.warpPsiphon)}
+              targetCountry={
+                status.exit?.countryCode ??
+                server?.country ??
+                (server?.firefox?.location && server.firefox.location.length === 2 ? server.firefox.location : undefined) ??
+                (server?.way?.hops[server.way.hops.length - 1]?.location?.length === 2 ? server.way.hops[server.way.hops.length - 1]?.location : undefined) ??
+                warpLocation(state.settings.warpPsiphon)
+              }
+              down={stats?.downSpeed}
+              up={stats?.upSpeed}
+            />
             <div className="bg-card/60 grid min-w-0 grid-cols-1 auto-rows-fr divide-y rounded-xl border @max-[639px]:order-2">
               {state.settings.mode === 'per-app' && <VpnAppsRow rules={state.appRules} onAdd={() => go('apps')} />}
               <ProxyRow address={proxyAddress} run={run} />
@@ -307,7 +359,15 @@ export function Home({ state, status, stats, run, go }: PageProps) {
         <OryvexRouteMap
           connected={running}
           connecting={status.state === 'starting'}
-          exitCountry={running ? status.exit?.countryCode : undefined}
+          exitCountry={
+            running || status.state === 'starting'
+              ? (status.exit?.countryCode ??
+                  server?.country ??
+                  (server?.firefox?.location && server.firefox.location.length === 2 ? server.firefox.location : undefined) ??
+                  (server?.way?.hops[server.way.hops.length - 1]?.location?.length === 2 ? server.way.hops[server.way.hops.length - 1]?.location : undefined) ??
+                  warpLocation(state.settings.warpPsiphon))
+              : undefined
+          }
           exitCity={running ? status.exit?.city : undefined}
           delayMs={running ? status.health?.server?.latency : undefined}
           isWarp={viaWarp}
@@ -355,20 +415,46 @@ export function Home({ state, status, stats, run, go }: PageProps) {
 }
 
 /** Where traffic exits and how fast it moves, as one panel under the connect button. */
-function ExitCard({ status, viaWarp, warpCode, down, up }: { status: CoreStatus; viaWarp: boolean; warpCode?: string; down?: number; up?: number }) {
+function ExitCard({ status, viaWarp, warpCode, targetCountry, down, up }: { status: CoreStatus; viaWarp: boolean; warpCode?: string; targetCountry?: string; down?: number; up?: number }) {
   const on = status.state === 'running'
+  const starting = status.state === 'starting'
   const exit = on ? status.exit : undefined
+  const resolvedCode = exit?.countryCode ?? (on || starting ? targetCountry : undefined)
+  const isTorExit = resolvedCode === 'TOR' || resolvedCode === 'T1'
   return (
     <div className="bg-card/60 flex min-w-0 flex-col overflow-hidden rounded-xl border text-start text-sm">
       <div className="flex min-h-15 min-w-0 flex-1 items-center gap-3 px-3.5">
-        {on && (exit || viaWarp) ? (
+        {(on || starting) && (exit || viaWarp || resolvedCode) ? (
           <>
-            {/* WARP: the real exit's flag once known, the chosen location until then. */}
-            {exit?.countryCode === 'TOR' || exit?.countryCode === 'T1' ? <WayIcon kind="tor" /> : viaWarp ? <WarpMark large code={exit?.countryCode ?? warpCode} /> : <Flag code={exit?.countryCode} className="h-4 w-6 shrink-0" />}
+            {isTorExit ? (
+              <WayIcon kind="tor" />
+            ) : viaWarp ? (
+              <WarpMark large code={resolvedCode ?? warpCode} />
+            ) : resolvedCode ? (
+              <Flag code={resolvedCode} className="h-4 w-6 shrink-0" />
+            ) : (
+              <Globe className="text-brand mx-0.5 size-5 animate-pulse" />
+            )}
             <div className="min-w-0 flex-1 leading-tight">
-              <div className="truncate font-medium">{viaWarp ? t('Cloudflare WARP') : countryName(exit!.countryCode)}</div>
+              <div className="truncate font-medium">
+                {isTorExit
+                  ? t('Tor Network')
+                  : viaWarp
+                    ? resolvedCode
+                      ? `${t('Cloudflare WARP')} · ${countryName(resolvedCode)}`
+                      : t('Cloudflare WARP')
+                    : resolvedCode
+                      ? countryName(resolvedCode)
+                      : t('Connecting')}
+              </div>
               <div className="text-muted-foreground truncate text-xs">
-                {exit ? (viaWarp ? t('Exit in {country}', { country: (exit.countryCode === 'TOR' || exit.countryCode === 'T1' ? t('Tor Network') : countryName(exit.countryCode)) }) : (exit.city ?? t('Exit location'))) : t('Finding where your traffic exits…')}
+                {exit
+                  ? viaWarp
+                    ? t('Exit in {country}', { country: isTorExit ? t('Tor Network') : countryName(exit.countryCode) })
+                    : (exit.city ?? t('Exit location'))
+                  : starting
+                    ? t('Connecting')
+                    : t('Finding where your traffic exits…')}
               </div>
             </div>
             {exit && <span className="text-muted-foreground font-mono text-xs">{exit.ip}</span>}
@@ -376,7 +462,7 @@ function ExitCard({ status, viaWarp, warpCode, down, up }: { status: CoreStatus;
         ) : (
           <>
             <Globe className={cn('text-muted-foreground mx-0.5 size-5', on && 'animate-pulse')} />
-            <span className="text-muted-foreground">{on ? t('Finding where your traffic exits…') : status.state === 'starting' ? t('Connecting') : t('Not connected')}</span>
+            <span className="text-muted-foreground">{on ? t('Finding where your traffic exits…') : starting ? t('Connecting') : t('Not connected')}</span>
           </>
         )}
       </div>
@@ -385,14 +471,18 @@ function ExitCard({ status, viaWarp, warpCode, down, up }: { status: CoreStatus;
         <div className="flex items-center gap-3 px-3.5">
           <ArrowDown className="text-brand size-4" />
           <div className="leading-tight">
-            <div className="tabular font-medium">{on && down !== undefined ? speed(down) : '-'}</div>
+            <div className="font-medium">
+              <RollingNumber value={on && down !== undefined ? toLocalizedDigits(speed(down)) : '-'} />
+            </div>
             <div className="text-muted-foreground text-xs">{t('Download')}</div>
           </div>
         </div>
         <div className="flex items-center gap-3 border-s px-3.5">
           <ArrowUp className="text-muted-foreground size-4" />
           <div className="leading-tight">
-            <div className="tabular font-medium">{on && up !== undefined ? speed(up) : '-'}</div>
+            <div className="font-medium">
+              <RollingNumber value={on && up !== undefined ? toLocalizedDigits(speed(up)) : '-'} />
+            </div>
             <div className="text-muted-foreground text-xs">{t('Upload')}</div>
           </div>
         </div>

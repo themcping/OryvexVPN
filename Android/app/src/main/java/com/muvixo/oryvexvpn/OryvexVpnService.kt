@@ -154,10 +154,11 @@ class OryvexVpnService : VpnService(), PlatformInterface, CommandServerHandler {
             val log = File(filesDir, LOG_FILE).apply { if (!again) delete() }
             if (!again) File(filesDir, XRAY_LOG_FILE).delete()
             val warpLog = File(filesDir, WARP_LOG_FILE).apply { if (!again) delete() }
+            val localMixedPort = waitPortFree(2080)
             var input = Profile.input(store, Rules.install(this))
                 // With FakeIP the made-up answers are kept in one file across connections, since
                 // apps keep using them after a reconnect; otherwise each connection has a file of its own.
-                .copy(logPath = log.path, clash = clash, proxy = proxy, cachePath = if (store.fakeIp) File(filesDir, FAKEIP_CACHE).path else freshCacheFile().path)
+                .copy(logPath = log.path, clash = clash, proxy = proxy, localMixedPort = localMixedPort, cachePath = if (store.fakeIp) File(filesDir, FAKEIP_CACHE).path else freshCacheFile().path)
             var way: Tunnels.Result? = null
             // Only Auto's own connect says which way it went through; any other connection has none.
             Tunnels.autoConnected = null
@@ -256,7 +257,14 @@ class OryvexVpnService : VpnService(), PlatformInterface, CommandServerHandler {
                     if (stopping) return@synchronized
                     VpnState.progress(R.string.progress_real_connectivity, listOf(PersianDigits.format(attempt)))
                     warpNote("Real connectivity check (attempt $attempt/5)…")
-                    val delayMs = Clash.delay(clash, "proxy", CHECK_TIMEOUT_MS)
+                    var delayMs = Clash.delay(clash, "proxy", CHECK_TIMEOUT_MS)
+                    if (stopping) return@synchronized
+                    if (delayMs <= 0 && localMixedPort != null) {
+                        val t0 = SystemClock.elapsedRealtime()
+                        if (Net.pingThroughSocks(localMixedPort, 6_000)) {
+                            delayMs = (SystemClock.elapsedRealtime() - t0).toInt().coerceAtLeast(1)
+                        }
+                    }
                     if (stopping) return@synchronized
                     if (delayMs > 0) {
                         verified = true
@@ -403,6 +411,17 @@ class OryvexVpnService : VpnService(), PlatformInterface, CommandServerHandler {
     }
 
     private fun freePort(): Int = ServerSocket(0, 1, InetAddress.getByName("127.0.0.1")).use { it.localPort }
+
+    private fun waitPortFree(port: Int, maxWaitMs: Long = 1_500L): Int? {
+        val deadline = SystemClock.elapsedRealtime() + maxWaitMs
+        while (!stopping) {
+            val ok = runCatching { ServerSocket(port, 1, InetAddress.getByName("127.0.0.1")).use { true } }.getOrDefault(false)
+            if (ok) return port
+            if (SystemClock.elapsedRealtime() >= deadline) return null
+            runCatching { Thread.sleep(150) }
+        }
+        return null
+    }
 
     private fun secret(): String = UUID.randomUUID().toString().replace("-", "")
 

@@ -790,4 +790,12 @@
     <string name="alert_proton_signin_title">登录 Proton VPN</string>
     <string name="alert_proton_signin_body">连接前请先登录您的 Proton VPN 账号。请打开「连接」页面进行登录。</string>
     <string name="alert_action_signin_proton">登录 Proton VPN</string>
+    <string name="progress_checking_saved_endpoints">正在并行检查已保存的节点…</string>
+    <string name="progress_testing_endpoint">正在测试节点 %1$s…</string>
+    <string name="progress_scanning_endpoints_parallel">正在并行扫描节点…</string>
+    <string name="progress_racing_lanes">正在并行测试高速连接通道…</string>
+    <string name="progress_tor_prescan_racing">Tor：正在预扫描并并行测试网桥波次…</string>
+    <string name="progress_tor_prescan_bridges">Tor：正在并行预扫描 %1$s 个网桥…</string>
+    <string name="progress_tor_wave">Tor：第 %1$s/%2$s 波（%3$s 个网桥）…</string>
+    <string name="logs_loading">正在加载日志…</string>
 </resources>

@@ -223,7 +223,19 @@ private fun logLines(log: String): List<LogLine> = log.lines().map { it.replace(
 fun LogsPage(log: String) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
-    val lines = remember(log) { logLines(log) }
+    var lines by remember { mutableStateOf<List<LogLine>>(emptyList()) }
+    var loadingLogs by remember { mutableStateOf(log.isNotEmpty()) }
+    LaunchedEffect(log) {
+        if (log.isEmpty()) {
+            lines = emptyList()
+            loadingLogs = false
+        } else {
+            if (lines.isEmpty()) loadingLogs = true
+            val parsed = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Default) { logLines(log) }
+            lines = parsed
+            loadingLogs = false
+        }
+    }
     var filter by remember { mutableStateOf<Level?>(null) }
     val lang = remember { com.muvixo.oryvexvpn.LogTranslator.currentLang() }
     var autoTranslate by remember { mutableStateOf(lang != "en") }
@@ -271,7 +283,13 @@ fun LogsPage(log: String) {
             }
         }
         OryvexCard(Modifier.weight(1f), padding = PaddingValues(0.dp)) {
-            if (lines.isEmpty()) {
+            if (loadingLogs) {
+                Column(Modifier.fillMaxSize().padding(24.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
+                    androidx.compose.material3.CircularProgressIndicator(Modifier.size(28.dp), color = Oryvex.brand, strokeWidth = 2.5.dp)
+                    Spacer(Modifier.height(12.dp))
+                    Text(stringResource(R.string.logs_loading), style = MaterialTheme.typography.bodySmall, color = Oryvex.mutedForeground)
+                }
+            } else if (lines.isEmpty()) {
                 Column(Modifier.fillMaxSize().padding(24.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
                     Icon(Icons.ScrollText, null, Modifier.size(28.dp), tint = Oryvex.brand)
                     Spacer(Modifier.height(10.dp))

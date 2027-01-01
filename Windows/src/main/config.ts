@@ -71,6 +71,8 @@ export interface BuildOptions {
   dnsListen?: { address: string; port: number }
   /** Sites on the VPN in Per-App mode, companions included (shared/sites.ts siteDomains). */
   sites?: string[]
+  /** Also bind local mixed proxy on [::1]:mixedPort so clients resolving localhost to IPv6 work seamlessly. */
+  mixedIpv6?: boolean
 }
 
 /** The SOCKS inbound the Per-App driver hands connections to sites on the VPN to. */
@@ -239,9 +241,15 @@ export function buildConfig(o: BuildOptions): Json {
   writeAppRuleSets(o.appRulesDir, o.appRules)
   writeSiteRuleSet(o.appRulesDir, o.sites ?? [])
 
+  const mixedInbounds: string[] = ['mixed-in']
   const inbounds: Json[] = [
-    { type: 'mixed', tag: 'mixed-in', listen: '127.0.0.1', listen_port: settings.mixedPort }
+    { type: 'mixed', tag: 'mixed-in', listen: '127.0.0.1', listen_port: settings.mixedPort, set_system_proxy: false }
   ]
+  if (o.mixedIpv6) {
+    mixedInbounds.push('mixed-in-v6')
+    inbounds.push({ type: 'mixed', tag: 'mixed-in-v6', listen: '::1', listen_port: settings.mixedPort, set_system_proxy: false })
+  }
+  if (o.lanListen) mixedInbounds.push('lan-in')
   if (o.lanListen) {
     const users = settings.lanPassword ? [{ username: LAN_USER, password: settings.lanPassword }] : undefined
     inbounds.push({ type: 'mixed', tag: 'lan-in', listen: o.lanListen, listen_port: lanPort(settings), ...(users ? { users } : {}) })
@@ -276,7 +284,11 @@ export function buildConfig(o: BuildOptions): Json {
     })
   }
 
+  const isTor = o.server.protocol === 'tor' || !!o.server.way?.hops?.some((h) => h.kind === 'tor')
   const routeRules: Json[] = [
+    // Reject QUIC (UDP/443) immediately on TCP-only tunnels for BOTH TUN and local mixed/LAN proxies
+    // so HTTP/SOCKS5 clients on port 2080 never stall 20-40s waiting on UDP ASSOCIATE.
+    { clash_mode: TCP_ONLY_MODE, inbound: mixedInbounds, network: 'udp', port: 443, action: 'reject', no_drop: true },
     // Before sniffing: only there does the VPN adapter answer "port unreachable" instead of going silent.
     ...(useTun
       ? [
@@ -307,7 +319,11 @@ export function buildConfig(o: BuildOptions): Json {
     ...(o.redirect ? [{ inbound: ['block-in'], action: 'reject' }] : []),
     ...(o.probePort ? [{ inbound: ['probe-in'], outbound: 'proxy' }] : []),
     ...(useTun ? [{ inbound: ['tun-in'], source_port_range: [`${SPEED_TEST_PORTS.first}:${SPEED_TEST_PORTS.last}`], outbound: 'proxy' }] : []),
-    ...(useTun && (o.server.protocol === 'tor' || o.server.way?.hops?.some((h) => h.kind === 'tor')) ? [{ inbound: ['tun-in'], network: 'udp', action: 'reject', no_drop: true }] : []),
+    ...(isTor ? [{ inbound: useTun ? ['tun-in', ...mixedInbounds] : mixedInbounds, network: 'udp', action: 'reject', no_drop: true }] : []),
+    // Reject Iranian DNS-poisoned sinkhole IPs immediately instead of hanging or leaking direct.
+    { ip_cidr: ['10.10.34.0/24'], action: 'reject' },
+    // Reject stray IPv6 on local mixed/LAN proxies when IPv6 is off so IPv4-only tunnels never stall 20-40s with socks5 code=4.
+    ...(!settings.enableIpv6 ? [{ inbound: mixedInbounds, ip_version: 6, action: 'reject' }] : []),
     { ip_is_private: true, outbound: 'direct' }
   ]
   // Process-based rules are only needed when TUN is active (when o.redirect is active,
@@ -323,8 +339,9 @@ export function buildConfig(o: BuildOptions): Json {
   if (o.redirect) routeRules.push({ inbound: [SITES_INBOUND], outbound: 'proxy' })
   else if (settings.mode === 'per-app') routeRules.push({ rule_set: ['sites-proxy'], outbound: 'proxy' })
   if (useTun) {
-    routeRules.push({ rule_set: ['apps-direct'], outbound: 'direct' })
-    routeRules.push({ rule_set: ['apps-other'], outbound: 'direct-other' })
+    // Scope Direct/Other-VPN app rules to TUN so apps explicitly pointed at 127.0.0.1:2080 still use the VPN.
+    routeRules.push({ inbound: ['tun-in'], rule_set: ['apps-direct'], outbound: 'direct' })
+    routeRules.push({ inbound: ['tun-in'], rule_set: ['apps-other'], outbound: 'direct-other' })
   }
   if (settings.bypassIran) {
     routeRules.push({ domain_suffix: ['.ir'], outbound: 'direct' })
@@ -336,19 +353,21 @@ export function buildConfig(o: BuildOptions): Json {
     if (c.sets.length) routeRules.push({ rule_set: c.sets, outbound: 'direct' })
   }
   if (o.redirect) routeRules.push({ inbound: o.redirect.ports.map((_, i) => appsInbound(i)), outbound: 'proxy' })
-  if (settings.mode === 'per-app') {
-    if (useTun) routeRules.push({ rule_set: ['apps-proxy'], outbound: 'proxy' })
-    // Apps pointed at OryvexVPN's local proxy on purpose (e.g. Telegram's proxy setting) want
-    // the VPN even when they aren't in the app list. Apps set to Direct / Block still win.
-    routeRules.push({ inbound: o.lanListen ? ['mixed-in', 'lan-in'] : ['mixed-in'], outbound: 'proxy' })
+  // Apps pointed at OryvexVPN's local mixed proxy (port 2080) or LAN proxy always go through the VPN
+  // (after private IPs and configured country bypass rules).
+  routeRules.push({ inbound: mixedInbounds, outbound: 'proxy' })
+  if (settings.mode === 'per-app' && useTun) {
+    routeRules.push({ rule_set: ['apps-proxy'], outbound: 'proxy' })
   }
 
-  const ruleSets: Json[] = APP_ACTIONS.map((action) => ({
-    type: 'local',
-    tag: `apps-${action}`,
-    format: 'source',
-    path: appRuleSetPath(o.appRulesDir, action)
-  }))
+  const ruleSets: Json[] = useTun
+    ? APP_ACTIONS.map((action) => ({
+        type: 'local',
+        tag: `apps-${action}`,
+        format: 'source',
+        path: appRuleSetPath(o.appRulesDir, action)
+      }))
+    : []
   ruleSets.push({ type: 'local', tag: 'sites-proxy', format: 'source', path: join(o.appRulesDir, 'sites-proxy.json') })
   if (iranRules) {
     ruleSets.push(

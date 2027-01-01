@@ -68,6 +68,9 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.spring
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.res.stringResource
@@ -400,70 +403,73 @@ fun ConnectKey(
     val on = state == KeyState.On
     val busy = state == KeyState.Busy
     val interaction = remember { MutableInteractionSource() }
+    val pressed by interaction.collectIsPressedAsState()
 
     val emerald = Color(0xFF10B981)
     val emeraldDeep = Color(0xFF059669)
-    val emeraldDark = Color(0xFF047857)
+    val emeraldDark = Color(0xFF065F46)
     val emeraldHi = Color(0xFF34D399)
     val emeraldLight = Color(0xFFA7F3D0)
 
-    val frameRadius = (52 * k).dp
-    val coreRadius = (42 * k).dp
-    val frameShape = RoundedCornerShape(frameRadius)
-    val coreShape = RoundedCornerShape(coreRadius)
+    // Tactile 60FPS GPU spring press scale
+    val pressScale by animateFloatAsState(
+        targetValue = if (pressed && enabled) 0.955f else 1f,
+        animationSpec = spring(dampingRatio = 0.65f, stiffness = Spring.StiffnessMediumLow),
+        label = "pressScale",
+    )
 
-    val frameBg by animateColorAsState(
+    val trackBg by animateColorAsState(
         targetValue = when {
             on -> emerald.copy(alpha = 0.08f)
-            busy -> Oryvex.primary.copy(alpha = 0.07f)
+            busy -> Oryvex.primary.copy(alpha = 0.06f)
             else -> Color.White.copy(alpha = 0.025f)
         },
-        animationSpec = tween(320, easing = FastOutSlowInEasing),
-        label = "frameBg",
+        animationSpec = tween(260, easing = FastOutSlowInEasing),
+        label = "trackBg",
     )
-    val frameBorder by animateColorAsState(
+    val trackBorder by animateColorAsState(
         targetValue = when {
-            on -> emeraldHi.copy(alpha = 0.36f)
-            busy -> Oryvex.primary.copy(alpha = 0.36f)
-            else -> Color(0xFF94A3B8).copy(alpha = 0.16f)
+            on -> emeraldHi.copy(alpha = 0.42f)
+            busy -> Oryvex.brand.copy(alpha = 0.30f)
+            else -> Color.White.copy(alpha = 0.10f)
         },
-        animationSpec = tween(320, easing = FastOutSlowInEasing),
-        label = "frameBorder",
+        animationSpec = tween(260, easing = FastOutSlowInEasing),
+        label = "trackBorder",
     )
     val coreBorder by animateColorAsState(
         targetValue = when {
-            on -> emeraldLight.copy(alpha = 0.65f)
-            busy -> Oryvex.brand.copy(alpha = 0.65f)
-            else -> Color.White.copy(alpha = 0.13f)
+            on -> emeraldLight.copy(alpha = 0.72f)
+            busy -> Oryvex.brand.copy(alpha = 0.70f)
+            else -> Color.White.copy(alpha = 0.15f)
         },
-        animationSpec = tween(320, easing = FastOutSlowInEasing),
+        animationSpec = tween(260, easing = FastOutSlowInEasing),
         label = "coreBorder",
     )
     val coreTop by animateColorAsState(
         targetValue = when {
-            on -> emerald
-            busy -> Color(0xFF172542)
-            else -> Color(0xFF1B2845)
+            on -> emeraldHi
+            busy -> Color(0xFF1B2946)
+            else -> Color(0xFF182032)
         },
-        animationSpec = tween(340, easing = FastOutSlowInEasing),
+        animationSpec = tween(280, easing = FastOutSlowInEasing),
         label = "coreTop",
     )
     val coreMid by animateColorAsState(
         targetValue = when {
             on -> emeraldDeep
-            busy -> Color(0xFF0D172C)
-            else -> Color(0xFF111B31)
+            busy -> Color(0xFF0E1526)
+            else -> Color(0xFF0C101A)
         },
-        animationSpec = tween(340, easing = FastOutSlowInEasing),
+        animationSpec = tween(280, easing = FastOutSlowInEasing),
         label = "coreMid",
     )
     val coreBot by animateColorAsState(
         targetValue = when {
             on -> emeraldDark
-            busy -> Color(0xFF091020)
-            else -> Color(0xFF0B1222)
+            busy -> Color(0xFF070A12)
+            else -> Color(0xFF06080D)
         },
-        animationSpec = tween(340, easing = FastOutSlowInEasing),
+        animationSpec = tween(280, easing = FastOutSlowInEasing),
         label = "coreBot",
     )
     val statusColor by animateColorAsState(
@@ -472,7 +478,7 @@ fun ConnectKey(
             busy -> Oryvex.brand
             else -> Color(0xFFCBD5E1)
         },
-        animationSpec = tween(280, easing = FastOutSlowInEasing),
+        animationSpec = tween(240, easing = FastOutSlowInEasing),
         label = "statusColor",
     )
     val dotColor by animateColorAsState(
@@ -481,33 +487,28 @@ fun ConnectKey(
             busy -> Oryvex.brand
             else -> Color(0xFF64748B)
         },
-        animationSpec = tween(280, easing = FastOutSlowInEasing),
+        animationSpec = tween(240, easing = FastOutSlowInEasing),
         label = "dotColor",
     )
     val badgeBg by animateColorAsState(
         targetValue = when {
             on -> emerald.copy(alpha = 0.14f)
             busy -> Oryvex.primary.copy(alpha = 0.14f)
-            else -> Color(0xFF94A3B8).copy(alpha = 0.08f)
+            else -> Color.White.copy(alpha = 0.045f)
         },
-        animationSpec = tween(280, easing = FastOutSlowInEasing),
+        animationSpec = tween(240, easing = FastOutSlowInEasing),
         label = "badgeBg",
     )
     val badgeBorder by animateColorAsState(
         targetValue = when {
             on -> emeraldHi.copy(alpha = 0.42f)
             busy -> Oryvex.brand.copy(alpha = 0.38f)
-            else -> Color(0xFF94A3B8).copy(alpha = 0.18f)
+            else -> Color.White.copy(alpha = 0.10f)
         },
-        animationSpec = tween(280, easing = FastOutSlowInEasing),
+        animationSpec = tween(240, easing = FastOutSlowInEasing),
         label = "badgeBorder",
     )
-    val beamAlpha by animateFloatAsState(
-        targetValue = if (busy) 1f else 0f,
-        animationSpec = tween(240, easing = FastOutSlowInEasing),
-        label = "beamAlpha",
-    )
-    val beamColor = Oryvex.brand
+    val brandColor = Oryvex.brand
 
     Column(
         modifier = modifier.padding(vertical = 4.dp),
@@ -515,125 +516,213 @@ fun ConnectKey(
         verticalArrangement = Arrangement.spacedBy((14 * k).dp),
     ) {
         Box(
-            Modifier
-                .size(side)
-                .clip(frameShape)
-                .background(frameBg)
-                .border(width = 1.dp, color = frameBorder, shape = frameShape),
+            Modifier.size(side),
             contentAlignment = Alignment.Center,
         ) {
-            if (beamAlpha > 0.01f) {
-                val progress by rememberInfiniteTransition(label = "perimeterBeam").animateFloat(
-                    initialValue = 0f,
-                    targetValue = 1f,
-                    animationSpec = infiniteRepeatable(tween(1450, easing = LinearEasing)),
-                    label = "beamProgress",
+            // 60FPS GPU-composited breathing ambient aura (only animates when On or Busy)
+            if (on || busy) {
+                val auraTransition = rememberInfiniteTransition(label = "orbitalAura")
+                val auraScale by auraTransition.animateFloat(
+                    initialValue = 0.96f,
+                    targetValue = 1.06f,
+                    animationSpec = infiniteRepeatable(tween(1500, easing = FastOutSlowInEasing), RepeatMode.Reverse),
+                    label = "auraScale",
                 )
-                val fullPath = remember { Path() }
-                val segPath = remember { Path() }
-                val measure = remember { PathMeasure() }
-                androidx.compose.foundation.Canvas(Modifier.fillMaxSize()) {
-                    val strokeW = (2.6f * k).dp.toPx()
-                    val inset = strokeW / 2f
-                    val rPx = (frameRadius.toPx() - inset).coerceAtLeast(12f)
-                    fullPath.reset()
-                    fullPath.addRoundRect(
-                        RoundRect(
-                            left = inset,
-                            top = inset,
-                            right = size.width - inset,
-                            bottom = size.height - inset,
-                            cornerRadius = CornerRadius(rPx, rPx),
-                        ),
-                    )
-                    measure.setPath(fullPath, false)
-                    val total = measure.length
-                    if (total > 0f) {
-                        val segLen = total * 0.21f
-                        val start = progress * total
-                        val end = start + segLen
-                        segPath.reset()
-                        if (end <= total) {
-                            measure.getSegment(start, end, segPath, true)
-                        } else {
-                            measure.getSegment(start, total, segPath, true)
-                            measure.getSegment(0f, end - total, segPath, true)
+                val auraAlpha by auraTransition.animateFloat(
+                    initialValue = 0.55f,
+                    targetValue = 0.95f,
+                    animationSpec = infiniteRepeatable(tween(1500, easing = FastOutSlowInEasing), RepeatMode.Reverse),
+                    label = "auraAlpha",
+                )
+                val auraColor = if (on) emerald else brandColor
+                Box(
+                    Modifier
+                        .fillMaxSize()
+                        .graphicsLayer {
+                            scaleX = auraScale
+                            scaleY = auraScale
+                            alpha = auraAlpha
                         }
-                        drawPath(
-                            path = segPath,
-                            color = beamColor.copy(alpha = beamAlpha),
-                            style = Stroke(width = strokeW, cap = StrokeCap.Round),
-                        )
-                    }
+                        .background(
+                            Brush.radialGradient(
+                                listOf(auraColor.copy(alpha = 0.28f), auraColor.copy(alpha = 0.06f), Color.Transparent),
+                            ),
+                            CircleShape,
+                        ),
+                )
+            }
+
+            // Outer precision circular track
+            Box(
+                Modifier
+                    .fillMaxSize()
+                    .padding((8 * k).dp)
+                    .clip(CircleShape)
+                    .background(trackBg)
+                    .border(width = 1.dp, color = trackBorder, shape = CircleShape),
+            )
+
+            // 60FPS GPU-composited dual counter-rotating orbital rings (ZERO PathMeasure CPU cost)
+            if (busy) {
+                val orbit = rememberInfiniteTransition(label = "orbitalSpin")
+                val cwAngle by orbit.animateFloat(
+                    initialValue = 0f,
+                    targetValue = 360f,
+                    animationSpec = infiniteRepeatable(tween(1300, easing = LinearEasing)),
+                    label = "cwAngle",
+                )
+                val ccwAngle by orbit.animateFloat(
+                    initialValue = 360f,
+                    targetValue = 0f,
+                    animationSpec = infiniteRepeatable(tween(2300, easing = LinearEasing)),
+                    label = "ccwAngle",
+                )
+                val arcBrush = remember(brandColor) {
+                    Brush.sweepGradient(
+                        0.0f to Color.Transparent,
+                        0.55f to Color.Transparent,
+                        0.82f to brandColor.copy(alpha = 0.85f),
+                        1.0f to Color.White.copy(alpha = 0.95f),
+                    )
+                }
+                androidx.compose.foundation.Canvas(
+                    Modifier
+                        .fillMaxSize()
+                        .padding((6 * k).dp)
+                        .graphicsLayer { rotationZ = cwAngle },
+                ) {
+                    val strokeW = (2.8f * k).dp.toPx()
+                    drawArc(
+                        brush = arcBrush,
+                        startAngle = 0f,
+                        sweepAngle = 360f,
+                        useCenter = false,
+                        style = Stroke(width = strokeW, cap = StrokeCap.Round),
+                    )
+                }
+                androidx.compose.foundation.Canvas(
+                    Modifier
+                        .fillMaxSize()
+                        .padding((12 * k).dp)
+                        .graphicsLayer { rotationZ = ccwAngle },
+                ) {
+                    val strokeW = (1.6f * k).dp.toPx()
+                    drawArc(
+                        color = brandColor.copy(alpha = 0.45f),
+                        startAngle = 20f,
+                        sweepAngle = 72f,
+                        useCenter = false,
+                        style = Stroke(width = strokeW, cap = StrokeCap.Round),
+                    )
+                    drawArc(
+                        color = brandColor.copy(alpha = 0.28f),
+                        startAngle = 190f,
+                        sweepAngle = 36f,
+                        useCenter = false,
+                        style = Stroke(width = strokeW, cap = StrokeCap.Round),
+                    )
+                }
+            } else if (on) {
+                androidx.compose.foundation.Canvas(
+                    Modifier
+                        .fillMaxSize()
+                        .padding((6 * k).dp),
+                ) {
+                    drawCircle(
+                        color = emeraldHi.copy(alpha = 0.55f),
+                        style = Stroke(width = (2.1f * k).dp.toPx()),
+                    )
                 }
             }
 
-            // Inner sculpted squircle core — ZERO click ripple, ZERO scale bounce
-            Column(
+            // Sculpted obsidian-glass circular core with 60FPS GPU spring feedback
+            Box(
                 Modifier
                     .fillMaxSize()
-                    .padding((14 * k).dp)
-                    .clip(coreShape)
+                    .padding((20 * k).dp)
+                    .graphicsLayer {
+                        scaleX = pressScale
+                        scaleY = pressScale
+                        alpha = if (enabled) 1f else 0.5f
+                    }
+                    .clip(CircleShape)
                     .background(Brush.verticalGradient(listOf(coreTop, coreMid, coreBot)))
-                    .border(width = 1.5.dp, color = coreBorder, shape = coreShape)
+                    .border(width = 1.5.dp, color = coreBorder, shape = CircleShape)
                     .clickable(
                         interactionSource = interaction,
                         indication = null,
                         enabled = enabled,
                         onClick = onClick,
-                    )
-                    .alpha(if (enabled) 1f else 0.5f)
-                    .padding((10 * k).dp),
-                horizontalAlignment = Alignment.CenterHorizontally,
-                verticalArrangement = Arrangement.Center,
-            ) {
-                AnimatedContent(
-                    targetState = state,
-                    transitionSpec = {
-                        (fadeIn(tween(200, easing = FastOutSlowInEasing)) +
-                            scaleIn(initialScale = 0.88f, animationSpec = tween(220, easing = FastOutSlowInEasing))) togetherWith
-                            (fadeOut(tween(140)) + scaleOut(targetScale = 0.88f, animationSpec = tween(140)))
-                    },
-                    label = "connectCoreIcon",
-                ) { st ->
-                    val vec = when (st) {
-                        KeyState.On -> Icons.ShieldCheck
-                        KeyState.Busy -> Icons.Shield
-                        KeyState.Off -> icon
-                    }
-                    val tint = when (st) {
-                        KeyState.On -> Color.White
-                        KeyState.Busy -> Oryvex.brand
-                        KeyState.Off -> Oryvex.brand
-                    }
-                    Icon(
-                        imageVector = vec,
-                        contentDescription = contentDescription,
-                        modifier = Modifier.size((44 * k).dp),
-                        tint = tint,
-                    )
-                }
-                Spacer(Modifier.height((9 * k).dp))
-                Text(
-                    text = label,
-                    style = MaterialTheme.typography.labelMedium.copy(
-                        fontFamily = OryvexUiFont(),
-                        fontWeight = FontWeight.Bold,
-                        fontSize = (13.5f * k).sp,
-                        lineHeight = (18 * k).sp,
                     ),
-                    color = if (on) Color.White else Color(0xFFE2E8F0),
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
+                contentAlignment = Alignment.Center,
+            ) {
+                // Specular top glass highlight
+                Box(
+                    Modifier
+                        .align(Alignment.TopCenter)
+                        .padding(top = (8 * k).dp, start = (22 * k).dp, end = (22 * k).dp)
+                        .fillMaxWidth()
+                        .height((26 * k).dp)
+                        .clip(CircleShape)
+                        .background(
+                            Brush.verticalGradient(
+                                listOf(Color.White.copy(alpha = if (on) 0.26f else 0.14f), Color.Transparent),
+                            ),
+                        ),
                 )
-                if (note != null) {
-                    Spacer(Modifier.height((3 * k).dp))
-                    KeyNote(note, k, if (on) Color.White.copy(alpha = 0.92f) else Oryvex.mutedForeground)
+                Column(
+                    Modifier.padding((10 * k).dp),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.Center,
+                ) {
+                    AnimatedContent(
+                        targetState = state,
+                        transitionSpec = {
+                            (fadeIn(tween(180, easing = FastOutSlowInEasing)) +
+                                scaleIn(initialScale = 0.88f, animationSpec = tween(200, easing = FastOutSlowInEasing))) togetherWith
+                                (fadeOut(tween(120)) + scaleOut(targetScale = 0.88f, animationSpec = tween(120)))
+                        },
+                        label = "connectCoreIcon",
+                    ) { st ->
+                        val vec = when (st) {
+                            KeyState.On -> Icons.ShieldCheck
+                            KeyState.Busy -> Icons.Shield
+                            KeyState.Off -> icon
+                        }
+                        val tint = when (st) {
+                            KeyState.On -> Color.White
+                            KeyState.Busy -> Oryvex.brand
+                            KeyState.Off -> Oryvex.brand
+                        }
+                        Icon(
+                            imageVector = vec,
+                            contentDescription = contentDescription,
+                            modifier = Modifier.size((42 * k).dp),
+                            tint = tint,
+                        )
+                    }
+                    Spacer(Modifier.height((8 * k).dp))
+                    Text(
+                        text = label,
+                        style = MaterialTheme.typography.labelMedium.copy(
+                            fontFamily = OryvexUiFont(),
+                            fontWeight = FontWeight.Bold,
+                            fontSize = (13.5f * k).sp,
+                            lineHeight = (18 * k).sp,
+                        ),
+                        color = if (on) Color.White else Color(0xFFE2E8F0),
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                    if (note != null) {
+                        Spacer(Modifier.height((2 * k).dp))
+                        KeyNote(note, k, if (on) Color.White.copy(alpha = 0.92f) else Oryvex.mutedForeground)
+                    }
                 }
             }
         }
 
-        // Crisp 4-language localized status pill with generous vertical breathing room for Persian/Arabic descenders
+        // Crisp 4-language localized status pill
         Row(
             Modifier
                 .defaultMinSize(minHeight = (32 * k).dp)

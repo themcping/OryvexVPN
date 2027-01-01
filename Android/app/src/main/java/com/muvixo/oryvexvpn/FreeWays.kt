@@ -752,7 +752,7 @@ class FreeWays(private val context: Context, private val note: (String) -> Unit)
         if (o.through != null) return startTor(TorWay.Direct, country, o, TOR_INSIDE_MS)
         val last = runCatching { TorWay.valueOf(state().optString("last")) }.getOrNull()
         if (!o.cancelled()) {
-            VpnState.progressDetail("Tor: pre-scanning & racing parallel bridge waves…")
+            VpnState.progressDetail(context.getString(R.string.progress_tor_prescan_racing))
         }
         val results = LinkedBlockingQueue<Any>()
         val won = java.util.concurrent.atomic.AtomicBoolean()
@@ -827,7 +827,7 @@ class FreeWays(private val context: Context, private val note: (String) -> Unit)
     }
 
     /**
-     * UAC-style multi-wave bridge racing on Android:
+     * Multi-wave bridge racing on Android:
      * 1. Parallel reachability pre-scan of WebTunnel/obfs4 candidates (3.5s cap)
      * 2. Per-network score ranking + 30-min cooldown via TorBridgeScoreStore
      * 3. Sequential Waves 1..5 with mixed transports (WebTunnel + obfs4 + Snowflake AMP-cache)
@@ -839,14 +839,16 @@ class FreeWays(private val context: Context, private val note: (String) -> Unit)
         val scanTargets = pool.webtunnel + pool.obfs4
         if (scanTargets.isNotEmpty() && !o.cancelled()) {
             val probeCount = minOf(com.muvixo.oryvexvpn.tor.TorBridgePreScan.MAX_PROBE, scanTargets.size)
-            VpnState.progressDetail("Tor: pre-scanning $probeCount bridges in parallel…")
+            VpnState.progressDetail(context.getString(R.string.progress_tor_prescan_bridges, PersianDigits.format("$probeCount")))
             val live = com.muvixo.oryvexvpn.tor.TorBridgePreScan.scan(scanTargets, o.cancelled)
+            if (o.cancelled()) throw IOException("cancelled")
             if (live.isNotEmpty()) {
                 val sorted = live.entries.sortedBy { it.value }
                 note("Tor: pre-scan found ${live.size}/$probeCount reachable bridge(s) (best ${sorted.first().value}ms)")
                 sorted.take(8).forEach { (line, ms) -> torScoreStore.recordSuccess(netKey, line, ms) }
             }
         }
+        if (o.cancelled()) throw IOException("cancelled")
         val waves = com.muvixo.oryvexvpn.tor.TorWavePlan.buildWaves(pool, torScoreStore, netKey).filter { it.bridges.isNotEmpty() }
         if (waves.isEmpty()) return startTor(TorWay.Bridges, country, o, (deadline - System.currentTimeMillis()).coerceAtLeast(15_000L))
         var lastError: Exception? = null
@@ -856,7 +858,7 @@ class FreeWays(private val context: Context, private val note: (String) -> Unit)
             val waveBudget = if (idx == waves.lastIndex) remaining else minOf(remaining, if (idx == 0) 28_000L else 32_000L)
             if (waveBudget < 8_000L) break
             note("Tor: wave ${wave.waveNumber}/${waves.size} — racing ${wave.bridges.size} bridge(s) (WebTunnel=${wave.webtunnel.size}, obfs4=${wave.obfs4.size}, Snowflake=${wave.snowflake.size})")
-            VpnState.progressDetail("Tor: wave ${wave.waveNumber}/${waves.size} (${wave.bridges.size} bridges)…")
+            VpnState.progressDetail(context.getString(R.string.progress_tor_wave, PersianDigits.format("${wave.waveNumber}"), PersianDigits.format("${waves.size}"), PersianDigits.format("${wave.bridges.size}")))
             try {
                 return startTor(TorWay.Bridges, country, o, waveBudget, explicitBridges = wave.bridges, waveNumber = wave.waveNumber)
             } catch (e: Exception) {

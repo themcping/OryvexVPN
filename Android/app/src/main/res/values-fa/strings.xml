@@ -793,4 +793,12 @@
     <string name="alert_proton_signin_title">ورود به Proton VPN</string>
     <string name="alert_proton_signin_body">لطفاً قبل از اتصال وارد حساب Proton VPN خود شوید. برای ورود، صفحه اتصال‌ها را باز کنید.</string>
     <string name="alert_action_signin_proton">ورود به Proton VPN</string>
+    <string name="progress_checking_saved_endpoints">در حال بررسی هم‌زمان نقاط اتصال ذخیره‌شده…</string>
+    <string name="progress_testing_endpoint">در حال تست نقطه اتصال %1$s…</string>
+    <string name="progress_scanning_endpoints_parallel">در حال اسکن هم‌زمان نقاط اتصال…</string>
+    <string name="progress_racing_lanes">در حال تست هم‌زمان مسیرهای سریع اتصال…</string>
+    <string name="progress_tor_prescan_racing">Tor: پیش‌اسکن و تست هم‌زمان موج‌های پل…</string>
+    <string name="progress_tor_prescan_bridges">Tor: در حال پیش‌اسکن هم‌زمان %1$s پل…</string>
+    <string name="progress_tor_wave">Tor: موج %1$s از %2$s (%3$s پل)…</string>
+    <string name="logs_loading">در حال بارگذاری گزارش‌ها…</string>
 </resources>

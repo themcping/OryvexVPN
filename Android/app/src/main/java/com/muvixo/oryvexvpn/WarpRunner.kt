@@ -312,7 +312,7 @@ class WarpRunner(private val context: Context, private val log: File, private va
      * up within Warp.STAND_IN_MS. As on Windows (viaWarpChecked in src/main/core.ts).
      */
     /**
-     * Races up to 3 cached healthy endpoints in parallel (UAC-style bounded concurrent probe, 10s cap)
+     * Races up to 3 cached healthy endpoints in parallel (bounded concurrent probe, 10s cap)
      * so stale endpoints never block connection startup sequentially for 54s+.
      */
     private fun raceCachedEntries(
@@ -336,7 +336,7 @@ class WarpRunner(private val context: Context, private val log: File, private va
         if (candidates.isEmpty()) return null
         val budgetMs = if (psiphon) 18_000L else 10_000L
         note("OryvexVPN Direct: racing ${candidates.size} cached healthy endpoint(s) in parallel (${budgetMs / 1000}s cap)")
-        if (!silentProgress) VpnState.progressDetail("Checking saved endpoints in parallel…")
+        if (!silentProgress) VpnState.progressDetail(locStr(R.string.progress_checking_saved_endpoints))
         val queue = LinkedBlockingQueue<Pair<EndpointCacheStore.Entry, Won?>>()
         val done = java.util.concurrent.atomic.AtomicBoolean(false)
         val t0 = System.currentTimeMillis()
@@ -1057,9 +1057,9 @@ class WarpRunner(private val context: Context, private val log: File, private va
         val methodSummary = methods.joinToString(" · ") { it.name.uppercase() }
         if (!silentProgress) VpnState.progressDetail(
             when {
-                peer != null -> "Testing endpoint $peer…"
-                scanMode.isNotEmpty() -> "Scanning endpoints in parallel…"
-                else -> "Racing fast connection lanes…"
+                peer != null -> locStr(R.string.progress_testing_endpoint, peer)
+                scanMode.isNotEmpty() -> locStr(R.string.progress_scanning_endpoints_parallel)
+                else -> locStr(R.string.progress_racing_lanes)
             }
         )
         val deadline = System.currentTimeMillis() + timeoutMs

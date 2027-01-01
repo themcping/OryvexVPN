@@ -1,6 +1,6 @@
 import { TitleBar } from './components/TitleBar'
 import { getOryvexTheme } from '../../shared/themes'
-import { useCallback, useEffect, useRef, useState, type ReactElement, type ReactNode } from 'react'
+import { memo, startTransition, useCallback, useEffect, useMemo, useRef, useState, type ReactElement, type ReactNode } from 'react'
 import { ArrowDown, ArrowUp, Download, Globe, Loader2, Sliders, Zap } from 'lucide-react'
 import { Planet, PlugsConnected, WifiHigh, ShieldCheck, SlidersHorizontal, SquaresFour, TerminalWindow, Wrench, type Icon as PhosphorIcon } from '@phosphor-icons/react'
 import { toast } from 'sonner'
@@ -25,6 +25,17 @@ import { Logs } from './pages/Logs'
 import { Tools } from './pages/Tools'
 import { RemoteSharePage } from './pages/RemoteShare'
 import { SettingsPage } from './pages/Settings'
+
+const MemoHome = memo(Home)
+const MemoFree = memo(Free)
+const MemoServers = memo(Servers)
+const MemoApps = memo(Apps)
+const MemoShare = memo(RemoteSharePage)
+const MemoTools = memo(Tools)
+const MemoLogs = memo(Logs)
+const MemoSettings = memo(SettingsPage)
+const EMPTY_LOGS: LogLine[] = []
+const MAX_RENDERER_LOGS = 1500
 
 export const api = window.oryvex
 
@@ -87,9 +98,22 @@ function errorToast(openLogs: () => void) {
 
 export function App() {
   const [page, setPage] = useState<Page>('home')
+  const [mountedPages, setMountedPages] = useState<Set<Page>>(() => new Set<Page>(['home']))
   const [tab, setTab] = useState<string>()
   const pageRef = useRef(page)
   pageRef.current = page
+  const go = useCallback((p: Page, nextTab?: string) => {
+    setPage(p)
+    setTab(nextTab)
+    startTransition(() => {
+      setMountedPages((prev) => {
+        if (prev.has(p)) return prev
+        const next = new Set(prev)
+        next.add(p)
+        return next
+      })
+    })
+  }, [])
   const [state, setState] = useState<AppState>()
   const [status, setStatus] = useState<CoreStatus>({ state: 'stopped' })
   const [stats, setStats] = useState<TrafficStats>()
@@ -134,23 +158,23 @@ export function App() {
   useEffect(() => {
     void api.getState().then(setState)
     void api.getStatus().then(setStatus)
-    void api.getLogs().then((lines) => setLogs(lines))
+    void api.getLogs().then((lines) => setLogs(lines.length > MAX_RENDERER_LOGS ? lines.slice(-MAX_RENDERER_LOGS) : lines))
     void api.getUpdate().then(setUpdate)
     const offs = [
       api.onState(setState),
       api.onStatus((s) => {
         setStatus(s)
         if (s.state === 'stopped') setStats(undefined)
-        if (s.error && pageRef.current !== 'home') toast.error(t(s.error), errorToast(() => setPage('logs')))
+        if (s.error && pageRef.current !== 'home') toast.error(t(s.error), errorToast(() => go('logs')))
       }),
       api.onStats(setStats),
-      api.onLogs((lines) => setLogs((prev) => [...prev, ...lines])),
+      api.onLogs((lines) => setLogs((prev) => { const next = [...prev, ...lines]; return next.length > MAX_RENDERER_LOGS ? next.slice(-MAX_RENDERER_LOGS) : next })),
       api.onResync(() => {
         void api.getStatus().then((s) => {
           setStatus(s)
           if (s.state === 'stopped') setStats(undefined)
         })
-        void api.getLogs().then((lines) => setLogs(lines))
+        void api.getLogs().then((lines) => setLogs(lines.length > MAX_RENDERER_LOGS ? lines.slice(-MAX_RENDERER_LOGS) : lines))
       }),
       api.onUpdate(setUpdate),
       api.onDiagnosticAlert((alert) => {
@@ -181,23 +205,23 @@ export function App() {
       return
     }
     if (actionId === 'open-free') {
-      setPage('free')
+      go('free')
       return
     }
     if (actionId === 'open-warp-tools') {
-      setPage('tools')
+      go('tools')
       return
     }
     if (actionId === 'open-servers') {
-      setPage('servers')
+      go('servers')
       return
     }
     if (actionId === 'open-settings') {
-      setPage('settings')
+      go('settings')
       return
     }
     if (actionId === 'open-logs') {
-      setPage('logs')
+      go('logs')
       return
     }
   }, [])
@@ -210,7 +234,7 @@ export function App() {
     } catch (e) {
       // Suppress duplicate toast when a SweetAlert diagnostic modal is already presenting this failure
       if (Date.now() - lastAlertAtRef.current < 1500) return
-      toast.error(errorMessage(e), errorToast(() => setPage('logs')))
+      toast.error(errorMessage(e), errorToast(() => go('logs')))
     }
   }, [])
 
@@ -234,16 +258,14 @@ export function App() {
     state,
     status,
     stats,
-    logs,
+    logs: EMPTY_LOGS,
     update,
     run,
-    go: (p: Page, t?: string) => {
-      setPage(p)
-      setTab(t)
-    },
+    go,
     tab,
     onLanguageChange: switchLanguage
   }
+  const logProps: PageProps = { ...props, logs }
 
   const summary = connectionSummary(status)
   const server = state.servers.find((s) => s.id === (status.serverId ?? state.selectedServerId))
@@ -289,14 +311,14 @@ export function App() {
 
         <main className="min-w-0 flex-1 overflow-x-hidden overflow-y-auto">
           <div className="mx-auto max-w-5xl px-4 sm:px-6 lg:px-8 pt-4 sm:pt-5 pb-7">
-            {page === 'home' && <div className="animate-page-in"><Home {...props} /></div>}
-            {page === 'free' && <div className="animate-page-in"><Free {...props} /></div>}
-            {page === 'servers' && <div className="animate-page-in"><Servers {...props} /></div>}
-            {page === 'apps' && <div className="animate-page-in"><Apps {...props} /></div>}
-            {page === 'share' && <div className="animate-page-in"><RemoteSharePage {...props} /></div>}
-            {page === 'logs' && <div className="animate-page-in"><Logs {...props} /></div>}
-            {page === 'tools' && <div className="animate-page-in"><Tools {...props} /></div>}
-            {page === 'settings' && <div className="animate-page-in"><SettingsPage {...props} /></div>}
+            {mountedPages.has('home') && <div className={page === 'home' ? 'animate-page-in' : 'hidden'}><MemoHome {...props} /></div>}
+            {mountedPages.has('free') && <div className={page === 'free' ? 'animate-page-in' : 'hidden'}><MemoFree {...props} /></div>}
+            {mountedPages.has('servers') && <div className={page === 'servers' ? 'animate-page-in' : 'hidden'}><MemoServers {...props} /></div>}
+            {mountedPages.has('apps') && <div className={page === 'apps' ? 'animate-page-in' : 'hidden'}><MemoApps {...props} /></div>}
+            {mountedPages.has('share') && <div className={page === 'share' ? 'animate-page-in' : 'hidden'}><MemoShare {...props} /></div>}
+            {page === 'logs' && <div className="animate-page-in"><MemoLogs {...logProps} /></div>}
+            {mountedPages.has('tools') && <div className={page === 'tools' ? 'animate-page-in' : 'hidden'}><MemoTools {...props} /></div>}
+            {mountedPages.has('settings') && <div className={page === 'settings' ? 'animate-page-in' : 'hidden'}><MemoSettings {...props} /></div>}
           </div>
         </main>
 

@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react'
 import { Check, Loader2, Radio, Globe, AlertCircle, Shield, Waypoints } from 'lucide-react'
 import type { CoreStatus, ServerProfile } from '../../../shared/types'
 import { t, toLocalizedDigits } from '../i18n'
+import { progressText as translateProgress } from '../pages/Home'
 import { cn } from '../lib/utils'
 
 interface Props {
@@ -169,7 +170,7 @@ export function ConnectionProcessCard({ status, server }: Props) {
 
   const steps = direct ? directSteps : tor ? torSteps : genericSteps
   const pct = tor ? (torPct ?? 0) : connected ? 100 : Math.min(95, steps.filter((s) => s.state === 'done').length * 25 + 15)
-  const footerLine = cleanStageText(status.progress)
+  const footerLine = status.progress ? cleanStageText(translateProgress(status.progress)) : ''
 
   return (
     <div

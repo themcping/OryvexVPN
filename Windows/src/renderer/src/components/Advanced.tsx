@@ -60,11 +60,40 @@ function PartSelect(props: {
 }) {
   const { className, value, shown, label, quick, kinds, own, publicServers = [], allowed, disabled, onChange } = props
   const [open, setOpen] = useState(false)
+  const [mounted, setMounted] = useState(false)
+  const [closing, setClosing] = useState(false)
   const [query, setQuery] = useState('')
   const triggerRef = useRef<HTMLButtonElement>(null)
   const menuRef = useRef<HTMLDivElement>(null)
   const inputRef = useRef<HTMLInputElement>(null)
-  const [pos, setPos] = useState<{ top: number; left: number; width: number; maxHeight: number }>({ top: 0, left: 0, width: 280, maxHeight: 340 })
+  const closeTimerRef = useRef<number | null>(null)
+  const [pos, setPos] = useState<{ top: number; left: number; width: number; maxHeight: number; openUp: boolean }>({ top: 0, left: 0, width: 280, maxHeight: 340, openUp: false })
+
+  const openMenu = () => {
+    if (closeTimerRef.current) {
+      window.clearTimeout(closeTimerRef.current)
+      closeTimerRef.current = null
+    }
+    setClosing(false)
+    setMounted(true)
+    setOpen(true)
+  }
+
+  const closeMenu = () => {
+    setOpen(false)
+    setClosing(true)
+    if (closeTimerRef.current) window.clearTimeout(closeTimerRef.current)
+    closeTimerRef.current = window.setTimeout(() => {
+      setMounted(false)
+      setClosing(false)
+      setQuery('')
+      closeTimerRef.current = null
+    }, 145)
+  }
+
+  useEffect(() => () => {
+    if (closeTimerRef.current) window.clearTimeout(closeTimerRef.current)
+  }, [])
 
   const updatePos = () => {
     const el = triggerRef.current
@@ -78,22 +107,19 @@ function PartSelect(props: {
     const maxHeight = Math.max(180, Math.min(360, (openUp ? spaceAbove : spaceBelow) - 8))
     const top = openUp ? Math.max(margin, rect.top - maxHeight - 6) : Math.min(window.innerHeight - margin - 180, rect.bottom + 6)
     const left = Math.max(margin, Math.min(window.innerWidth - menuW - margin, rect.left + rect.width / 2 - menuW / 2))
-    setPos({ top, left, width: menuW, maxHeight })
+    setPos({ top, left, width: menuW, maxHeight, openUp })
   }
 
   useEffect(() => {
-    if (!open) {
-      setQuery('')
-      return
-    }
+    if (!open) return
     updatePos()
     const tId = window.setTimeout(() => inputRef.current?.focus(), 20)
     const onDown = (e: MouseEvent) => {
       if (triggerRef.current?.contains(e.target as Node) || menuRef.current?.contains(e.target as Node)) return
-      setOpen(false)
+      closeMenu()
     }
     const onKey = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') setOpen(false)
+      if (e.key === 'Escape') closeMenu()
     }
     window.addEventListener('mousedown', onDown)
     window.addEventListener('keydown', onKey)
@@ -133,7 +159,7 @@ function PartSelect(props: {
 
   const pick = (v: string) => {
     onChange(v)
-    setOpen(false)
+    closeMenu()
   }
 
   return (
@@ -144,23 +170,26 @@ function PartSelect(props: {
         disabled={disabled}
         aria-label={label}
         aria-expanded={open}
-        onClick={() => !disabled && setOpen((o) => !o)}
+        onClick={() => !disabled && (open ? closeMenu() : openMenu())}
         className={cn(
           'inline-flex items-center justify-between border text-sm transition-colors outline-none focus-visible:ring-2 focus-visible:ring-ring/50 disabled:cursor-not-allowed disabled:opacity-50',
           className ?? quiet
         )}
       >
         <span className="truncate">{shown}</span>
-        <ChevronDown className={cn('text-muted-foreground size-3.5 shrink-0 transition-transform', open && 'rotate-180')} />
+        <ChevronDown className={cn('text-muted-foreground size-3.5 shrink-0 transition-transform duration-200', open && 'rotate-180')} />
       </button>
-      {open &&
+      {mounted &&
         createPortal(
           <div
             ref={menuRef}
-            style={{ top: pos.top, left: pos.left, width: pos.width, maxHeight: pos.maxHeight }}
-            className="animate-oryvex-popover-in fixed z-[80] flex flex-col overflow-hidden rounded-xl border border-border/90 bg-[#0D0D12]/98 text-foreground"
+            style={{ top: pos.top, left: pos.left, width: pos.width, maxHeight: pos.maxHeight, transformOrigin: pos.openUp ? 'bottom center' : 'top center' }}
+            className={cn(
+              closing ? 'oryvex-popover-exit' : 'oryvex-popover-enter',
+              'fixed z-[80] flex flex-col overflow-hidden rounded-xl border border-border/90 bg-[#0D0D12]/98 text-foreground'
+            )}
           >
-            <div className="flex items-center gap-2 border-b border-border/60 bg-[#0A101E]/90 px-2.5 py-2">
+            <div className="flex items-center gap-2 border-b border-border/60 bg-[#08080B]/95 px-2.5 py-2">
               <Search className="text-muted-foreground size-3.5 shrink-0" />
               <input
                 ref={inputRef}

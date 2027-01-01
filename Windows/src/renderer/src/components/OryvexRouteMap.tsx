@@ -1,5 +1,6 @@
 import { memo, useId } from 'react'
 import { Flag, countryName } from '@/components/common'
+import { RollingNumber } from '@/components/RollingNumber'
 import { t, toLocalizedDigits } from '@/i18n'
 import { cn } from '@/lib/utils'
 
@@ -154,14 +155,14 @@ export const OryvexRouteMap = memo(function OryvexRouteMap({ connected, connecti
   const originTagW = Math.max(46, Math.min(88, originTag.length * 7.2 + 20))
   const originTagPos = pinBadgePos(origin, originTagW, true)
 
-  const exitTag = exitCode ? (exitCity ? `${exitCode} · ${exitCity}` : countryName(exitCode) || exitCode) : undefined
+  const exitTag = exitCode ? (countryName(exitCode) || exitCode) : undefined
   const exitTagW = exitTag ? Math.max(58, Math.min(148, exitTag.length * 6.8 + 22)) : 0
   const exitTagPos = target && exitTag ? pinBadgePos(target, exitTagW, target[1] < H * 0.42) : undefined
 
   return (
     <div
       className={cn(
-        'relative w-full overflow-hidden rounded-2xl border border-[#1F1F26] bg-[#080D18]',
+        'relative w-full overflow-hidden rounded-2xl border border-[#1F1F26] bg-[#050507]',
         'aspect-[2.5/1] min-h-[176px] max-h-[250px]',
         className
       )}
@@ -219,13 +220,28 @@ export const OryvexRouteMap = memo(function OryvexRouteMap({ connected, connecti
           />
         ))}
 
-        {/* Smooth curved Bezier route arc(s) + 60fps comet pulse */}
+        {/* Smooth curved Bezier route arc(s) + 60fps flowing dashes & comet pulse */}
         {leg1Arc && leg2Arc && relay && target ? (
           <>
             <path d={leg1Arc} fill="none" stroke="var(--primary)" strokeOpacity={0.22} strokeWidth={7} strokeLinecap="round" />
             <path d={leg1Arc} fill="none" stroke="var(--brand)" strokeWidth={2.4} strokeLinecap="round" />
+            <path d={leg1Arc} fill="none" stroke="#ffffff" strokeOpacity={0.48} strokeWidth={1.8} strokeLinecap="round" strokeDasharray="6 12" className="oryvex-route-flow" />
+            <circle r={6} fill="var(--brand)" fillOpacity={0.35}>
+              <animateMotion dur="1.8s" repeatCount="indefinite" path={leg1Arc} />
+            </circle>
+            <circle r={2.8} fill="#ffffff">
+              <animateMotion dur="1.8s" repeatCount="indefinite" path={leg1Arc} />
+            </circle>
+
             <path d={leg2Arc} fill="none" stroke="#10B981" strokeOpacity={0.24} strokeWidth={7} strokeLinecap="round" />
             <path d={leg2Arc} fill="none" stroke="#34D399" strokeWidth={2.4} strokeLinecap="round" />
+            <path d={leg2Arc} fill="none" stroke="#ffffff" strokeOpacity={0.5} strokeWidth={1.8} strokeLinecap="round" strokeDasharray="6 12" className="oryvex-route-flow" />
+            <circle r={6} fill="#34D399" fillOpacity={0.38}>
+              <animateMotion dur="1.8s" begin="0.9s" repeatCount="indefinite" path={leg2Arc} />
+            </circle>
+            <circle r={2.8} fill="#ffffff">
+              <animateMotion dur="1.8s" begin="0.9s" repeatCount="indefinite" path={leg2Arc} />
+            </circle>
 
             <circle cx={relay[0]} cy={relay[1]} r={5} fill="var(--primary)" />
             <circle cx={relay[0]} cy={relay[1]} r={2.2} fill="#ffffff" />
@@ -240,7 +256,7 @@ export const OryvexRouteMap = memo(function OryvexRouteMap({ connected, connecti
           </>
         ) : mainArc && target ? (
           <>
-            <path d={mainArc} fill="none" stroke={accentStroke} strokeOpacity={0.2} strokeWidth={8} strokeLinecap="round" />
+            <path d={mainArc} fill="none" stroke={accentStroke} strokeOpacity={0.22} strokeWidth={8} strokeLinecap="round" />
             <path
               d={mainArc}
               fill="none"
@@ -248,16 +264,38 @@ export const OryvexRouteMap = memo(function OryvexRouteMap({ connected, connecti
               strokeWidth={2.6}
               strokeLinecap="round"
               strokeDasharray={connecting && !connected ? '8 7' : undefined}
+              className={connecting && !connected ? 'oryvex-route-flow' : undefined}
             />
-
+            <path
+              d={mainArc}
+              fill="none"
+              stroke="#ffffff"
+              strokeOpacity={connected ? 0.45 : 0.32}
+              strokeWidth={1.6}
+              strokeLinecap="round"
+              strokeDasharray="6 12"
+              className="oryvex-route-flow"
+            />
+            <circle r={6.5} fill={accentHi} fillOpacity={0.36}>
+              <animateMotion dur={connected ? '1.9s' : '1.4s'} repeatCount="indefinite" path={mainArc} />
+            </circle>
+            <circle r={2.9} fill="#ffffff">
+              <animateMotion dur={connected ? '1.9s' : '1.4s'} repeatCount="indefinite" path={mainArc} />
+            </circle>
           </>
         ) : null}
 
-        {/* Active exit pin + dual smooth sonar rings */}
+        {/* Active exit pin + dual smooth animated sonar rings */}
         {target && (
           <g>
-            <circle cx={target[0]} cy={target[1]} r={14} fill="none" stroke={accentStroke} strokeWidth={1.4} strokeOpacity={0.42} />
-            <circle cx={target[0]} cy={target[1]} r={22} fill="none" stroke={accentHi} strokeWidth={1} strokeOpacity={0.2} />
+            <circle cx={target[0]} cy={target[1]} r={6} fill="none" stroke={accentStroke} strokeWidth={1.6}>
+              <animate attributeName="r" values="6;24" dur="2.2s" repeatCount="indefinite" />
+              <animate attributeName="stroke-opacity" values="0.72;0" dur="2.2s" repeatCount="indefinite" />
+            </circle>
+            <circle cx={target[0]} cy={target[1]} r={6} fill="none" stroke={accentHi} strokeWidth={1.2}>
+              <animate attributeName="r" values="6;24" dur="2.2s" begin="1.1s" repeatCount="indefinite" />
+              <animate attributeName="stroke-opacity" values="0.52;0" dur="2.2s" begin="1.1s" repeatCount="indefinite" />
+            </circle>
             <circle cx={target[0]} cy={target[1]} r={5.8} fill={accentStroke} />
             <circle cx={target[0]} cy={target[1]} r={2.4} fill="#ffffff" />
           </g>
@@ -340,18 +378,24 @@ export const OryvexRouteMap = memo(function OryvexRouteMap({ connected, connecti
         )}
       </div>
 
-      {/* Bottom exit telemetry HUD */}
-      {connected && exitCode && (
-        <div className="pointer-events-none absolute start-3 bottom-2.5 inline-flex items-center gap-2 rounded-xl border border-[#10B981]/40 bg-[#000000]/92 px-2.5 py-1.5 text-xs">
+      {/* Bottom exit location telemetry HUD */}
+      {(connected || connecting) && exitCode && (
+        <div
+          className={cn(
+            'pointer-events-none absolute start-3 bottom-2.5 inline-flex items-center gap-2 rounded-xl border bg-[#000000]/92 px-2.5 py-1.5 text-xs',
+            connected ? 'border-[#10B981]/45' : 'border-primary/45'
+          )}
+        >
           <Flag code={exitCode} className="h-3.5 w-5 rounded-[2px]" />
           <span className="font-semibold text-slate-100">
             {countryName(exitCode)}
             {exitCity ? ` · ${exitCity}` : ''}
           </span>
-          {delayMs !== undefined && delayMs > 0 && (
-            <span dir="ltr" className={cn('font-mono text-[11px] font-medium', delayMs >= 800 ? 'text-destructive' : delayMs >= 300 ? 'text-amber-400' : 'text-[#34D399]')}>
-              {toLocalizedDigits(`${delayMs} ms`)}
-            </span>
+          {connected && delayMs !== undefined && delayMs > 0 && (
+            <RollingNumber
+              value={toLocalizedDigits(`${delayMs} ms`)}
+              className={cn('font-mono text-[11px] font-semibold', delayMs >= 800 ? 'text-destructive' : delayMs >= 300 ? 'text-amber-400' : 'text-[#34D399]')}
+            />
           )}
         </div>
       )}

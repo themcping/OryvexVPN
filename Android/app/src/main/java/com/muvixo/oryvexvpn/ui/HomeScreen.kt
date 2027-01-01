@@ -232,11 +232,13 @@ private fun ConnectionCard(model: AppModel, canConnect: Boolean, mapHeight: Dp) 
             }
         }
         if (mapHeight > 0.dp && error == null) {
+            val selectedFallbackCountry = model.servers.firstOrNull { it.id == model.selected }?.country
+                ?: (if (model.warpSelected) warpShownCode(model) else null)
             HorizontalDivider(color = Oryvex.border)
             OryvexRouteMap(
                 connected = running,
                 connecting = status == VpnState.Status.Starting,
-                exitCountry = health.country,
+                exitCountry = health.country ?: (if (running || status == VpnState.Status.Starting) selectedFallbackCountry else null),
                 exitCity = health.city,
                 delayMs = health.delay.takeIf { it > 0 },
                 isWarp = model.throughWarp,
@@ -310,7 +312,7 @@ private fun androidx.compose.foundation.layout.RowScope.ExitDetails(model: AppMo
                     Text(stringResource(R.string.health_live), style = MaterialTheme.typography.labelSmall, color = Oryvex.mutedForeground, maxLines = 1)
                     Spacer(Modifier.width(6.dp))
                 }
-                Text(PersianDigits.format(stringResource(R.string.delay_ms, health.delay)), style = MaterialTheme.typography.labelMedium.copy(fontFamily = OryvexUiFont(), fontWeight = FontWeight.SemiBold), color = delayColor(health.delay), maxLines = 1)
+                RollingNumberText(text = PersianDigits.format(stringResource(R.string.delay_ms, health.delay)), style = MaterialTheme.typography.labelMedium.copy(fontFamily = OryvexUiFont(), fontWeight = FontWeight.SemiBold), color = delayColor(health.delay))
             }
         }
     }
@@ -346,8 +348,8 @@ private fun Meter(icon: ImageVector, label: String, value: String, live: Boolean
             )
         }
         Spacer(Modifier.height(3.dp))
-        Text(
-            value,
+        RollingNumberText(
+            text = value,
             style = MaterialTheme.typography.labelLarge.copy(
                 fontFamily = OryvexUiFont(),
                 fontSize = 12.sp,
@@ -355,9 +357,6 @@ private fun Meter(icon: ImageVector, label: String, value: String, live: Boolean
                 fontWeight = if (live) FontWeight.SemiBold else FontWeight.Medium,
             ),
             color = if (live) Oryvex.foreground else Oryvex.mutedForeground,
-            maxLines = 1,
-            softWrap = false,
-            overflow = TextOverflow.Ellipsis,
         )
     }
 }

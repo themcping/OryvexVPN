@@ -42,6 +42,8 @@ data class BoxInput(
     val bypassRussia: Boolean = false,
     /** Chinese sites (.cn and China's lists) go direct; off by default. */
     val bypassChina: Boolean = false,
+    /** Always-on local HTTP/SOCKS5 mixed proxy listener on 127.0.0.1:<port> (default 2080). */
+    val localMixedPort: Int? = null,
     /** Remote/LAN Share mixed proxy listener on 0.0.0.0:<port>, when enabled. */
     val shareListen: LocalAccess? = null,
     val enableIpv6: Boolean = false,
@@ -231,7 +233,13 @@ object BoxConfig {
             countrySets += sets
         }
 
-        if (input.tcpOnly) routeRules.put(JSONObject().put("inbound", JSONArray().put("tun-in")).put("network", "udp").put("action", "reject").put("no_drop", true))
+        if (input.tcpOnly) {
+            val tcpOnlyInbounds = JSONArray().put("tun-in")
+            if (input.proxy != null) tcpOnlyInbounds.put("oryvex-in")
+            if (input.localMixedPort != null) tcpOnlyInbounds.put("mixed-in")
+            if (input.shareListen != null) tcpOnlyInbounds.put("remote-share-in")
+            routeRules.put(JSONObject().put("inbound", tcpOnlyInbounds).put("network", "udp").put("action", "reject").put("no_drop", true))
+        }
 
         // After the Iranian rules, so Iranian sites still get their real addresses from the phone's DNS.
         if (input.fakeIp) dnsRules.put(JSONObject().put("query_type", JSONArray().put("A").put("AAAA")).put("server", "fake"))
@@ -264,6 +272,15 @@ object BoxConfig {
                     .put("listen", "127.0.0.1")
                     .put("listen_port", p.port)
                     .put("users", JSONArray().put(JSONObject().put("username", p.user).put("password", p.secret))),
+            )
+        }
+        input.localMixedPort?.let { port ->
+            inbounds.put(
+                JSONObject()
+                    .put("type", "mixed")
+                    .put("tag", "mixed-in")
+                    .put("listen", "127.0.0.1")
+                    .put("listen_port", port),
             )
         }
         input.shareListen?.let { s ->

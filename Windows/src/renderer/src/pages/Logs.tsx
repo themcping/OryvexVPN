@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
-import { Copy, Languages, ScrollText, Search } from 'lucide-react'
+import { Copy, Languages, Loader2, ScrollText, Search } from 'lucide-react'
 import type { LogLine } from '../../../shared/types'
 import type { PageProps } from '../App'
 import { cn } from '@/lib/utils'
@@ -65,14 +65,34 @@ function LogView({ logs, run }: Pick<PageProps, 'logs' | 'run'>) {
   const endRef = useRef<HTMLDivElement>(null)
   const boxRef = useRef<HTMLDivElement>(null)
   const [follow, setFollow] = useState(true)
+  const [loadingLogs, setLoadingLogs] = useState(logs.length > 80)
+  const [visibleCount, setVisibleCount] = useState(300)
 
   useEffect(() => {
     setAutoTranslate(lang !== 'en')
   }, [lang])
 
+  useEffect(() => {
+    if (!loadingLogs) return
+    let raf2 = 0
+    let timer = 0
+    const raf1 = requestAnimationFrame(() => {
+      raf2 = requestAnimationFrame(() => {
+        timer = window.setTimeout(() => setLoadingLogs(false), 60)
+      })
+    })
+    return () => {
+      cancelAnimationFrame(raf1)
+      cancelAnimationFrame(raf2)
+      window.clearTimeout(timer)
+    }
+  }, [loadingLogs])
+
   const query = search.trim().toLowerCase()
   const ids = new Set(query ? logs.filter((l) => l.text.toLowerCase().includes(query)).map((l) => connId(l.text)).filter(Boolean) : [])
   const shown = logs.filter((l) => (!errorsOnly || l.level !== 'info') && (!query || l.text.toLowerCase().includes(query) || ids.has(connId(l.text))))
+  const hiddenCount = Math.max(0, shown.length - visibleCount)
+  const renderedLogs = hiddenCount > 0 ? shown.slice(-visibleCount) : shown
 
   // Asynchronously translate recent unmatched English log lines via free multi-API fallback
   useEffect(() => {
@@ -140,7 +160,13 @@ function LogView({ logs, run }: Pick<PageProps, 'logs' | 'run'>) {
       </div>
 
       <Card className="min-h-0 flex-1 gap-0 overflow-hidden py-0">
-        {!shown.length ? (
+        {loadingLogs ? (
+          <div className="flex h-full flex-col items-center justify-center gap-3 p-8 text-center">
+            <Loader2 className="text-brand size-6 animate-spin" />
+            <div className="text-sm font-medium text-foreground">{t('Loading logs…')}</div>
+            <div className="text-xs text-muted-foreground">{t('{n} lines ready', { n: toLocalizedDigits(logs.length) })}</div>
+          </div>
+        ) : !shown.length ? (
           <EmptyState icon={ScrollText} title={logs.length ? t('Nothing matches') : t('No logs yet')} description={logs.length ? t('Try another search.') : t('Logs appear when you connect.')} />
         ) : (
           <div
@@ -148,10 +174,20 @@ function LogView({ logs, run }: Pick<PageProps, 'logs' | 'run'>) {
             onScroll={(e) => {
               const el = e.currentTarget
               setFollow(el.scrollHeight - el.scrollTop - el.clientHeight < 40)
+              if (el.scrollTop < 120 && hiddenCount > 0) {
+                setVisibleCount((c) => c + 400)
+              }
             }}
             className="h-full overflow-y-auto px-4 py-3 font-mono text-xs leading-relaxed"
           >
-            {shown.map((l, i) => {
+            {hiddenCount > 0 && (
+              <div className="mb-2 flex justify-center">
+                <Button variant="outline" size="sm" onClick={() => setVisibleCount((c) => c + 500)}>
+                  {t('Load older logs ({n} more)', { n: toLocalizedDigits(hiddenCount) })}
+                </Button>
+              </div>
+            )}
+            {renderedLogs.map((l, i) => {
               const rendered = renderLogText(l.text)
               const { tag, body } = splitLogTag(rendered)
               const hasPersian = /[\u0600-\u06FF]/.test(body)

@@ -108,6 +108,9 @@ import androidx.compose.foundation.Image
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.layout.layout
+import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.unit.sp
 import com.muvixo.oryvexvpn.ui.CfScannerSheet
@@ -238,7 +241,8 @@ private fun OryvexApp(model: AppModel, page: Screen, onPage: (Screen) -> Unit, o
     var enterDialog by remember { mutableStateOf(false) }
     var publicDialog by remember { mutableStateOf(false) }
     var appFilter by rememberSaveable { mutableStateOf("") }
-    var log by remember { mutableStateOf("") }
+    var visited by remember { mutableStateOf(setOf(Screen.Home)) }
+    if (page !in visited) visited = visited + page
 
     // Apps opens from Settings now, so back goes there.
     BackHandler(enabled = page != Screen.Home) { onPage(if (page == Screen.Apps) Screen.Settings else Screen.Home) }
@@ -264,13 +268,7 @@ private fun OryvexApp(model: AppModel, page: Screen, onPage: (Screen) -> Unit, o
         }
     }
 
-    // The log follows the connection while it is on screen.
-    LaunchedEffect(page) {
-        while (page == Screen.Logs) {
-            log = withContext(Dispatchers.IO) { model.readLog() }
-            delay(2_000)
-        }
-    }
+
 
     Scaffold(
         containerColor = Oryvex.background,
@@ -299,26 +297,29 @@ private fun OryvexApp(model: AppModel, page: Screen, onPage: (Screen) -> Unit, o
                         BusyBar(stringResource(res), Modifier.padding(horizontal = 16.dp, vertical = 6.dp))
                     }
                 }
-                // Each page lays itself out: the dashboard fits the screen, the others scroll what they need to.
-                AnimatedContent(
-                    targetState = page,
-                    transitionSpec = {
-                        (fadeIn(tween(200, easing = FastOutSlowInEasing)) +
-                            slideInVertically(tween(210, easing = FastOutSlowInEasing)) { it / 32 }) togetherWith
-                            (fadeOut(tween(150, easing = FastOutLinearInEasing)) +
-                                slideOutVertically(tween(150, easing = FastOutLinearInEasing)) { -it / 40 })
-                    },
-                    label = "oryvex_page",
-                    modifier = Modifier.weight(1f),
-                ) { activePage ->
-                    when (activePage) {
-                        Screen.Home -> HomeScreen(model, onConnect = onConnect, onOpenServers = { onPage(if (model.waySelected) Screen.Free else Screen.Servers) }, onAdd = { addSheet = true })
-                        Screen.Free -> FreePage(model, onPublic = { publicDialog = true }, onPicked = { onPage(Screen.Home) })
-                        Screen.Servers -> ServersPage(model, onAdd = { addSheet = true }, onPublic = { publicDialog = true }, onPicked = { onPage(Screen.Home) })
-                        Screen.Share -> RemoteSharePage(model)
-                        Screen.Apps -> AppsPage(model, appFilter, { appFilter = it }, onBack = { onPage(Screen.Settings) })
-                        Screen.Logs -> LogsPage(log)
-                        Screen.Settings -> SettingsPage(model, onOpenApps = { onPage(Screen.Apps) })
+                // Zero-teardown keep-alive tab host: visited primary screens stay composed while inactive
+                // tabs skip measure/layout/draw completely — instant 60FPS switching with preserved scroll state.
+                Box(Modifier.weight(1f).fillMaxWidth()) {
+                    KeepAliveTab(Screen.Home in visited, page == Screen.Home) {
+                        HomeScreen(model, onConnect = onConnect, onOpenServers = { onPage(if (model.waySelected) Screen.Free else Screen.Servers) }, onAdd = { addSheet = true })
+                    }
+                    KeepAliveTab(Screen.Free in visited, page == Screen.Free) {
+                        FreePage(model, onPublic = { publicDialog = true }, onPicked = { onPage(Screen.Home) })
+                    }
+                    KeepAliveTab(Screen.Servers in visited, page == Screen.Servers) {
+                        ServersPage(model, onAdd = { addSheet = true }, onPublic = { publicDialog = true }, onPicked = { onPage(Screen.Home) })
+                    }
+                    KeepAliveTab(Screen.Share in visited, page == Screen.Share) {
+                        RemoteSharePage(model)
+                    }
+                    KeepAliveTab(Screen.Settings in visited, page == Screen.Settings) {
+                        SettingsPage(model, onOpenApps = { onPage(Screen.Apps) })
+                    }
+                    if (page == Screen.Apps) {
+                        AppsPage(model, appFilter, { appFilter = it }, onBack = { onPage(Screen.Settings) })
+                    }
+                    if (page == Screen.Logs) {
+                        LogsTabHost(model)
                     }
                 }
             }
@@ -365,6 +366,45 @@ private fun OryvexApp(model: AppModel, page: Screen, onPage: (Screen) -> Unit, o
             model.findPublic()
         }, onDismiss = { publicDialog = false })
     }
+}
+
+@Composable
+private fun KeepAliveTab(mounted: Boolean, active: Boolean, content: @Composable () -> Unit) {
+    if (!mounted) return
+    val alpha by animateFloatAsState(
+        targetValue = if (active) 1f else 0f,
+        animationSpec = tween(durationMillis = if (active) 115 else 0, easing = FastOutSlowInEasing),
+        label = "tabFade",
+    )
+    Box(
+        modifier = Modifier
+            .fillMaxSize()
+            .layout { measurable, constraints ->
+                if (!active) {
+                    layout(0, 0) {}
+                } else {
+                    val placeable = measurable.measure(constraints)
+                    layout(placeable.width, placeable.height) {
+                        placeable.place(0, 0)
+                    }
+                }
+            }
+            .graphicsLayer { this.alpha = alpha },
+    ) {
+        content()
+    }
+}
+
+@Composable
+private fun LogsTabHost(model: AppModel) {
+    var log by remember { mutableStateOf("") }
+    LaunchedEffect(Unit) {
+        while (true) {
+            log = withContext(Dispatchers.IO) { model.readLog() }
+            delay(2_000)
+        }
+    }
+    LogsPage(log)
 }
 
 @Composable

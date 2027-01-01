@@ -129,7 +129,7 @@ fun OryvexRouteMap(
         modifier
             .fillMaxWidth()
             .height(height)
-            .background(Color(0xFF080D18)),
+            .background(Color(0xFF050507)),
     ) {
         val wPx = with(density) { maxWidth.toPx() }.coerceAtLeast(1f)
         val hPx = with(density) { maxHeight.toPx() }.coerceAtLeast(1f)
@@ -229,6 +229,16 @@ fun OryvexRouteMap(
                             width = 2.5f,
                             cap = StrokeCap.Round,
                             pathEffect = if (dashed) PathEffect.dashPathEffect(floatArrayOf(10f, 8f), -progressT * 36f) else null,
+                        ),
+                    )
+                    // Flowing animated energy dashes along the live route arc
+                    drawPath(
+                        arcPath,
+                        color = Color.White.copy(alpha = if (dashed) 0.34f else 0.44f),
+                        style = Stroke(
+                            width = 1.5f,
+                            cap = StrokeCap.Round,
+                            pathEffect = PathEffect.dashPathEffect(floatArrayOf(7f, 14f), -progressT * 42f),
                         ),
                     )
                     // Smooth 60fps traveling comet + trailing spark
@@ -351,15 +361,15 @@ fun OryvexRouteMap(
             }
         }
 
-        // Bottom HUD pill: Exit country flag + name + ping when connected
-        if (connected && exitCode != null) {
+        // Bottom HUD pill: Exit country flag + name + rolling ping when connected or connecting
+        if ((connected || connecting) && exitCode != null) {
             Row(
                 Modifier
                     .align(Alignment.BottomStart)
                     .padding(horizontal = 10.dp, vertical = 8.dp)
                     .clip(RoundedCornerShape(10.dp))
                     .background(Color(0xFF000000).copy(alpha = 0.92f))
-                    .border(1.dp, emerald.copy(alpha = 0.4f), RoundedCornerShape(10.dp))
+                    .border(1.dp, accent.copy(alpha = 0.45f), RoundedCornerShape(10.dp))
                     .padding(horizontal = 8.dp, vertical = 4.dp),
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(6.dp),
@@ -379,12 +389,11 @@ fun OryvexRouteMap(
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
                 )
-                if (delayMs != null && delayMs > 0) {
-                    Text(
-                        PersianDigits.format(stringResource(R.string.delay_ms, delayMs)),
+                if (connected && delayMs != null && delayMs > 0) {
+                    RollingNumberText(
+                        text = PersianDigits.format(stringResource(R.string.delay_ms, delayMs)),
                         style = MaterialTheme.typography.labelSmall.copy(fontFamily = OryvexUiFont(), fontWeight = FontWeight.SemiBold, fontSize = 10.5.sp),
                         color = delayColor(delayMs),
-                        maxLines = 1,
                     )
                 }
             }

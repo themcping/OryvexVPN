@@ -790,4 +790,12 @@
     <string name="alert_proton_signin_title">Войти в Proton VPN</string>
     <string name="alert_proton_signin_body">Пожалуйста, войдите в свой аккаунт Proton VPN перед подключением. Откройте страницу «Подключения», чтобы войти.</string>
     <string name="alert_action_signin_proton">Войти в Proton VPN</string>
+    <string name="progress_checking_saved_endpoints">Параллельная проверка сохранённых узлов…</string>
+    <string name="progress_testing_endpoint">Проверка узла %1$s…</string>
+    <string name="progress_scanning_endpoints_parallel">Параллельное сканирование узлов…</string>
+    <string name="progress_racing_lanes">Тестирование быстрых каналов подключения…</string>
+    <string name="progress_tor_prescan_racing">Tor: предварительное сканирование и запуск волн мостов…</string>
+    <string name="progress_tor_prescan_bridges">Tor: параллельная проверка %1$s мостов…</string>
+    <string name="progress_tor_wave">Tor: волна %1$s/%2$s (%3$s мостов)…</string>
+    <string name="logs_loading">Загрузка журнала…</string>
 </resources>

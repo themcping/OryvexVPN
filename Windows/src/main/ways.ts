@@ -721,7 +721,7 @@ export class FreeWays {
   }
 
   /**
-   * UAC-style multi-wave bridge racing:
+   * Multi-wave bridge racing:
    * 1. Parallel reachability pre-scan of WebTunnel/obfs4 candidates (3.5s cap)
    * 2. Per-network score ranking + 30-min cooldown via TorBridgeScoreStore
    * 3. Sequential Waves 1..5 with mixed transports (WebTunnel + obfs4 + Snowflake AMP-cache)
@@ -736,11 +736,13 @@ export class FreeWays {
     if (scanTargets.length && !o.cancelled()) {
       o.progress?.(`Tor: pre-scanning ${Math.min(24, scanTargets.length)} bridges in parallel…`)
       const live = await preScanBridges(scanTargets, { maxProbe: 24, timeoutMs: 3_500, concurrency: 12, cancelled: o.cancelled })
+      if (o.cancelled()) throw new Error('Cancelled')
       if (live.length) {
         this.log(`Tor: pre-scan found ${live.length}/${Math.min(24, scanTargets.length)} reachable bridge(s) (best ${live[0].ms}ms)`)
         for (const item of live.slice(0, 8)) scoreStore.recordSuccess(netKey, item.line, item.ms)
       }
     }
+    if (o.cancelled()) throw new Error('Cancelled')
     const waves = buildTorWaves(pool, scoreStore, netKey).filter((w) => w.bridges.length > 0)
     if (!waves.length) throw new Error('no bridge available')
     let lastErr: unknown

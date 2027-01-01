@@ -86,7 +86,7 @@ function wayNames(hops: Hop[]): string {
 }
 
 function socksOutbound(port: number): ServerProfile['outbound'] {
-  return { type: 'socks', server: '127.0.0.1', server_port: port, version: '5' } as unknown as ServerProfile['outbound']
+  return { type: 'socks', server: '127.0.0.1', server_port: port, version: '5', tcp_keep_alive: '30s', tcp_keep_alive_interval: '15s' } as unknown as ServerProfile['outbound']
 }
 
 function portOpen(port: number): Promise<boolean> {
@@ -844,10 +844,12 @@ export class Core extends EventEmitter {
    * the ones Aether's scan finds. A hidden name is tried the other way round on the second.
    */
   private async launchWarpApart(method: WarpMethod, port: number, opts: WarpLaunch = {}): Promise<WarpWinner> {
+    if (opts.halt?.()) throw new Cancelled()
     const style = opts.style ?? this.helloStyle
     // Not with a handshake made abroad, which takes its time.
     if (method === 'h3' && !opts.peer && (opts.fresh || !this.handoff)) {
       for (const peer of h3Gateways(opts.fresh ? undefined : this.wonWarp?.peer)) {
+        if (opts.halt?.()) throw new Cancelled()
         try {
           return await this.launchWarp(method, port, { ...opts, peer, timeoutMs: WARP_H3_GATEWAY_MS })
         } catch (e) {
@@ -855,15 +857,18 @@ export class Core extends EventEmitter {
         }
       }
     }
+    if (opts.halt?.()) throw new Cancelled()
     if (opts.peer || !takesGateway(method)) return this.launchWarp(method, port, { ...opts, style })
     const until = Date.now() + (opts.timeoutMs ?? WARP_ATTEMPT_MS)
     for (const s of [style, style === 0 ? 1 : 0] as HelloStyle[]) {
+      if (opts.halt?.()) throw new Cancelled()
       try {
         return await this.launchWarp(method, port, { ...opts, style: s, peer: takeGateway(this.gatewaysUsed), timeoutMs: WARP_OWN_GATEWAY_MS })
       } catch (e) {
         if (opts.halt?.()) throw e
       }
     }
+    if (opts.halt?.()) throw new Cancelled()
     return this.launchWarp(method, port, { ...opts, style, timeoutMs: Math.max(WARP_OWN_GATEWAY_MS, until - Date.now()) })
   }
 
@@ -912,6 +917,7 @@ export class Core extends EventEmitter {
     // Only a name the firewall can read can be what it cut a tunnel for.
     const sni = !showsServerName(method) || opts.firefox ? undefined : name
     if (method === 'wireguard' && this.wireguardChild?.exitCode === null && this.wireguardChild.signalCode === null) throw new Error('WireGuard: its account is in use by another tunnel')
+    if (opts.halt?.()) throw new Cancelled()
     const relay: HelloRelay | undefined = hidden ? await startHelloRelay(this.paths.hello, style!) : undefined
     if (opts.halt?.()) {
       relay?.stop()
@@ -2356,9 +2362,22 @@ export class Core extends EventEmitter {
     // Two hops are for an exit outside Iran, not for the fastest way.
     const known = [this.apartWay, fastWay(state, net), knownWay(state, net, all)].filter((w, i, ways) => !!w && all.includes(w.method) && !this.isChoked(w) && ways.findIndex((x) => x?.peer === w.peer && x?.method === w.method) === i) as WarpWay[]
     let won: WarpWinner | undefined
+    let finished = false
     const started: ChildProcess[] = []
-    const halt = () => !!won || stopped()
-    const opts: WarpLaunch = { fresh: true, timeoutMs: patient ? WARP_ATTEMPT_MS : WARP_APART_MS, halt, silentProgress, onChild: (c) => started.push(c) }
+    const halt = () => finished || !!won || stopped()
+    const opts: WarpLaunch = {
+      fresh: true,
+      timeoutMs: patient ? WARP_ATTEMPT_MS : WARP_APART_MS,
+      halt,
+      silentProgress,
+      onChild: (c) => {
+        if (finished || !!won || stopped()) {
+          void killProcess(c)
+          return
+        }
+        started.push(c)
+      }
+    }
     const attempts: Promise<WarpWinner>[] = []
     const add = (launch: Promise<WarpWinner>): Promise<WarpWinner> => {
       const one = launch.then((w) => this.proven(w, halt))
@@ -2418,9 +2437,21 @@ export class Core extends EventEmitter {
           // fall through to wireguardAtLast / final error
         }
       }
+      if (won && won.peer && !won.firefox && !prefersForeignExit(won.method)) {
+        const w = won
+        void currentNetwork(this.paths.hello).then((netNow) => {
+          if (!netNow) return
+          const st = this.readWarpState()
+          this.writeWarpState({
+            ...rememberWay(st, netNow, { method: w.method, peer: w.peer!, name: w.name, style: w.style, at: Date.now() }),
+            ...(w.style !== undefined ? { helloStyle: w.style } : {})
+          })
+        }).catch(() => undefined)
+      }
       if (!won && patient && !all.includes('wireguard') && !stopped()) won = await this.wireguardAtLast(this.ownWarpAccount, check, stopped, opts)
       if (!won) throw new Error(e instanceof AggregateError ? e.errors.map((x) => (x instanceof Error ? x.message : x)).join('; ') : String(e))
     } finally {
+      finished = true
       clearInterval(watch)
       for (const c of started) if (c !== won?.child) void killProcess(c)
     }
@@ -2958,6 +2989,16 @@ export class Core extends EventEmitter {
     this.watchWarp(won)
     won.inUseAt = Date.now()
     this.wonWarp = won
+    if (!won.firefox && !won.indirect && !won.account.verify && won.peer && !prefersForeignExit(won.method)) {
+      void currentNetwork(this.paths.hello).then((netNow) => {
+        if (!netNow) return
+        const st = this.readWarpState()
+        this.writeWarpState({
+          ...rememberWay(st, netNow, { method: won.method, peer: won.peer!, name: won.name, style: won.style, at: Date.now() }),
+          ...(won.style !== undefined ? { helloStyle: won.style } : {})
+        })
+      }).catch(() => undefined)
+    }
     this.leaveFirefoxIfUnused()
     this.log(`Free WARP connected with ${warpLabel(won.method)}${won.exit ? `, exit ${won.exit}` : ''}${won.peer ? ` via ${won.peer}` : ''}${won.firefox ? (won.firefox === 'start' ? ', started through Firefox VPN' : ', all of it through Firefox VPN') : won.method === 'h2-hidden' ? ', server name hidden' : won.sni ? `, server name ${won.sni}` : ''} (local SOCKS ${won.port})`)
     if (won.exit === 'IR') {
@@ -3355,9 +3396,9 @@ export class Core extends EventEmitter {
       winner = await this.raceWarp(attempts, wait ? prefer : undefined, account, halt)
     } catch (e) {
       this.checkCancelled(gen)
-      // UAC-style bounded parallel fast endpoint scan (30s cap) racing all lanes simultaneously.
+      // Bounded parallel fast endpoint scan (30s cap) racing all lanes simultaneously.
       const deepNoize: AetherNoizeProfile = this.settings?.warpNoizeProfile && this.settings.warpNoizeProfile !== 'auto' ? (this.settings.warpNoizeProfile as AetherNoizeProfile) : 'gfw'
-      this.log(`Free WARP: fast gateways did not respond; running UAC-style parallel fast scan (--scan fast --noize ${deepNoize}, 30s cap)`)
+      this.log(`Free WARP: fast gateways did not respond; running parallel fast scan (--scan fast --noize ${deepNoize}, 30s cap)`)
       this.progress('Scanning endpoints in parallel across all lanes…')
       const deepMethods: WarpMethod[] = [...new Set<WarpMethod>([...methods, 'h3', 'h2', 'h2-fragment', 'wireguard'])]
       try {
@@ -4546,6 +4587,13 @@ export class Core extends EventEmitter {
           ]
         }, 300_000)
       } else if (dnsAddress && dnsAddress !== '127.0.0.1') this.log(`127.0.0.1:53 is taken, so OryvexVPN answers Windows' DNS on ${dnsAddress}`)
+      // Wait briefly for local mixed proxy port (2080) to release after a rapid disconnect/reconnect.
+      for (let waited = 0; waited < 2500; waited += 150) {
+        if (await portIsFree(settings.mixedPort, '127.0.0.1')) break
+        this.checkCancelled(gen)
+        await new Promise((r) => setTimeout(r, 150))
+      }
+      const mixedIpv6 = await portIsFree(settings.mixedPort, '::1').catch(() => false)
       const lanListen = settings.lanShare ? (this.paths.lanListen ?? '0.0.0.0') : undefined
       // Taken by another program, it would keep sing-box, and so the whole connection, from starting.
       const lanFree = !!lanListen && (await portIsFree(lanPort(settings), lanListen))
@@ -4566,6 +4614,7 @@ export class Core extends EventEmitter {
       const configWith = (others: ServerProfile[]) =>
         buildConfig({
           lanListen: lanFree ? lanListen : undefined,
+          mixedIpv6,
           noIpv6,
           server: pinned,
           settings,
@@ -4659,10 +4708,6 @@ export class Core extends EventEmitter {
         else if (this.sites.length) this.log(`Per-App: ${this.sites.length} site(s) go through the VPN from every app: ${this.sites.join(', ')}`)
       }
 
-      if (settings.mode === 'system-proxy' && this.paths.manageSystemProxy !== false) {
-        await setSystemProxy(settings.mixedPort)
-        this.proxyPort = settings.mixedPort
-      }
       const lan = lanFree ? { addresses: lanAddresses(net.otherTunnels), port: lanPort(settings) } : undefined
       if (lan) {
         this.log(`Sharing with other devices on this network: ${lan.addresses.length ? lan.addresses.map((a) => `${a}:${lan.port}`).join(', ') : `port ${lan.port}, but this computer has no address on a local network now`} (HTTP and SOCKS5${settings.lanPassword ? ', with a password' : ''})`)
@@ -4727,6 +4772,10 @@ export class Core extends EventEmitter {
         }
       }
 
+      if (settings.mode === 'system-proxy' && this.paths.manageSystemProxy !== false) {
+        await setSystemProxy(settings.mixedPort)
+        this.proxyPort = settings.mixedPort
+      }
       this.resetStats()
       this.handoffIf = tun ? net.otherInterface : undefined
       this.directSource = tun ? adapterIpv4(net.interfaceAlias) : undefined
@@ -4934,8 +4983,8 @@ ${msg}` : msg,
       return { ok: true, latency: r.delay, checkedAt }
     } catch (e) {
       const msg = e instanceof Error ? e.message : String(e)
-      // Never misclassify Clash API 4xx client/protocol errors (e.g. HTTP 400 Body invalid) as an unresponsive VPN tunnel.
-      if (/HTTP 4(00|01|03|04|05|22)\b|Body invalid/i.test(msg)) {
+      // Fall back to direct local SOCKS probe on Clash API 4xx/503 delay-test errors so a Clash API hiccup never drops a live tunnel.
+      if (/HTTP (4(00|01|03|04|05|22)|503)\b|Body invalid|delay test/i.test(msg)) {
         if (!this.clashApi4xxWarned) {
           this.clashApi4xxWarned = true
           this.log(`Clash API probe rejected (${msg.replace(/^Clash API [^:]+: /, '')}); falling back to direct SOCKS liveness check`, 'warn')
