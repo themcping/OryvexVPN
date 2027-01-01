@@ -27,7 +27,12 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import kotlinx.coroutines.delay
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -73,6 +78,16 @@ fun ConnectionProcessCard(model: AppModel, modifier: Modifier = Modifier) {
         modifier = modifier.fillMaxWidth(),
     ) {
         val connected = status == VpnState.Status.Running
+        var exitGraceDone by remember(connected, model.health.exit) { mutableStateOf(false) }
+        LaunchedEffect(connected, model.health.exit, model.health.delay) {
+            if (!connected || model.health.exit != null) {
+                exitGraceDone = false
+            } else {
+                delay(if (model.health.delay > 0) 5_000L else 12_000L)
+                exitGraceDone = true
+            }
+        }
+        val exitVerified = connected && (model.health.exit != null || exitGraceDone)
         val progressMsg = model.progressDetail.orEmpty()
         val pctSuffix = if (PersianDigits.isPersian()) "٪" else "%"
         val torPct = if (isTor) {
@@ -103,7 +118,7 @@ fun ConnectionProcessCard(model: AppModel, modifier: Modifier = Modifier) {
                 ),
                 ProcessStep(
                     label = stringResource(R.string.process_verify_exit),
-                    state = if (connected && model.health.exit != null) ProcessStepState.DONE else if (connected) ProcessStepState.ACTIVE else ProcessStepState.PENDING,
+                    state = if (exitVerified) ProcessStepState.DONE else if (connected) ProcessStepState.ACTIVE else ProcessStepState.PENDING,
                     meta = model.health.exit?.country?.let { countryName(it) },
                 ),
             )
@@ -126,7 +141,7 @@ fun ConnectionProcessCard(model: AppModel, modifier: Modifier = Modifier) {
                 ),
                 ProcessStep(
                     label = stringResource(R.string.process_tor_circuit),
-                    state = if (connected && model.health.exit != null) ProcessStepState.DONE else if (connected || torPct >= 90) ProcessStepState.ACTIVE else ProcessStepState.PENDING,
+                    state = if (exitVerified) ProcessStepState.DONE else if (connected || torPct >= 90) ProcessStepState.ACTIVE else ProcessStepState.PENDING,
                     meta = model.health.exit?.country?.let { countryName(it) },
                 ),
             )
@@ -153,7 +168,7 @@ fun ConnectionProcessCard(model: AppModel, modifier: Modifier = Modifier) {
                 ),
                 ProcessStep(
                     label = stringResource(R.string.process_step_verify),
-                    state = if (connected && model.health.exit != null) ProcessStepState.DONE else if (connected) ProcessStepState.ACTIVE else ProcessStepState.PENDING,
+                    state = if (exitVerified) ProcessStepState.DONE else if (connected) ProcessStepState.ACTIVE else ProcessStepState.PENDING,
                     meta = model.health.exit?.country?.let { countryName(it) },
                 ),
             )

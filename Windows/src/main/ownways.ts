@@ -12,16 +12,89 @@ import { getServers } from 'node:dns'
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { connect, createServer, type Server, type Socket } from 'node:net'
 import { join } from 'node:path'
-import type { DnsFound, DnsSetup, GoogleSetup, OwnWaysInfo } from '../shared/types'
+import type { DnsFound, DnsSetup, GoogleSetup, NimbexInfo, NimbexSetup, OryDriveInfo, OryDrivePollProfile, OryDriveRouteMode, OryDriveSetup, OryDriveUtlsProfile, OwnWaysInfo } from '../shared/types'
 import type { OwnKind } from '../shared/ways'
 import { answers, quickPing, trustOn } from './speedtest'
 import { freePort } from './system'
 import type { FreeWays, OpenOptions, Opened } from './ways'
 
+interface SavedOryDrive {
+  configText: string
+  routeMode: OryDriveRouteMode
+  googleIp: string
+  frontSni: string
+  sniRotation: boolean
+  utlsProfile: OryDriveUtlsProfile
+  tlsFragment: boolean
+  fragmentBytes: number
+  fragmentDelayMs: number
+  autoScanEdgeIp: boolean
+  pollProfile: OryDrivePollProfile
+  burstPollMs: number
+  pollMs: number
+  transport: 'muxv5' | 'muxv4'
+  timeoutSeconds: number
+}
+
+interface SavedNimbex {
+  endpoints: string[]
+  secret: string
+  autoMode: boolean
+  edgeIp: string
+  sni: string
+  tlsFragment: boolean
+  fragmentBytes: number
+  fragmentDelayMs: number
+  mitmHttps: boolean
+  installCa: boolean
+  timeoutSec: number
+  bypassDirect: string[]
+}
+
 interface Saved {
   friend?: { id: string; name?: string }
   google?: { ids: string[]; key: string }
   dns?: DnsSetup & { resolvers?: string[]; foundAt?: number }
+  orydrive?: SavedOryDrive
+  nimbex?: SavedNimbex
+}
+
+const ORYDRIVE_READY_MS = 60_000
+const NIMBEX_READY_MS = 45_000
+const DEFAULT_NIMBEX_BYPASS = ['*.ir', '*.local', '*.lan', 'localhost']
+
+function normalizeNimbexEndpoints(raw: string[] | string): string[] {
+  const parts = Array.isArray(raw) ? raw : String(raw ?? '').split(/[\r\n,\s]+/)
+  const out: string[] = []
+  for (const item of parts) {
+    const t = String(item ?? '').trim()
+    if (!t) continue
+    if (/^https:\/\/script\.google\.com\/macros\/s\/[A-Za-z0-9_-]+\/exec/i.test(t)) {
+      out.push(t)
+    } else if (/^AKfyc[A-Za-z0-9_-]{20,200}$/.test(t)) {
+      out.push(`https://script.google.com/macros/s/${t}/exec`)
+    } else if (/^https?:\/\//i.test(t)) {
+      out.push(t)
+    }
+  }
+  return [...new Set(out)].slice(0, 16)
+}
+
+function waitForTcpListen(port: number, timeoutMs = 1500): Promise<boolean> {
+  return new Promise((resolve) => {
+    const sock = connect({ host: '127.0.0.1', port })
+    let done = false
+    const finish = (ok: boolean) => {
+      if (done) return
+      done = true
+      clearTimeout(timer)
+      sock.destroy()
+      resolve(ok)
+    }
+    const timer = setTimeout(() => finish(false), timeoutMs)
+    sock.once('connect', () => finish(true))
+    sock.once('error', () => finish(false))
+  })
 }
 
 /** The public key Psiphon signs its server list with: an overlay of the settings has to repeat it. */
@@ -263,6 +336,12 @@ export class OwnWays {
   get googleExe(): string | undefined {
     return this.dir && join(this.dir, 'mhrv-rs.exe')
   }
+  get oryDriveExe(): string | undefined {
+    return this.dir && join(this.dir, 'orydrive.exe')
+  }
+  get nimbexExe(): string | undefined {
+    return this.dir && join(this.dir, 'nimbex.exe')
+  }
 
   private get file(): string {
     return join(this.dataDir, 'own-ways.json')
@@ -282,15 +361,61 @@ export class OwnWays {
   /** The ways that are set up and can be opened now. */
   ready(): OwnKind[] {
     const s = this.read()
-    return [...(s.friend ? (['friend'] as const) : []), ...(s.google?.ids.length && this.googleCa() ? (['google'] as const) : []), ...(s.dns ? (['dns'] as const) : [])]
+    return [
+      ...(s.friend ? (['friend'] as const) : []),
+      ...(s.google?.ids.length && this.googleCa() ? (['google'] as const) : []),
+      ...(s.dns ? (['dns'] as const) : []),
+      ...(s.orydrive?.configText?.trim() ? (['orydrive'] as const) : []),
+      ...(s.nimbex?.endpoints?.length && s.nimbex?.secret?.length >= 16 ? (['nimbex'] as const) : [])
+    ]
   }
 
   info(): OwnWaysInfo {
-    const { friend, google, dns } = this.read()
+    const { friend, google, dns, orydrive, nimbex } = this.read()
+    const orydriveInfo: OryDriveInfo | undefined = orydrive?.configText?.trim()
+      ? {
+          configured: true,
+          routeMode: orydrive.routeMode || 'auto',
+          googleIp: orydrive.googleIp || '',
+          frontSni: orydrive.frontSni || '',
+          sniRotation: !!orydrive.sniRotation,
+          utlsProfile: orydrive.utlsProfile || 'chrome',
+          tlsFragment: !!orydrive.tlsFragment,
+          fragmentBytes: orydrive.fragmentBytes || 40,
+          fragmentDelayMs: orydrive.fragmentDelayMs || 15,
+          autoScanEdgeIp: !!orydrive.autoScanEdgeIp,
+          pollProfile: orydrive.pollProfile || 'balanced',
+          burstPollMs: orydrive.burstPollMs || 90,
+          pollMs: orydrive.pollMs || 250,
+          transport: orydrive.transport || 'muxv5',
+          timeoutSeconds: orydrive.timeoutSeconds || 240
+        }
+      : undefined
+    const nimbexInfo: NimbexInfo | undefined =
+      nimbex && (nimbex.endpoints?.length || nimbex.secret)
+        ? {
+            configured: (nimbex.endpoints?.length ?? 0) > 0 && (nimbex.secret?.length ?? 0) >= 16,
+            endpoints: nimbex.endpoints ?? [],
+            hasSecret: (nimbex.secret?.length ?? 0) >= 16,
+            secretPreview: nimbex.secret ? `${nimbex.secret.slice(0, 8)}...${nimbex.secret.slice(-4)}` : '',
+            autoMode: nimbex.autoMode ?? true,
+            edgeIp: nimbex.edgeIp || '',
+            sni: nimbex.sni || '',
+            tlsFragment: !!nimbex.tlsFragment,
+            fragmentBytes: nimbex.fragmentBytes || 40,
+            fragmentDelayMs: nimbex.fragmentDelayMs || 15,
+            mitmHttps: nimbex.mitmHttps ?? true,
+            installCa: !!nimbex.installCa,
+            timeoutSec: nimbex.timeoutSec || 60,
+            bypassDirect: nimbex.bypassDirect?.length ? nimbex.bypassDirect : DEFAULT_NIMBEX_BYPASS
+          }
+        : undefined
     return {
       friend: friend && { name: friend.name },
       google: google?.ids.length ? { scripts: google.ids.length, trusted: !!this.googleCa() && this.caTrusted } : undefined,
-      dns: dns && { domain: dns.domain, link: dnsLink(dns), resolvers: dns.resolvers?.length }
+      dns: dns && { domain: dns.domain, link: dnsLink(dns), resolvers: dns.resolvers?.length },
+      orydrive: orydriveInfo,
+      nimbex: nimbexInfo
     }
   }
 
@@ -313,8 +438,8 @@ export class OwnWays {
 
   /** What a kit for the user's own other computer holds, and taking it in again (see kit.ts). */
   export(): Saved {
-    const { friend, google, dns } = this.read()
-    return { friend, google, dns: dns && { domain: dns.domain, key: dns.key } }
+    const { friend, google, dns, orydrive, nimbex } = this.read()
+    return { friend, google, dns: dns && { domain: dns.domain, key: dns.key }, orydrive, nimbex }
   }
   import(raw: unknown): OwnKind[] {
     const s = (raw && typeof raw === 'object' ? raw : {}) as { friend?: { id?: unknown; name?: unknown }; google?: { ids?: unknown; key?: unknown }; dns?: Partial<DnsSetup> }
@@ -335,6 +460,23 @@ export class OwnWays {
         got.push('dns')
       } catch {
         // A damaged or made-up file: the rest of it still counts.
+      }
+    }
+    const rawObj = (raw && typeof raw === 'object' ? raw : {}) as { orydrive?: Partial<SavedOryDrive>; nimbex?: Partial<SavedNimbex> }
+    if (rawObj.orydrive?.configText && typeof rawObj.orydrive.configText === 'string' && rawObj.orydrive.configText.trim().length > 10) {
+      try {
+        this.setOryDrive(rawObj.orydrive as OryDriveSetup)
+        got.push('orydrive')
+      } catch {
+        // ignore invalid imported orydrive entry
+      }
+    }
+    if (rawObj.nimbex?.endpoints && rawObj.nimbex?.secret) {
+      try {
+        this.setNimbex(rawObj.nimbex as NimbexSetup)
+        got.push('nimbex')
+      } catch {
+        // ignore invalid imported nimbex entry
       }
     }
     return got
@@ -561,8 +703,251 @@ export class OwnWays {
     throw new Error(`${name} did not connect within ${ms / 1000} s`)
   }
 
-  open(kind: 'google' | 'dns', o: OpenOptions): Promise<Opened> {
-    return kind === 'google' ? this.openGoogle(o) : this.openDns(o)
+  // ---------- OryDrive (OryvexDriveTunnel) ----------
+
+  setOryDrive(setup: OryDriveSetup): void {
+    const prev = this.read().orydrive
+    const configText = String(setup?.configText ?? '').trim() || prev?.configText || ''
+    if (!configText) throw new Error('Paste your client.oryvexdt profile or JSON config first')
+    const validModes: OryDriveRouteMode[] = ['auto', 'google_front_pinned', 'google_edge', 'google_stealth', 'direct']
+    const validUtls: OryDriveUtlsProfile[] = ['chrome', 'firefox', 'safari', 'ios', 'random']
+    const validPolls: OryDrivePollProfile[] = ['balanced', 'burst', 'eco']
+    const routeMode = validModes.includes(setup.routeMode as OryDriveRouteMode) ? (setup.routeMode as OryDriveRouteMode) : (prev?.routeMode ?? 'auto')
+    const utlsProfile = validUtls.includes(setup.utlsProfile as OryDriveUtlsProfile) ? (setup.utlsProfile as OryDriveUtlsProfile) : (prev?.utlsProfile ?? 'chrome')
+    const pollProfile = validPolls.includes(setup.pollProfile as OryDrivePollProfile) ? (setup.pollProfile as OryDrivePollProfile) : (prev?.pollProfile ?? 'balanced')
+    const next: SavedOryDrive = {
+      configText,
+      routeMode,
+      googleIp: String(setup.googleIp ?? prev?.googleIp ?? '').trim(),
+      frontSni: String(setup.frontSni ?? prev?.frontSni ?? '').trim(),
+      sniRotation: setup.sniRotation !== undefined ? !!setup.sniRotation : (prev?.sniRotation ?? false),
+      utlsProfile,
+      tlsFragment: setup.tlsFragment !== undefined ? !!setup.tlsFragment : (prev?.tlsFragment ?? false),
+      fragmentBytes: Math.min(512, Math.max(8, Number(setup.fragmentBytes ?? prev?.fragmentBytes ?? 40) || 40)),
+      fragmentDelayMs: Math.min(200, Math.max(0, Number(setup.fragmentDelayMs ?? prev?.fragmentDelayMs ?? 15) || 15)),
+      autoScanEdgeIp: setup.autoScanEdgeIp !== undefined ? !!setup.autoScanEdgeIp : (prev?.autoScanEdgeIp ?? true),
+      pollProfile,
+      burstPollMs: Math.min(2000, Math.max(40, Number(setup.burstPollMs ?? prev?.burstPollMs ?? 90) || 90)),
+      pollMs: Math.min(10000, Math.max(100, Number(setup.pollMs ?? prev?.pollMs ?? 250) || 250)),
+      transport: setup.transport === 'muxv4' ? 'muxv4' : 'muxv5',
+      timeoutSeconds: Math.min(600, Math.max(30, Number(setup.timeoutSeconds ?? prev?.timeoutSeconds ?? 240) || 240))
+    }
+    this.save({ orydrive: next })
+  }
+
+  async scanOryDriveEdgeIp(sni = 'www.google.com'): Promise<{ ip: string; ms: number } | undefined> {
+    const exe = this.oryDriveExe
+    if (!exe || !existsSync(exe)) throw new Error('OryDrive core (orydrive.exe) is missing; reinstall OryvexVPN')
+    const cleanSni = String(sni || 'www.google.com').trim() || 'www.google.com'
+    const out = await new Promise<string>((resolve) =>
+      execFile(
+        exe,
+        ['scan', '--sni', cleanSni, '--utls-profile', 'chrome', '--fragment'],
+        { windowsHide: true, timeout: 30_000 },
+        (_, stdout, stderr) => resolve(`${stdout}
+${stderr}`)
+      )
+    )
+    const m = out.match(/(\d{1,3}(?:\.\d{1,3}){3})\D{1,24}(\d{1,4})\s*ms/i)
+    if (!m) return undefined
+    return { ip: m[1], ms: Number(m[2]) }
+  }
+
+  private async openOryDrive(o: OpenOptions): Promise<Opened> {
+    const exe = this.oryDriveExe
+    if (!exe || !existsSync(exe)) throw new Error('OryDrive core (orydrive.exe) is missing; reinstall OryvexVPN')
+    const cfg = this.read().orydrive
+    if (!cfg?.configText?.trim()) throw new Error('Set up OryDrive first in Settings')
+    const runDir = join(this.dataDir, 'orydrive')
+    mkdirSync(runDir, { recursive: true })
+    const isJson = cfg.configText.trim().startsWith('{')
+    const configFile = join(runDir, isJson ? 'client.json' : 'client.oryvexdt')
+    writeFileSync(configFile, cfg.configText.trim() + '\n', 'utf8')
+    const port = await freePort()
+
+    const args: string[] = [
+      'serve-client',
+      '--config', configFile,
+      '--listen', `127.0.0.1:${port}`,
+      '--route-mode', cfg.routeMode || 'auto',
+      '--utls-profile', cfg.utlsProfile || 'chrome',
+      '--transport', cfg.transport || 'muxv5',
+      '--timeout-seconds', String(cfg.timeoutSeconds || 240),
+      '--watch-parent-pid', String(process.pid)
+    ]
+    if (cfg.googleIp) args.push('--google-ip', cfg.googleIp)
+    if (cfg.frontSni) args.push('--front-sni', cfg.frontSni)
+    if (cfg.sniRotation) args.push('--sni-rotation')
+    if (cfg.tlsFragment) {
+      args.push('--tls-fragment', '--fragment-bytes', String(cfg.fragmentBytes || 40), '--fragment-delay-ms', String(cfg.fragmentDelayMs || 15))
+    }
+    if (cfg.autoScanEdgeIp) args.push('--auto-scan-edge-ip')
+    if (cfg.pollProfile === 'burst') {
+      args.push('--burst-poll', '--burst-poll-ms', String(cfg.burstPollMs || 90))
+    } else if (cfg.pollProfile === 'eco') {
+      args.push('--no-burst-poll', '--poll-ms', String(Math.max(1200, cfg.pollMs || 2000)))
+    } else if (cfg.pollMs > 0) {
+      args.push('--poll-ms', String(cfg.pollMs))
+    }
+    if (o.through) args.push('--upstream-proxy', `socks5h://127.0.0.1:${o.through}`)
+
+    o.progress?.('Starting OryDrive tunnel')
+    const child = this.free.run(
+      exe,
+      args,
+      (l) => this.log(`[orydrive] ${l.replace(/\[[\d;]*m/g, '').trim()}`),
+      runDir
+    )
+    const stop = () => this.kill(child)
+    try {
+      await this.until(child, o, ORYDRIVE_READY_MS, 'OryDrive', async () => {
+        if (!(await waitForTcpListen(port, 1000))) return false
+        return true
+      })
+      return { port, child, stop }
+    } catch (e) {
+      await stop()
+      throw e
+    }
+  }
+
+  // ---------- Nimbex (Serverless Google Apps Script Tunnel) ----------
+
+  generateNimbexSecret(): string {
+    const secret = randomBytes(32).toString('hex')
+    const prev = this.read().nimbex
+    this.save({
+      nimbex: {
+        endpoints: prev?.endpoints ?? [],
+        secret,
+        autoMode: prev?.autoMode ?? true,
+        edgeIp: prev?.edgeIp ?? '',
+        sni: prev?.sni ?? '',
+        tlsFragment: prev?.tlsFragment ?? false,
+        fragmentBytes: prev?.fragmentBytes ?? 40,
+        fragmentDelayMs: prev?.fragmentDelayMs ?? 15,
+        mitmHttps: prev?.mitmHttps ?? true,
+        installCa: prev?.installCa ?? false,
+        timeoutSec: prev?.timeoutSec ?? 60,
+        bypassDirect: prev?.bypassDirect?.length ? prev.bypassDirect : DEFAULT_NIMBEX_BYPASS
+      }
+    })
+    return secret
+  }
+
+  nimbexScript(): string {
+    const candidates = [
+      join(this.dir ?? '', 'NimbexCode.gs'),
+      join(this.dir ?? '', '..', '..', '..', 'Core', 'nimbex', 'server', 'Code.gs')
+    ]
+    for (const c of candidates) {
+      if (existsSync(c)) return readFileSync(c, 'utf8')
+    }
+    throw new Error('Nimbex server script (NimbexCode.gs) is missing; reinstall OryvexVPN')
+  }
+
+  setNimbex(setup: NimbexSetup): void {
+    const prev = this.read().nimbex
+    const endpoints = normalizeNimbexEndpoints(setup?.endpoints ?? prev?.endpoints ?? [])
+    const secret = String(setup?.secret ?? '').trim() || prev?.secret || ''
+    if (!endpoints.length) throw new Error('Enter at least one Google Apps Script /exec URL')
+    if (secret.length < 16) throw new Error('Generate or paste a valid Nimbex shared secret (64 hex chars)')
+    const bypass = Array.isArray(setup?.bypassDirect)
+      ? setup.bypassDirect.map((x) => String(x).trim()).filter(Boolean)
+      : (prev?.bypassDirect ?? DEFAULT_NIMBEX_BYPASS)
+    const next: SavedNimbex = {
+      endpoints,
+      secret,
+      autoMode: setup.autoMode !== undefined ? !!setup.autoMode : (prev?.autoMode ?? true),
+      edgeIp: String(setup.edgeIp ?? prev?.edgeIp ?? '').trim(),
+      sni: String(setup.sni ?? prev?.sni ?? '').trim(),
+      tlsFragment: setup.tlsFragment !== undefined ? !!setup.tlsFragment : (prev?.tlsFragment ?? false),
+      fragmentBytes: Math.min(512, Math.max(8, Number(setup.fragmentBytes ?? prev?.fragmentBytes ?? 40) || 40)),
+      fragmentDelayMs: Math.min(200, Math.max(0, Number(setup.fragmentDelayMs ?? prev?.fragmentDelayMs ?? 15) || 15)),
+      mitmHttps: setup.mitmHttps !== undefined ? !!setup.mitmHttps : (prev?.mitmHttps ?? true),
+      installCa: setup.installCa !== undefined ? !!setup.installCa : (prev?.installCa ?? false),
+      timeoutSec: Math.min(180, Math.max(10, Number(setup.timeoutSec ?? prev?.timeoutSec ?? 60) || 60)),
+      bypassDirect: bypass.length ? bypass : DEFAULT_NIMBEX_BYPASS
+    }
+    this.save({ nimbex: next })
+  }
+
+  private async openNimbex(o: OpenOptions): Promise<Opened> {
+    const exe = this.nimbexExe
+    if (!exe || !existsSync(exe)) throw new Error('Nimbex core (nimbex.exe) is missing; reinstall OryvexVPN')
+    const cfg = this.read().nimbex
+    if (!cfg?.endpoints?.length || !cfg?.secret) throw new Error('Set up Nimbex first in Settings')
+    const runDir = join(this.dataDir, 'nimbex')
+    const caDir = join(runDir, 'ca')
+    mkdirSync(caDir, { recursive: true })
+    const socksPort = await freePort()
+    const httpPort = await freePort()
+    const configFile = join(runDir, 'nimbex.json')
+    writeFileSync(
+      configFile,
+      JSON.stringify(
+        {
+          listen: `127.0.0.1:${httpPort}`,
+          socks_listen: `127.0.0.1:${socksPort}`,
+          secret: cfg.secret,
+          endpoints: cfg.endpoints,
+          timeout_sec: cfg.timeoutSec || 60,
+          mitm_https: cfg.mitmHttps ?? true,
+          ca_dir: caDir,
+          auto_mode: cfg.autoMode ?? true,
+          edge_ip: cfg.edgeIp || '',
+          sni: cfg.sni || '',
+          tls_fragment: !!cfg.tlsFragment,
+          fragment_bytes: cfg.fragmentBytes || 40,
+          fragment_delay_ms: cfg.fragmentDelayMs || 15,
+          max_body_mb: 45,
+          bypass_direct: cfg.bypassDirect?.length ? cfg.bypassDirect : DEFAULT_NIMBEX_BYPASS
+        },
+        null,
+        2
+      ),
+      'utf8'
+    )
+
+    const args: string[] = [
+      'up',
+      '-c', configFile,
+      '--socks', `127.0.0.1:${socksPort}`,
+      '--listen', `127.0.0.1:${httpPort}`,
+      '--no-tui',
+      '--skip-ping'
+    ]
+    if (cfg.edgeIp) args.push('--edge-ip', cfg.edgeIp)
+    if (cfg.sni) args.push('--sni', cfg.sni)
+    if (cfg.tlsFragment) args.push('--tls-fragment')
+    if (!cfg.autoMode) args.push('--no-auto')
+    if (!cfg.mitmHttps) args.push('--no-mitm')
+    if (cfg.installCa) args.push('--install-ca')
+
+    o.progress?.('Starting Nimbex tunnel')
+    const child = this.free.run(
+      exe,
+      args,
+      (l) => this.log(`[nimbex] ${l.replace(/\[[\d;]*m/g, '').trim()}`),
+      runDir
+    )
+    const stop = () => this.kill(child)
+    try {
+      await this.until(child, o, NIMBEX_READY_MS, 'Nimbex', async () => {
+        return waitForTcpListen(socksPort, 1000)
+      })
+      return { port: socksPort, child, stop }
+    } catch (e) {
+      await stop()
+      throw e
+    }
+  }
+
+  open(kind: 'google' | 'dns' | 'orydrive' | 'nimbex', o: OpenOptions): Promise<Opened> {
+    if (kind === 'google') return this.openGoogle(o)
+    if (kind === 'dns') return this.openDns(o)
+    if (kind === 'orydrive') return this.openOryDrive(o)
+    return this.openNimbex(o)
   }
 }
 

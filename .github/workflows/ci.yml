@@ -258,6 +258,7 @@ jobs:
           check('scanMode: String = "turbo"' in warp_kt and '"--noize"' in warp_kt, "Android Warp.kt supports Aether --scan & --noize flags")
           check('OryvexDirectEngine' in wr_kt and 'endpointCache' in wr_kt and 'noize =' in wr_kt, "Android WarpRunner integrates OryvexDirectEngine, EndpointCacheStore & anti-DPI noize")
           check(Path("Core/oryvex-direct/main.go").exists() and Path("Core/oryvex-pt/main.go").exists(), "Go native OryvexVPN Direct & OryvexVPN PT cores present")
+          check(Path("Core/orydrive/cmd/oryvexdt/main.go").exists() and Path("Core/nimbex/cmd/nimbex/main.go").exists(), "Go native OryDrive & Nimbex cores present in Core/")
           warp_ts = Path("Windows/src/main/warp.ts").read_text(encoding="utf-8")
           check("AetherScanMode" in warp_ts and "'--noize'" in warp_ts, "Windows warp.ts supports Aether --scan & --noize flags")
           check("scanMode:" in core_ts and "noize:" in core_ts, "Windows core.ts engages fast bounded Aether scanner & anti-DPI noize")
@@ -301,6 +302,7 @@ jobs:
               check(pfile.exists() and "stat_days_left" in pfile.read_text(encoding="utf-8"), f"Android plurals.xml present & valid for {ploc}")
           check(Path("Android/app/src/main/java/com/muvixo/oryvexvpn/DiscordRpcManager.kt").exists() and Path("Android/app/src/main/java/com/muvixo/oryvexvpn/ui/DiscordRpcSheet.kt").exists(), "Android Discord RPC manager & UI sheet present")
           check(Path("Android/app/src/main/java/com/muvixo/oryvexvpn/ui/MarkdownText.kt").exists() and Path("Windows/src/renderer/src/components/MarkdownNotes.tsx").exists(), "GitHub Markdown release notes renderers present on Windows & Android")
+          check("bytecodePlugin" in Path("Windows/electron.vite.config.ts").read_text(encoding="utf-8") and "enableEmbeddedAsarIntegrityValidation: true" in Path("Windows/electron-builder.yml").read_text(encoding="utf-8") and "onlyLoadAppFromAsar: true" in Path("Windows/electron-builder.yml").read_text(encoding="utf-8"), "Windows Electron V8 bytecode + ASAR integrity fuses configured")
 
           if errors:
               print(f"\nCI AUDIT FAILED ({len(errors)} issue(s)):")

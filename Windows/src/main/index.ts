@@ -19,7 +19,7 @@ import { forgetLan } from './lan'
 import { RemoteShareManager } from './remoteshare'
 import { CloudflareScanner } from './cfscanner'
 import { CustomTrayPopup } from './traypopup'
-import { fetchMirrorJson, setCustomMirrorBase, syncMirrorAll } from './mirror'
+import { applyAppMirrorConfig, fetchMirrorJson, fetchMirrorText, getAppMirrorConfig, setCustomMirrorBase, syncMirrorAll } from './mirror'
 import { EndpointCacheStore } from './endpointCache'
 import { TorBridgeScoreStore } from './torEngine'
 import { clearSystemProxy, flushDns, isAdmin, listProcesses, relaunchAsAdmin, stopLeftoverEngines } from './system'
@@ -36,7 +36,7 @@ import { canNest, cleanRelay, relayHop, FREE_KINDS, hopsKey, INNER_KINDS, isConf
 import { normalizeSite } from '../shared/sites'
 import { AUTO_SERVER, PSIPHON_REGIONS, usesTun } from '../shared/types'
 import { DEFAULT_ADVANCED_SETTINGS } from '../shared/types'
-import type { AppRule, AppState, CoreStatus, DnsSetup, Engine, ImportResult, LogLine, PlacesKind, RunningProcess, ServerProfile, Settings, SkippedConfig, SpeedTestStatus, PrepareInfo, KitResult, Subscription, TrafficStats, UpdateStatus, WarpOptions } from '../shared/types'
+import type { AppRule, AppState, CoreStatus, DnsSetup, NimbexSetup, OryDriveSetup, Engine, ImportResult, LogLine, PlacesKind, RunningProcess, ServerProfile, Settings, SkippedConfig, SpeedTestStatus, PrepareInfo, KitResult, Subscription, TrafficStats, UpdateStatus, WarpOptions } from '../shared/types'
 
 if (!app.requestSingleInstanceLock()) app.quit()
 
@@ -320,7 +320,7 @@ async function findExit(port: number, startedAt: number): Promise<void> {
   exitProbeAbort = ac
   const serverId = core.status.serverId
   const current = () => !ac.signal.aborted && core.status.state === 'running' && core.status.startedAt === startedAt && core.status.serverId === serverId
-  for (const wait of [1000, 5000, 15000]) {
+  for (const wait of [800, 4000, 10000, 20000]) {
     await new Promise((r) => setTimeout(r, wait))
     if (!current()) return
     const exit = await lookupExit(port, ac.signal)
@@ -329,7 +329,8 @@ async function findExit(port: number, startedAt: number): Promise<void> {
       core.log(`VPN exit: ${exit.ip} (${exit.city ? exit.city + ', ' : ''}${exit.country})`)
       // Cloudflare's own word on whether this tunnel is on WARP+ ("plus") or free WARP ("on").
       if (store.state.warpPlus && store.state.servers.some((s) => s.id === core.status.serverId && isWarp(s))) {
-        void fetchTextVia(port, 'https://www.cloudflare.com/cdn-cgi/trace').then(
+        const traceUrl = getAppMirrorConfig().diagnostics.traceUrls[0] || 'https://www.cloudflare.com/cdn-cgi/trace'
+        void fetchTextVia(port, traceUrl).then(
           (trace) => core.log(`Free WARP: Cloudflare reports this tunnel as warp=${trace.match(/^warp=(\w+)/m)?.[1] ?? 'unknown'}`),
           () => undefined
         )
@@ -347,6 +348,23 @@ async function findExit(port: number, startedAt: number): Promise<void> {
 
 // The server names the SNI finder goes through, from the list shared with OryvexVPN for Android:
 // through the VPN while connected (it may be blocked otherwise), else on the user's own network.
+const appMirrorConfigFile = join(dataDir, 'core', 'mirror-app-config.json')
+try {
+  if (existsSync(appMirrorConfigFile)) {
+    applyAppMirrorConfig(readFileSync(appMirrorConfigFile, 'utf8'))
+  }
+} catch {
+  // ignore unreadable cached mirror config
+}
+void fetchMirrorText('app-config.json', 8000)
+  .then((text) => {
+    if (!text.trim()) return
+    applyAppMirrorConfig(text)
+    mkdirSync(join(dataDir, 'core'), { recursive: true })
+    writeFileSync(appMirrorConfigFile, text, 'utf8')
+  })
+  .catch(() => undefined)
+
 const sniList = new SniList(join(dataDir, 'core', 'sni-list.json'), app.isPackaged ? join(resourcesDir, 'sni.txt') : join(sharedAssetsDir, 'sni.txt'))
 async function refreshSniList(port = core.probePort): Promise<boolean> {
   const fresh = await sniList.refresh(async (url) => {
@@ -1370,6 +1388,17 @@ handle('setDns', (setup: string | DnsSetup) => {
   return core.own.info()
 })
 handle('copyDnsScript', (domain: string) => clipboard.writeText(dnsServerScript(String(domain ?? ''))))
+handle('setOryDrive', (setup: OryDriveSetup) => {
+  core.own.setOryDrive(setup)
+  return core.own.info()
+})
+handle('setNimbex', (setup: NimbexSetup) => {
+  core.own.setNimbex(setup)
+  return core.own.info()
+})
+handle('generateNimbexSecret', () => core.own.generateNimbexSecret())
+handle('copyNimbexScript', () => clipboard.writeText(core.own.nimbexScript()))
+handle('scanOryDriveEdgeIp', (sni?: string) => core.own.scanOryDriveEdgeIp(sni))
 /** The token is used for this and forgotten; the result is a server like any other. */
 handle('makeCloudServer', async (token: string, domain: string) => {
   const idFor = (hosts: string[]) => store.state.servers.map((s) => s.outbound).find((x) => x.type === 'vless' && x.network === 'tcp' && hosts.includes(String(x.server)))?.uuid as string | undefined
@@ -1781,7 +1810,7 @@ app.whenReady().then(async () => {
   // If a previous run crashed while connected, undo what it left behind: its engines (a sing-box
   // left in a TUN mode would keep slowing every app), the system proxy setting, and fake IPs in
   // Windows' DNS cache.
-  const engines = [join(resourcesDir, 'core', 'sing-box.exe'), join(resourcesDir, 'xray', 'xray.exe'), join(resourcesDir, 'aether', 'aether.exe'), join(resourcesDir, 'aether', 'pt', 'psiphon-tunnel-core.exe'), perAppHelper, helloHelper, freeHelper, torExe, lanternExe, join(resourcesDir, 'tor', 'lyrebird.exe'), join(resourcesDir, 'ownways', 'masterdnsvpn.exe'), join(resourcesDir, 'ownways', 'mhrv-rs.exe')]
+  const engines = [join(resourcesDir, 'core', 'sing-box.exe'), join(resourcesDir, 'xray', 'xray.exe'), join(resourcesDir, 'aether', 'aether.exe'), join(resourcesDir, 'aether', 'pt', 'psiphon-tunnel-core.exe'), perAppHelper, helloHelper, freeHelper, torExe, lanternExe, join(resourcesDir, 'tor', 'lyrebird.exe'), join(resourcesDir, 'ownways', 'masterdnsvpn.exe'), join(resourcesDir, 'ownways', 'mhrv-rs.exe'), join(resourcesDir, 'ownways', 'orydrive.exe'), join(resourcesDir, 'ownways', 'nimbex.exe')]
   // The rest of the cleanup goes on beside it and while the window opens, which no longer waits for it;
   // connecting waits for it (see connect), since it could undo the proxy setting or DNS rule a new connection makes.
   startupCleanup = (async () => {
@@ -1878,7 +1907,7 @@ ipcMain.handle('win:hideToTray', () => { win?.hide() })
 ipcMain.handle('win:quitFull', async () => {
   quitting = true
   try { await core.stop() } catch {}
-  try { await clearSystemProxy() } catch {}
+  try { await clearSystemProxy(store.state.settings.mixedPort) } catch {}
   try { await flushDns() } catch {}
   app.quit()
 })
@@ -1939,6 +1968,14 @@ ipcMain.handle('mirror:sync', async (_e, customUrl?: string) => {
   const res = await syncMirrorAll(url, 10_000, (file, text) => {
     const kind = placeMap[file]
     if (kind) core.free.applyMirrorPlaces(kind, text)
+    if (file === 'app-config.json') {
+      try {
+        mkdirSync(join(dataDir, 'core'), { recursive: true })
+        writeFileSync(appMirrorConfigFile, text, 'utf8')
+      } catch {
+        // ignore cache write error
+      }
+    }
   })
   if (res.ok) {
     void loadDiscordRpcConfig()

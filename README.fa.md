@@ -79,6 +79,30 @@
       </ul>
     </td>
   </tr>
+  <tr>
+    <td width="50%" valign="top" dir="rtl">
+      <img src=".github/readme/engine-orydrive.jpg" alt="OryDrive — تانل رمزنگاری‌شده Google Drive" width="100%" />
+      <br /><br />
+      <b>اوری‌درایو (OryDrive — تانل رمزنگاری‌شده Google Drive)</b>
+      <ul>
+        <li><b>تانل کامل TCP و UDP:</b> عبور ترافیک رمزنگاری‌شده از طریق Google Drive API با پروفایل شخصی <code>client.oryvexdt</code>.</li>
+        <li><b>uTLS و Domain Fronting:</b> شبیه‌سازی اثرانگشت TLS مرورگرها (Chrome، Firefox، Safari، iOS)، SNI سفارشی و چرخش خودکار SNI.</li>
+        <li><b>ضد فیلترینگ و اسکنر IP لبه:</b> اسکنر داخلی آی‌پی لبه گوگل، قطعه‌بندی TLS ClientHello و ۵ حالت مسیر هوشمند (Auto، Front، Edge، Stealth، Direct).</li>
+        <li><b>پشتیبانی کامل Multi-Hop:</b> امکان ترکیب <b>WARP ← OryDrive</b>، <b>OryDrive ← WARP</b> یا عبور سرورهای شخصی از داخل OryDrive.</li>
+      </ul>
+    </td>
+    <td width="50%" valign="top" dir="rtl">
+      <img src=".github/readme/engine-nimbex.jpg" alt="Nimbex — رله بدون سرور Google Apps Script" width="100%" />
+      <br /><br />
+      <b>نایمبکس (Nimbex — رله بدون سرور Google Apps Script)</b>
+      <ul>
+        <li><b>بدون نیاز به سرور مجازی:</b> اجرا روی Google Apps Script شخصی شما (<code>Code.gs</code>) با کلید امنیتی ۲۵۶ بیتی.</li>
+        <li><b>چند آدرس همزمان (Failover):</b> افزودن چند آدرس <code>/exec</code> برای پایداری و جابه‌جایی خودکار هنگام اختلال.</li>
+        <li><b>تنظیمات ضد-DPI:</b> تثبیت آی‌پی لبه، تغییر SNI سفارشی، قطعه‌بندی TLS و پروکسی محلی HTTPS CA.</li>
+        <li><b>پشتیبانی کامل Multi-Hop:</b> ترکیب <b>WARP ← Nimbex</b> یا <b>Nimbex ← WARP</b> در ویندوز و اندروید.</li>
+      </ul>
+    </td>
+  </tr>
 </table>
 
 <br />

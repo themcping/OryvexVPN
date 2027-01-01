@@ -129,6 +129,8 @@ fun WayMark(kind: WayKind, size: Dp = 22.dp) {
                 }
                 drawPath(v, Color.White, style = Stroke(2.4f * u, cap = StrokeCap.Round, join = StrokeJoin.Round))
             }
+            WayKind.OryDrive -> Image(painterResource(R.drawable.ic_orydrive), null, Modifier.size(size).clip(RoundedCornerShape(6.dp)))
+            WayKind.Nimbex -> Image(painterResource(R.drawable.ic_nimbex), null, Modifier.size(size).clip(RoundedCornerShape(6.dp)))
         }
     }
 }
@@ -159,6 +161,7 @@ fun placesOf(model: AppModel, kind: WayKind): List<PlaceOption> {
             PlaceOption(it, it, countryName(it))
         }
         WayKind.Proton -> listOf(fastest) + model.offered[kind].orEmpty().map { it.code }.distinct().map { PlaceOption(it, it, countryName(it)) }
+        WayKind.OryDrive, WayKind.Nimbex -> listOf(any)
         WayKind.VeePN, WayKind.OneVPN, WayKind.VpnGate -> listOf(fastest) + model.offered[kind].orEmpty().distinctBy { it.code }.map { p ->
             val country = p.country?.let { countryName(it) }
             PlaceOption(p.code, p.country, country ?: p.name, p.name.takeIf { country != null && it.isNotEmpty() && !it.equals(country, true) })
@@ -272,6 +275,8 @@ private fun Places(model: AppModel, kind: WayKind, chosen: String, onChoose: (St
 fun usable(model: AppModel, kind: WayKind) = when (kind) {
     WayKind.Firefox -> model.foxAccounts?.any { it.ready } == true
     WayKind.Proton -> model.protonUser != null
+    WayKind.OryDrive -> model.oryDriveConfig.configured
+    WayKind.Nimbex -> model.nimbexConfig.configured
     else -> true
 }
 
@@ -281,6 +286,7 @@ fun failedInTest(model: AppModel, kind: WayKind): Boolean = model.wayTest?.takeI
 private fun networkLine(model: AppModel, kind: WayKind): String? = when {
     kind == WayKind.Firefox -> stringResource(if (usable(model, kind)) R.string.way_uses_data else R.string.way_needs_account)
     kind == WayKind.Proton && !usable(model, kind) -> stringResource(R.string.proton_needs_account)
+    (kind == WayKind.OryDrive || kind == WayKind.Nimbex) && !usable(model, kind) -> stringResource(R.string.needs_setting_up)
     failedInTest(model, kind) -> stringResource(R.string.way_failed_test)
     else -> null
 }

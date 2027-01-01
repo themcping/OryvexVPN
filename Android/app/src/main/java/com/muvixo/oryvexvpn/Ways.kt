@@ -19,6 +19,8 @@ enum class WayKind(val label: String, val id: String) {
     Lantern("Lantern", "lantern"),
     Proton("Proton VPN", "proton"),
     Tor("Tor", "tor"),
+    OryDrive("OryDrive", "orydrive"),
+    Nimbex("Nimbex", "nimbex"),
     ;
 
     companion object {
@@ -117,7 +119,7 @@ object Ways {
     }
 
     /** The networks with a row of their own on the Servers page, besides Free WARP and Firefox VPN. */
-    val FREE = listOf(WayKind.Psiphon, WayKind.Lantern, WayKind.Proton, WayKind.VeePN, WayKind.OneVPN, WayKind.VpnGate, WayKind.Tor)
+    val FREE = listOf(WayKind.Psiphon, WayKind.Lantern, WayKind.Proton, WayKind.VeePN, WayKind.OneVPN, WayKind.VpnGate, WayKind.Tor, WayKind.OryDrive, WayKind.Nimbex)
 
     /**
      * Ways that need UDP on the way to their servers: Proton VPN is WireGuard. They only go inside the
@@ -130,8 +132,8 @@ object Ways {
      * Firefox VPN, whose single program can't race relays; Lantern, which runs one at a time, spends its
      * daily allowance on each try, and without a relay runs exactly as before relays came to it.
      */
-    val STRAIGHT_UNLESS_CHOSEN = setOf(WayKind.Firefox, WayKind.Lantern)
-    val CARRIES_UDP = setOf(WayKind.Warp, WayKind.Firefox)
+    val STRAIGHT_UNLESS_CHOSEN = setOf(WayKind.Firefox, WayKind.Lantern, WayKind.OryDrive, WayKind.Nimbex)
+    val CARRIES_UDP = setOf(WayKind.Warp, WayKind.Firefox, WayKind.OryDrive)
 
     /** What Store.selected holds for a way. */
     fun idOf(kind: WayKind): String = when (kind) {
@@ -156,7 +158,7 @@ object Ways {
     fun canNest(outer: WayKind, inner: WayKind): Boolean = outer != inner && outer != WayKind.Proton && (inner !in NEEDS_UDP || outer in CARRIES_UDP)
 
     /** What takes the other part of the advanced connection when the one picked doesn't fit with it, in this order. */
-    private val FITS_FIRST = listOf(WayKind.Warp, WayKind.VeePN, WayKind.Tor, WayKind.Psiphon, WayKind.OneVPN, WayKind.Firefox)
+    private val FITS_FIRST = listOf(WayKind.Warp, WayKind.VeePN, WayKind.Tor, WayKind.Psiphon, WayKind.OneVPN, WayKind.Firefox, WayKind.OryDrive, WayKind.Nimbex)
 
     /**
      * The advanced connection after `kind` is picked for part `index` (0 the relay, 1 the tunnel) of
@@ -193,6 +195,10 @@ object Ways {
         WayKind.Warp to WayKind.Psiphon,
         WayKind.Tor to WayKind.Warp,
         WayKind.Warp to WayKind.Tor,
+        WayKind.Warp to WayKind.OryDrive,
+        WayKind.OryDrive to WayKind.Warp,
+        WayKind.Warp to WayKind.Nimbex,
+        WayKind.Nimbex to WayKind.Warp,
     )
 
     /** What Lantern's free servers offered from Iran on 2026-12-18, shown until it gives its own list. */
@@ -268,6 +274,7 @@ object Ways {
         }
         return when (kind) {
             WayKind.Warp -> trimmed
+            WayKind.OryDrive, WayKind.Nimbex -> ""
             WayKind.Lantern, WayKind.Psiphon, WayKind.Proton, WayKind.Tor, WayKind.VpnGate, WayKind.Firefox -> {
                 if (trimmed.length == 2 && trimmed.all { it.isLetter() }) return trimmed.uppercase()
                 val guessed = Regions.guess(trimmed)
@@ -294,7 +301,7 @@ object Ways {
         if (iso.length != 2 || !iso.all { it in 'A'..'Z' } || iso == "XX" || iso == "T1") return ""
         return when (kind) {
             // WARP alone has no fixed country picker (warpLocation routes WARP through Psiphon).
-            WayKind.Warp -> ""
+            WayKind.Warp, WayKind.OryDrive, WayKind.Nimbex -> ""
             WayKind.Psiphon -> if (iso in Warp.PSIPHON_REGIONS) iso else ""
             WayKind.OneVPN, WayKind.VeePN, WayKind.VpnGate, WayKind.Lantern, WayKind.Proton -> {
                 val matched = offered.firstOrNull { it.country.equals(iso, ignoreCase = true) }

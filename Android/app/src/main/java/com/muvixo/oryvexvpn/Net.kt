@@ -44,15 +44,20 @@ object Net {
             val code = raw?.trim()?.uppercase() ?: return null
             return code.takeIf { it.length == 2 && it.all { c -> c in 'A'..'Z' } && it != "IR" && it != "XX" && it != "T1" }
         }
-        val endpoints: List<Pair<String, (String) -> String?>> = listOf(
-            "https://api.country.is/$ip" to { b -> runCatching { org.json.JSONObject(b).optString("country") }.getOrNull() },
-            "https://ipwho.is/$ip" to { b -> runCatching { org.json.JSONObject(b).optString("country_code") }.getOrNull() },
-            "https://ipinfo.io/$ip/country" to { b -> b.trim().take(2) },
-        )
-        for ((url, parse) in endpoints) {
+        for (src in MirrorClient.appConfig.geoIpHostCountrySources) {
+            val url = src.urlTemplate.replace("{ip}", ip)
             val found = runCatching {
                 val page = direct(url, timeoutMs)
-                if (page.ok) validIso(parse(page.body)) else null
+                if (!page.ok) return@runCatching null
+                if (src.format == "text") {
+                    validIso(page.body.trim().take(2))
+                } else {
+                    val o = org.json.JSONObject(page.body)
+                    if (o.has("success") && !o.optBoolean("success", true)) return@runCatching null
+                    listOf("country_code", "countryCode", "country_iso", "country").firstNotNullOfOrNull { k ->
+                        validIso(o.optString(k, ""))
+                    }
+                }
             }.getOrNull()
             if (found != null) {
                 hostCountryCache[ip] = found
@@ -131,10 +136,22 @@ object Net {
             val body = raw.substringAfter("\n\n", raw)
             validIso(parse(body))
         }
-        return ask("www.cloudflare.com", "/cdn-cgi/trace") { b -> Regex("(?m)^loc=([A-Za-z0-9]{2})$").find(b)?.groupValues?.get(1) }
-            ?: ask("api.country.is", "/") { b -> Regex("\"country\"\\s*:\\s*\"([A-Za-z]{2})\"").find(b)?.groupValues?.get(1) }
-            ?: ask("ipwho.is", "/") { b -> Regex("\"country_code\"\\s*:\\s*\"([A-Za-z]{2})\"").find(b)?.groupValues?.get(1) }
-            ?: ask("ipinfo.io", "/country") { b -> Regex("(?m)^([A-Za-z]{2})$").find(b.trim())?.groupValues?.get(1) }
+        for (src in MirrorClient.appConfig.geoIpExitSources) {
+            val parsedUrl = runCatching { URL(src.url) }.getOrNull() ?: continue
+            val host = parsedUrl.host.takeIf { it.isNotBlank() } ?: continue
+            val path = (parsedUrl.path.ifEmpty { "/" }) + (parsedUrl.query?.let { "?$it" } ?: "")
+            val isTrace = src.format == "cloudflare-trace" || path.contains("/cdn-cgi/trace")
+            val found = ask(host, path) { b ->
+                if (isTrace) {
+                    Regex("(?m)^loc=([A-Za-z0-9]{2})$").find(b)?.groupValues?.get(1)
+                } else {
+                    Regex("\"(?:country_code|countryCode|country_iso|country)\"\\s*:\\s*\"([A-Za-z]{2})\"").find(b)?.groupValues?.get(1)
+                        ?: Regex("(?m)^([A-Za-z]{2})$").find(b.trim())?.groupValues?.get(1)
+                }
+            }
+            if (found != null) return found
+        }
+        return null
     }
 
     /** Download speed through this port in Mbps: at most `bytes`, for at most `forMs`. Null when nothing came. */

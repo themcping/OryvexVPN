@@ -58,6 +58,17 @@ export function ConnectionProcessCard({ status, server }: Props) {
 
   const [mounted, setMounted] = useState(shouldShow)
   const [exiting, setExiting] = useState(false)
+  const [exitGraceDone, setExitGraceDone] = useState(false)
+
+  useEffect(() => {
+    if (status.state !== 'running' || status.exit) {
+      setExitGraceDone(false)
+      return
+    }
+    const delayMs = status.health?.server?.ok ? 5000 : 12000
+    const timer = setTimeout(() => setExitGraceDone(true), delayMs)
+    return () => clearTimeout(timer)
+  }, [status.state, status.startedAt, status.switchedAt, status.exit, status.health?.server?.ok])
 
   useEffect(() => {
     if (shouldShow) {
@@ -109,7 +120,7 @@ export function ConnectionProcessCard({ status, server }: Props) {
       id: 'verify',
       label: t('Verifying connection & exit'),
       meta: status.exit?.country ? `${status.exit.country}${status.exit.ip ? ` · ${status.exit.ip}` : ''}` : undefined,
-      state: connected ? (status.exit ? 'done' : 'active') : 'pending',
+      state: connected ? (status.exit || exitGraceDone ? 'done' : 'active') : 'pending',
     },
   ]
 
@@ -138,7 +149,7 @@ export function ConnectionProcessCard({ status, server }: Props) {
       id: 'circuit',
       label: t('Verifying connection & exit'),
       meta: status.exit?.country ? `${status.exit.country}` : undefined,
-      state: connected ? (status.exit ? 'done' : 'active') : (torPct ?? 0) >= 90 ? 'active' : 'pending',
+      state: connected ? (status.exit || exitGraceDone ? 'done' : 'active') : (torPct ?? 0) >= 90 ? 'active' : 'pending',
     },
   ]
 
@@ -166,7 +177,7 @@ export function ConnectionProcessCard({ status, server }: Props) {
       id: 'verify',
       label: t('Verifying connection & exit'),
       meta: status.exit?.country ? `${status.exit.country}${status.exit.ip ? ` · ${status.exit.ip}` : ''}` : undefined,
-      state: connected ? (status.exit ? 'done' : 'active') : /verify/i.test(progressText) ? 'active' : 'pending',
+      state: connected ? (status.exit || exitGraceDone ? 'done' : 'active') : /verify/i.test(progressText) ? 'active' : 'pending',
     },
   ]
 

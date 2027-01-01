@@ -2,7 +2,7 @@
 import type { FreeKind, Hop, OwnKind, Relay, WayKind, WayTest } from './ways'
 import type { PublicMeasured } from './publicscore'
 
-export type Protocol = 'vless' | 'vmess' | 'trojan' | 'shadowsocks' | 'hysteria2' | 'tuic' | 'socks' | 'http' | 'warp' | 'firefox' | 'psiphon' | 'lantern' | 'proton' | 'veepn' | 'onevpn' | 'vpngate' | 'tor' | 'friend' | 'google' | 'dns' | 'emergency' | 'chain' | 'autofree'
+export type Protocol = 'vless' | 'vmess' | 'trojan' | 'shadowsocks' | 'hysteria2' | 'tuic' | 'socks' | 'http' | 'warp' | 'firefox' | 'psiphon' | 'lantern' | 'proton' | 'veepn' | 'onevpn' | 'vpngate' | 'tor' | 'friend' | 'google' | 'dns' | 'orydrive' | 'nimbex' | 'emergency' | 'chain' | 'autofree'
 
 /** A sing-box outbound object, without its `tag` (the tag is assigned when the config is built). */
 export type Outbound = Record<string, unknown> & { type: Protocol }
@@ -609,11 +609,86 @@ export interface GoogleSetup {
   trusted: boolean
 }
 /** Which of the ways the user sets up are set up. */
+export type OryDriveRouteMode = 'auto' | 'google_front_pinned' | 'google_edge' | 'google_stealth' | 'direct'
+export type OryDriveUtlsProfile = 'chrome' | 'firefox' | 'safari' | 'ios' | 'random'
+export type OryDrivePollProfile = 'balanced' | 'burst' | 'eco'
+
+export interface OryDriveSetup {
+  /** One-line encoded client.oryvexdt profile or raw client JSON. */
+  configText: string
+  routeMode?: OryDriveRouteMode
+  googleIp?: string
+  frontSni?: string
+  sniRotation?: boolean
+  utlsProfile?: OryDriveUtlsProfile
+  tlsFragment?: boolean
+  fragmentBytes?: number
+  fragmentDelayMs?: number
+  autoScanEdgeIp?: boolean
+  pollProfile?: OryDrivePollProfile
+  burstPollMs?: number
+  pollMs?: number
+  transport?: 'muxv5' | 'muxv4'
+  timeoutSeconds?: number
+}
+
+export interface OryDriveInfo {
+  configured: boolean
+  routeMode: OryDriveRouteMode
+  googleIp: string
+  frontSni: string
+  sniRotation: boolean
+  utlsProfile: OryDriveUtlsProfile
+  tlsFragment: boolean
+  fragmentBytes: number
+  fragmentDelayMs: number
+  autoScanEdgeIp: boolean
+  pollProfile: OryDrivePollProfile
+  burstPollMs: number
+  pollMs: number
+  transport: 'muxv5' | 'muxv4'
+  timeoutSeconds: number
+}
+
+export interface NimbexSetup {
+  endpoints: string[]
+  secret: string
+  autoMode?: boolean
+  edgeIp?: string
+  sni?: string
+  tlsFragment?: boolean
+  fragmentBytes?: number
+  fragmentDelayMs?: number
+  mitmHttps?: boolean
+  installCa?: boolean
+  timeoutSec?: number
+  bypassDirect?: string[]
+}
+
+export interface NimbexInfo {
+  configured: boolean
+  endpoints: string[]
+  hasSecret: boolean
+  secretPreview: string
+  autoMode: boolean
+  edgeIp: string
+  sni: string
+  tlsFragment: boolean
+  fragmentBytes: number
+  fragmentDelayMs: number
+  mitmHttps: boolean
+  installCa: boolean
+  timeoutSec: number
+  bypassDirect: string[]
+}
+
 export interface OwnWaysInfo {
   friend?: { name?: string }
   google?: GoogleSetup
   /** `resolvers`: how many DNS servers reached it last; missing before the first search. */
   dns?: { domain: string; link: string; resolvers?: number }
+  orydrive?: OryDriveInfo
+  nimbex?: NimbexInfo
 }
 
 export interface EmergencyTry {
@@ -836,6 +911,11 @@ export interface OryvexApi {
   setFriend(link: string): Promise<OwnWaysInfo>
   setGoogle(address: string): Promise<OwnWaysInfo>
   setDns(setup: string | DnsSetup): Promise<OwnWaysInfo>
+  setOryDrive(setup: OryDriveSetup): Promise<OwnWaysInfo>
+  setNimbex(setup: NimbexSetup): Promise<OwnWaysInfo>
+  generateNimbexSecret(): Promise<string>
+  copyNimbexScript(): Promise<void>
+  scanOryDriveEdgeIp(sni?: string): Promise<{ ip: string; ms: number } | undefined>
   removeOwnWay(kind: OwnKind): Promise<OwnWaysInfo>
   useOwnWay(kind: OwnKind): Promise<void>
   /** Puts the script for Google on the clipboard. */

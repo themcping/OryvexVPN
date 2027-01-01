@@ -80,6 +80,8 @@ export class CustomTrayPopup {
   private vazirRegB64 = ''
   private vazirBoldB64 = ''
   private geistB64 = ''
+  private lastBlurAt = 0
+  private showSeq = 0
 
   constructor(
     private fontDirs: string[],
@@ -117,17 +119,26 @@ export class CustomTrayPopup {
   }
 
   hide(): void {
-    if (this.win && !this.win.isDestroyed()) this.win.hide()
+    this.showSeq++
+    if (this.win && !this.win.isDestroyed() && this.win.isVisible()) {
+      this.win.hide()
+    }
   }
 
   destroy(): void {
+    this.showSeq++
     if (this.win && !this.win.isDestroyed()) this.win.destroy()
     this.win = null
   }
 
   toggle(state: TrayPopupState, anchorBounds?: { x: number; y: number; width: number; height: number }): void {
     if (this.win && !this.win.isDestroyed() && this.win.isVisible()) {
-      this.win.hide()
+      this.hide()
+      return
+    }
+    // On Windows, clicking the tray icon while the popup is open fires `blur`
+    // just before the tray's `right-click` event. Avoid immediately reopening.
+    if (Date.now() - this.lastBlurAt < 250) {
       return
     }
     this.show(state, anchorBounds)
@@ -166,17 +177,34 @@ export class CustomTrayPopup {
           contextIsolation: false
         }
       })
-      this.win.on('blur', () => this.hide())
+      this.win.on('blur', () => {
+        this.lastBlurAt = Date.now()
+        this.hide()
+      })
+      this.win.on('closed', () => {
+        this.win = null
+      })
     } else {
       this.win.setBounds({ x, y, width, height })
     }
 
+    const seq = ++this.showSeq
+    const win = this.win
     const html = this.buildHtml(state)
-    void this.win.loadURL(`data:text/html;charset=utf-8,${encodeURIComponent(html)}`)
-    this.win.once('ready-to-show', () => {
-      this.win?.show()
-      this.win?.focus()
-    })
+    // Wait for loadURL to finish instead of `ready-to-show` (which only fires once
+    // in a BrowserWindow's lifetime, preventing the popup from reopening after hide).
+    void win
+      .loadURL(`data:text/html;charset=utf-8,${encodeURIComponent(html)}`)
+      .then(() => {
+        if (seq !== this.showSeq || win.isDestroyed()) return
+        win.setBounds({ x, y, width, height })
+        win.setAlwaysOnTop(true, 'pop-up-menu')
+        win.show()
+        win.focus()
+      })
+      .catch(() => {
+        // ignore aborted loads if popup was toggled/closed mid-load
+      })
   }
 
   private buildHtml(state: TrayPopupState): string {
@@ -285,7 +313,7 @@ html, body { background: transparent; overflow: hidden; font-family: ${family}; 
   <script>
     const { ipcRenderer } = require('electron');
     function act(a) { ipcRenderer.invoke('tray:action', a); }
-    window.addEventListener('keydown', (e) => { if (e.key === 'Escape') window.close(); });
+    window.addEventListener('keydown', (e) => { if (e.key === 'Escape') act('close'); });
   </script>
 </body>
 </html>`

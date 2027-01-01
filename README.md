@@ -77,6 +77,30 @@ Whether you want **zero-config instant access** through built-in resilient netwo
       </ul>
     </td>
   </tr>
+  <tr>
+    <td width="50%" valign="top">
+      <img src=".github/readme/engine-orydrive.jpg" alt="OryDrive — Encrypted Google Drive Tunnel" width="100%" />
+      <br /><br />
+      <b>OryDrive (Encrypted Google Drive Tunnel)</b>
+      <ul>
+        <li><b>Full TCP &amp; UDP Tunneling:</b> Routes encrypted traffic over Google Drive API using your own <code>client.oryvexdt</code> profile.</li>
+        <li><b>uTLS &amp; Domain Fronting:</b> Browser TLS fingerprints (Chrome, Firefox, Safari, iOS, Random), custom Front SNI, and SNI auto-rotation.</li>
+        <li><b>Anti-DPI &amp; Edge IP Scanner:</b> Built-in Google Edge IP scanner, TLS ClientHello fragmentation, and 5 smart route modes (Auto, Front, Edge, Stealth, Direct).</li>
+        <li><b>Multi-Hop Ready:</b> Chain <b>WARP → OryDrive</b>, <b>OryDrive → WARP</b>, or route your own configs directly through OryDrive.</li>
+      </ul>
+    </td>
+    <td width="50%" valign="top">
+      <img src=".github/readme/engine-nimbex.jpg" alt="Nimbex — Serverless Google Apps Script Relay" width="100%" />
+      <br /><br />
+      <b>Nimbex (Serverless Apps Script Relay)</b>
+      <ul>
+        <li><b>Zero-Server Deployment:</b> Runs over your own Google Apps Script Web App (<code>Code.gs</code>) protected by a 256-bit shared secret.</li>
+        <li><b>Multi-Endpoint Failover:</b> Add multiple <code>/exec</code> relay URLs for automatic rotation and uninterrupted access.</li>
+        <li><b>Anti-DPI Controls:</b> Edge IP pinning, custom SNI override, TLS fragmentation, and optional local HTTPS CA proxy.</li>
+        <li><b>Multi-Hop Ready:</b> Combine <b>WARP → Nimbex</b> or <b>Nimbex → WARP</b> on both Windows and Android.</li>
+      </ul>
+    </td>
+  </tr>
 </table>
 
 <br />

@@ -95,7 +95,7 @@ export class Store {
     }
     if (version < 3) settings.showInDiscord = true
     settings.settingsVersion = DEFAULT_SETTINGS.settingsVersion
-    const VALID_PROTOCOLS = new Set(['vless', 'vmess', 'trojan', 'shadowsocks', 'hysteria2', 'tuic', 'socks', 'http', 'warp', 'firefox', 'psiphon', 'lantern', 'proton', 'veepn', 'onevpn', 'vpngate', 'tor', 'friend', 'google', 'dns', 'emergency', 'chain', 'autofree'])
+    const VALID_PROTOCOLS = new Set(['vless', 'vmess', 'trojan', 'shadowsocks', 'hysteria2', 'tuic', 'socks', 'http', 'warp', 'firefox', 'psiphon', 'lantern', 'proton', 'veepn', 'onevpn', 'vpngate', 'tor', 'friend', 'google', 'dns', 'orydrive', 'nimbex', 'emergency', 'chain', 'autofree'])
     const servers = (saved.servers || []).filter((s) => !(s as { otherVpn?: boolean }).otherVpn && VALID_PROTOCOLS.has(s.protocol))
     let selectedServerId = servers.some((s) => s.id === saved.selectedServerId) ? saved.selectedServerId : undefined
     if (version < 4) {

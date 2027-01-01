@@ -401,7 +401,7 @@ jobs:
             Windows/resources/lantern
             Windows/resources/proton
             Windows/resources/ownways
-          key: win-cores-${{ hashFiles('Windows/scripts/fetch-core.mjs', 'Windows/native/**/*.go', 'Core/**/*.go', 'Core/lantern/radiance/*') }}-v1
+          key: win-cores-${{ hashFiles('Windows/scripts/fetch-core.mjs', 'Windows/native/**/*.go', 'Core/**/*.go', 'Core/lantern/radiance/*') }}-v2
       - name: Fetch and build native cores (fetch-core)
         if: steps.core-cache.outputs.cache-hit != 'true'
         run: npm run fetch-core

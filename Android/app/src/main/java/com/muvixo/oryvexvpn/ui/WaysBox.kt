@@ -166,6 +166,8 @@ private fun lineOf(kind: WayKind) = when (kind) {
     WayKind.VpnGate -> R.string.way_vpngate
     WayKind.Lantern -> R.string.way_lantern
     WayKind.Proton -> R.string.way_proton
+    WayKind.OryDrive -> R.string.way_orydrive
+    WayKind.Nimbex -> R.string.way_nimbex
     else -> R.string.way_tor
 }
 
@@ -176,6 +178,8 @@ private fun moreOf(kind: WayKind) = when (kind) {
     WayKind.VpnGate -> R.string.way_vpngate_more
     WayKind.Lantern -> R.string.way_lantern_more
     WayKind.Proton -> R.string.way_proton_more
+    WayKind.OryDrive -> R.string.way_orydrive_more
+    WayKind.Nimbex -> R.string.way_nimbex_more
     else -> R.string.way_tor_more
 }
 
@@ -203,6 +207,8 @@ fun autoFreeLine(model: AppModel): String =
 internal fun wayTileLine(model: AppModel, kind: WayKind): String = when {
     failedInTest(model, kind) -> stringResource(R.string.way_failed_test)
     kind == WayKind.Proton && model.protonUser == null -> stringResource(R.string.proton_needs_account)
+    kind == WayKind.OryDrive -> if (model.oryDriveConfig.configured) model.oryDriveConfig.routeMode else stringResource(R.string.needs_setting_up)
+    kind == WayKind.Nimbex -> if (model.nimbexConfig.configured) stringResource(R.string.nimbex_ready_short) else stringResource(R.string.needs_setting_up)
     else -> placeOption(model, kind, model.placeOf(kind)).title
 }
 
@@ -213,9 +219,15 @@ internal fun WayDetails(model: AppModel, kind: WayKind, onPick: (WayPick) -> Uni
         Column(Modifier.fillMaxWidth().padding(4.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             Text(stringResource(lineOf(kind)), style = MaterialTheme.typography.titleSmall, modifier = Modifier.padding(horizontal = 4.dp))
             if (kind == WayKind.Proton) ProtonAccount(model)
-            if (kind != WayKind.Proton || model.protonUser != null) ChoiceRow(stringResource(R.string.way_location), placeOption(model, kind, model.placeOf(kind))) { onPick(WayPick.Place(kind)) }
+            if (kind == WayKind.OryDrive) {
+                OryDriveSetupCard(model)
+            } else if (kind == WayKind.Nimbex) {
+                NimbexSetupCard(model)
+            } else {
+                if (kind != WayKind.Proton || model.protonUser != null) ChoiceRow(stringResource(R.string.way_location), placeOption(model, kind, model.placeOf(kind))) { onPick(WayPick.Place(kind)) }
+            }
             AdvancedPart(model, kind, onPick)
-            val udp = if (kind == WayKind.Psiphon || kind == WayKind.VpnGate || kind == WayKind.Proton) "" else " " + stringResource(R.string.way_no_udp)
+            val udp = if (kind == WayKind.Psiphon || kind == WayKind.VpnGate || kind == WayKind.Proton || kind == WayKind.OryDrive) "" else " " + stringResource(R.string.way_no_udp)
             Text(stringResource(moreOf(kind)) + udp, style = MaterialTheme.typography.bodySmall, modifier = Modifier.padding(horizontal = 4.dp))
             if (kind == WayKind.Tor) TorBridges(model)
         }

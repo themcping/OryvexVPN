@@ -25,7 +25,7 @@ const LANTERN_TAIL = 6
 const LANTERN_CRASH = /^(panic:|fatal error:|runtime: |Exception |signal )/
 
 /** The advanced connection's link, and the ones of the networks: only a mark, they can't be shared. */
-const LINKS: Record<FreeKind | OwnKind | 'emergency' | 'chain' | 'autofree', string> = { onevpn: 'onevpn://vpn', autofree: 'oryvex://free-auto', friend: 'psiphon://friend', google: 'oryvex://google', dns: 'oryvex://dns', emergency: 'oryvex://emergency', psiphon: 'psiphon://network', veepn: 'veepn://vpn', vpngate: 'vpngate://network', lantern: 'lantern://network', proton: 'proton://vpn', tor: 'tor://network', chain: 'oryvex://combined' }
+const LINKS: Record<FreeKind | OwnKind | 'emergency' | 'chain' | 'autofree', string> = { onevpn: 'onevpn://vpn', autofree: 'oryvex://free-auto', friend: 'psiphon://friend', google: 'oryvex://google', dns: 'oryvex://dns', orydrive: 'oryvex://orydrive', nimbex: 'oryvex://nimbex', emergency: 'oryvex://emergency', psiphon: 'psiphon://network', veepn: 'veepn://vpn', vpngate: 'vpngate://network', lantern: 'lantern://network', proton: 'proton://vpn', tor: 'tor://network', chain: 'oryvex://combined' }
 
 /** The server entry of one of these networks, or the advanced connection's (`chain`, always with two hops). */
 export function newWayServer(id: string, hops: Hop[], relay?: Relay, chain = hops.length > 1): ServerProfile {

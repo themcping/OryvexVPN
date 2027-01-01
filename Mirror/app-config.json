@@ -1,5 +1,5 @@
 {
-  "schemaVersion": 1,
+  "schemaVersion": 2,
   "telegram": {
     "channelUrl": "https://t.me/oryvexprojects",
     "handle": "@oryvexprojects",
@@ -10,6 +10,7 @@
     "releasesApiUrl": "https://api.github.com/repos/TheMcPing/OryvexVPN/releases/latest",
     "releasesListApiUrl": "https://api.github.com/repos/TheMcPing/OryvexVPN/releases?per_page=5",
     "releasesPageUrl": "https://github.com/TheMcPing/OryvexVPN/releases",
+    "latestReleasePageUrl": "https://github.com/TheMcPing/OryvexVPN/releases/latest",
     "customManifestUrl": ""
   },
   "diagnostics": {
@@ -17,16 +18,73 @@
     "fallbackTestUrls": [
       "https://cp.cloudflare.com/generate_204",
       "https://connectivitycheck.gstatic.com/generate_204",
-      "https://www.google.com/generate_204"
+      "https://www.google.com/generate_204",
+      "https://clients3.google.com/generate_204",
+      "https://detectportal.firefox.com/success.txt"
     ],
     "realConnectivityUrls": [
       "https://www.gstatic.com/generate_204",
-      "https://cp.cloudflare.com/generate_204"
+      "https://cp.cloudflare.com/generate_204",
+      "https://connectivitycheck.gstatic.com/generate_204",
+      "https://www.google.com/generate_204"
+    ],
+    "traceUrls": [
+      "https://www.cloudflare.com/cdn-cgi/trace",
+      "https://1.1.1.1/cdn-cgi/trace",
+      "https://cloudflare-dns.com/cdn-cgi/trace",
+      "https://one.one.one.one/cdn-cgi/trace"
+    ]
+  },
+  "geoIp": {
+    "timeoutMs": 9000,
+    "exitSources": [
+      { "url": "https://www.cloudflare.com/cdn-cgi/trace", "format": "cloudflare-trace" },
+      { "url": "https://1.1.1.1/cdn-cgi/trace", "format": "cloudflare-trace" },
+      { "url": "https://cloudflare-dns.com/cdn-cgi/trace", "format": "cloudflare-trace" },
+      { "url": "https://api.country.is/", "format": "json" },
+      { "url": "https://get.geojs.io/v1/ip/geo.json", "format": "json" },
+      { "url": "https://ipwho.is/", "format": "json" },
+      { "url": "https://ipinfo.io/json", "format": "json" },
+      { "url": "https://api.ip.sb/geoip", "format": "json" },
+      { "url": "https://freeipapi.com/api/json", "format": "json" },
+      { "url": "https://ipapi.co/json/", "format": "json" },
+      { "url": "https://ifconfig.co/json", "format": "json" },
+      { "url": "https://reallyfreegeoip.org/json/", "format": "json" }
+    ],
+    "hostCountrySources": [
+      { "urlTemplate": "https://api.country.is/{ip}", "format": "json" },
+      { "urlTemplate": "https://get.geojs.io/v1/ip/country/{ip}.json", "format": "json" },
+      { "urlTemplate": "https://ipwho.is/{ip}", "format": "json" },
+      { "urlTemplate": "https://api.ip.sb/geoip/{ip}", "format": "json" },
+      { "urlTemplate": "https://ipinfo.io/{ip}/country", "format": "text" },
+      { "urlTemplate": "https://freeipapi.com/api/json/{ip}", "format": "json" }
+    ]
+  },
+  "speedtest": {
+    "downloadHost": "speed.cloudflare.com",
+    "downloadPath": "/__down?bytes={bytes}",
+    "uploadPath": "/__up",
+    "fallbackDownloadUrls": [
+      "https://speed.cloudflare.com/__down?bytes={bytes}",
+      "https://proof.ovh.net/files/1Mb.dat"
+    ]
+  },
+  "dns": {
+    "dohEndpoints": [
+      "https://1.1.1.1/dns-query",
+      "https://cloudflare-dns.com/dns-query",
+      "https://8.8.8.8/dns-query",
+      "https://dns.google/resolve",
+      "https://9.9.9.9/dns-query"
     ]
   },
   "discord": {
     "configFile": "discord-rpc.json",
     "clientId": "1583062078174789664",
+    "iconUrl": "https://raw.githubusercontent.com/TheMcPing/OryvexVPN/main/Windows/resources/icon.png",
+    "cloudflareIconUrl": "https://www.cloudflare.com/img/favicon/apple-touch-icon.png",
+    "iranFlagUrl": "https://raw.githubusercontent.com/TheMcPing/OryvexVPN/main/Windows/resources/flag-ir.png",
+    "flagCdnTemplate": "https://flagcdn.com/w80/{code}.png",
     "buttons": [
       {
         "label": "Get OryvexVPN",
@@ -38,6 +96,13 @@
       }
     ]
   },
+  "mirrorBases": [
+    "https://raw.githubusercontent.com/TheMcPing/OryvexVPN/main/Mirror",
+    "https://cdn.jsdelivr.net/gh/TheMcPing/OryvexVPN@main/Mirror",
+    "https://fastly.jsdelivr.net/gh/TheMcPing/OryvexVPN@main/Mirror",
+    "https://gcore.jsdelivr.net/gh/TheMcPing/OryvexVPN@main/Mirror",
+    "https://testingcf.jsdelivr.net/gh/TheMcPing/OryvexVPN@main/Mirror"
+  ],
   "links": {
     "repoUrl": "https://github.com/TheMcPing/OryvexVPN",
     "issuesUrl": "https://github.com/TheMcPing/OryvexVPN/issues",

@@ -418,6 +418,48 @@ export function createMockOryvex(): OryvexApi {
       return { host: domain || 'site-1a2b3c4d5e.example.workers.dev', shared: !domain }
     },
     copyDnsScript: async () => undefined,
+    setOryDrive: async (setup) => {
+      ownWays.orydrive = {
+        configured: !!setup.configText?.trim(),
+        routeMode: setup.routeMode ?? 'auto',
+        googleIp: setup.googleIp ?? '',
+        frontSni: setup.frontSni ?? '',
+        sniRotation: !!setup.sniRotation,
+        utlsProfile: setup.utlsProfile ?? 'chrome',
+        tlsFragment: !!setup.tlsFragment,
+        fragmentBytes: setup.fragmentBytes ?? 40,
+        fragmentDelayMs: setup.fragmentDelayMs ?? 15,
+        autoScanEdgeIp: !!setup.autoScanEdgeIp,
+        pollProfile: setup.pollProfile ?? 'balanced',
+        burstPollMs: setup.burstPollMs ?? 90,
+        pollMs: setup.pollMs ?? 250,
+        transport: setup.transport ?? 'muxv5',
+        timeoutSeconds: setup.timeoutSeconds ?? 240
+      }
+      return structuredClone(ownWays)
+    },
+    setNimbex: async (setup) => {
+      ownWays.nimbex = {
+        configured: setup.endpoints.length > 0 && setup.secret.length >= 16,
+        endpoints: setup.endpoints,
+        hasSecret: setup.secret.length >= 16,
+        secretPreview: setup.secret ? `${setup.secret.slice(0, 8)}...${setup.secret.slice(-4)}` : '',
+        autoMode: setup.autoMode ?? true,
+        edgeIp: setup.edgeIp ?? '',
+        sni: setup.sni ?? '',
+        tlsFragment: !!setup.tlsFragment,
+        fragmentBytes: setup.fragmentBytes ?? 40,
+        fragmentDelayMs: setup.fragmentDelayMs ?? 15,
+        mitmHttps: setup.mitmHttps ?? true,
+        installCa: !!setup.installCa,
+        timeoutSec: setup.timeoutSec ?? 60,
+        bypassDirect: setup.bypassDirect ?? ['*.ir', '*.local', '*.lan', 'localhost']
+      }
+      return structuredClone(ownWays)
+    },
+    generateNimbexSecret: async () => '0123456789abcdef'.repeat(4),
+    copyNimbexScript: async () => undefined,
+    scanOryDriveEdgeIp: async () => ({ ip: '216.239.38.120', ms: 42 }),
     findDns: async (near) => {
       const total = near ? 4000 : 60
       for (let tried = 0; tried < total; tried += total / 10) {

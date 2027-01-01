@@ -1006,6 +1006,8 @@ class FreeWays(private val context: Context, private val note: (String) -> Unit)
                 WayKind.Warp -> WarpRunner.isAvailable(context)
                 WayKind.Psiphon -> WarpRunner.isAvailable(context) && File(libs, "libpsiphon.so").exists()
                 WayKind.Firefox -> FoxCore.isAvailable(context)
+                WayKind.OryDrive -> File(libs, "liborydrive.so").exists()
+                WayKind.Nimbex -> File(libs, "libnimbex.so").exists()
             }
         }
     }

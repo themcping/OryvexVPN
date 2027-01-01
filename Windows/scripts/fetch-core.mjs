@@ -461,6 +461,28 @@ async function fetchOwnWays() {
       ''
     ].join('\r\n')
   )
+  // Build OryDrive (OryvexDriveTunnel) & Nimbex native Go cores from Core/
+  const oryDriveSrc = join(root, '..', 'Core', 'orydrive')
+  if (existsSync(join(oryDriveSrc, 'go.mod'))) {
+    console.log('Building orydrive.exe from Core/orydrive')
+    execFileSync(goTool(), ['build', '-trimpath', '-buildvcs=false', '-ldflags', '-s -w -buildid=', '-o', join(ownWaysDir, 'orydrive.exe'), './cmd/oryvexdt'], {
+      cwd: oryDriveSrc,
+      env: { ...process.env, GOOS: 'windows', GOARCH: 'amd64', CGO_ENABLED: '0' },
+      stdio: 'inherit'
+    })
+    if (existsSync(join(oryDriveSrc, 'LICENSE'))) cpSync(join(oryDriveSrc, 'LICENSE'), join(ownWaysDir, 'LICENSE-OryDrive.txt'))
+  }
+  const nimbexSrc = join(root, '..', 'Core', 'nimbex')
+  if (existsSync(join(nimbexSrc, 'go.mod'))) {
+    console.log('Building nimbex.exe from Core/nimbex')
+    execFileSync(goTool(), ['build', '-trimpath', '-buildvcs=false', '-ldflags', '-s -w -buildid=', '-o', join(ownWaysDir, 'nimbex.exe'), './cmd/nimbex'], {
+      cwd: nimbexSrc,
+      env: { ...process.env, GOOS: 'windows', GOARCH: 'amd64', CGO_ENABLED: '0' },
+      stdio: 'inherit'
+    })
+    if (existsSync(join(nimbexSrc, 'server', 'Code.gs'))) cpSync(join(nimbexSrc, 'server', 'Code.gs'), join(ownWaysDir, 'NimbexCode.gs'))
+    if (existsSync(join(nimbexSrc, 'LICENSE'))) cpSync(join(nimbexSrc, 'LICENSE'), join(ownWaysDir, 'LICENSE-Nimbex.txt'))
+  }
   rmSync(work, { recursive: true, force: true })
   console.log(`Ways of one's own -> ${ownWaysDir}`)
 }
@@ -488,7 +510,7 @@ if (wanted('lantern')) buildLantern()
 if (wanted('proton')) buildProton()
 if (wanted('ownways')) await fetchOwnWays()
 if (wanted('rules')) await fetchRules()
-for (const f of ['masterdnsvpn.exe', 'masterdnsvpn.toml', 'mhrv-rs.exe', 'Code.gs']) if (!existsSync(join(ownWaysDir, f))) throw new Error(`${f} missing after extraction`)
+for (const f of ['masterdnsvpn.exe', 'masterdnsvpn.toml', 'mhrv-rs.exe', 'Code.gs', 'orydrive.exe', 'nimbex.exe', 'NimbexCode.gs']) if (!existsSync(join(ownWaysDir, f))) throw new Error(`${f} missing after extraction`)
 if (!existsSync(join(coreDir, 'sing-box.exe'))) throw new Error('sing-box.exe missing after extraction')
 if (!existsSync(join(xrayDir, 'xray.exe'))) throw new Error('xray.exe missing after extraction')
 if (!existsSync(join(aetherDir, 'aether.exe'))) throw new Error('aether.exe missing after extraction')

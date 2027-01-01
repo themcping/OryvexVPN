@@ -24,9 +24,9 @@ export const EMERGENCY_DEAD_MS = 10 * 60_000
  * user had to set up for the worst days. VPN Gate is last, since its volunteers may note who connects.
  * Firefox VPN isn't here: it spends the user's monthly data, so it is only used when chosen.
  */
-const KIND_ORDER: WayKind[] = ['warp', 'server', 'friend', 'psiphon', 'veepn', 'tor', 'google', 'dns', 'vpngate']
+const KIND_ORDER: WayKind[] = ['warp', 'server', 'friend', 'orydrive', 'psiphon', 'veepn', 'nimbex', 'tor', 'google', 'dns', 'vpngate']
 /** Ways that are only good for messages and pages: while on one, OryvexVPN keeps looking for a better one. */
-const SLOW_KINDS: WayKind[] = ['tor', 'google', 'dns', 'vpngate']
+const SLOW_KINDS: WayKind[] = ['tor', 'google', 'nimbex', 'dns', 'vpngate']
 
 export const isSlowWay = (hops: Hop[]): boolean => hops.some((h) => SLOW_KINDS.includes(h.kind))
 

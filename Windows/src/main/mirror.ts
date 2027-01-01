@@ -1,7 +1,7 @@
 // Exclusive Mirror loader & sync manager for OryvexVPN.
 // All server lists, country catalogs, SNI lists, Cloudflare IP ranges, Tor bridges/countries,
-// and Discord RPC config are loaded from Mirror/ with multi-CDN fallback and Electron net.fetch
-// proxy awareness so syncing works reliably both directly and over an active VPN tunnel.
+// GeoIP/connectivity/speedtest/DoH/Discord URLs are loaded from Mirror/ with multi-CDN fallback
+// and Electron net.fetch proxy awareness so syncing works reliably both directly and over VPN.
 
 export const ORYVEX_REPO = 'TheMcPing/OryvexVPN'
 export const MIRROR_BASE = `https://raw.githubusercontent.com/${ORYVEX_REPO}/main/Mirror`
@@ -32,10 +32,53 @@ const CORE_MIRROR_FILES = [
 
 let customMirrorBase = ''
 
+export interface GeoIpExitSource {
+  url: string
+  format?: 'cloudflare-trace' | 'json' | 'text'
+}
+
+export interface GeoIpHostCountrySource {
+  urlTemplate: string
+  format?: 'json' | 'text'
+}
+
 export interface AppMirrorConfig {
   telegram: { channelUrl: string; handle: string; displayHost: string }
-  updates: { githubRepo: string; releasesApiUrl: string; releasesListApiUrl: string; releasesPageUrl: string; customManifestUrl: string }
-  diagnostics: { defaultTestUrl: string; fallbackTestUrls: string[]; realConnectivityUrls: string[] }
+  updates: {
+    githubRepo: string
+    releasesApiUrl: string
+    releasesListApiUrl: string
+    releasesPageUrl: string
+    latestReleasePageUrl: string
+    customManifestUrl: string
+  }
+  diagnostics: {
+    defaultTestUrl: string
+    fallbackTestUrls: string[]
+    realConnectivityUrls: string[]
+    traceUrls: string[]
+  }
+  geoIp: {
+    timeoutMs: number
+    exitSources: GeoIpExitSource[]
+    hostCountrySources: GeoIpHostCountrySource[]
+  }
+  speedtest: {
+    downloadHost: string
+    downloadPath: string
+    uploadPath: string
+    fallbackDownloadUrls: string[]
+  }
+  dns: {
+    dohEndpoints: string[]
+  }
+  discord: {
+    iconUrl: string
+    cloudflareIconUrl: string
+    iranFlagUrl: string
+    flagCdnTemplate: string
+  }
+  mirrorBases: string[]
   links: { repoUrl: string; issuesUrl: string }
 }
 
@@ -50,13 +93,78 @@ const DEFAULT_APP_MIRROR_CONFIG: AppMirrorConfig = {
     releasesApiUrl: `https://api.github.com/repos/${ORYVEX_REPO}/releases/latest`,
     releasesListApiUrl: `https://api.github.com/repos/${ORYVEX_REPO}/releases?per_page=5`,
     releasesPageUrl: `https://github.com/${ORYVEX_REPO}/releases`,
+    latestReleasePageUrl: `https://github.com/${ORYVEX_REPO}/releases/latest`,
     customManifestUrl: ''
   },
   diagnostics: {
     defaultTestUrl: 'https://www.gstatic.com/generate_204',
-    fallbackTestUrls: ['https://cp.cloudflare.com/generate_204', 'https://connectivitycheck.gstatic.com/generate_204'],
-    realConnectivityUrls: ['https://www.gstatic.com/generate_204', 'https://cp.cloudflare.com/generate_204']
+    fallbackTestUrls: [
+      'https://cp.cloudflare.com/generate_204',
+      'https://connectivitycheck.gstatic.com/generate_204',
+      'https://www.google.com/generate_204',
+      'https://clients3.google.com/generate_204',
+      'https://detectportal.firefox.com/success.txt'
+    ],
+    realConnectivityUrls: [
+      'https://www.gstatic.com/generate_204',
+      'https://cp.cloudflare.com/generate_204',
+      'https://connectivitycheck.gstatic.com/generate_204',
+      'https://www.google.com/generate_204'
+    ],
+    traceUrls: [
+      'https://www.cloudflare.com/cdn-cgi/trace',
+      'https://1.1.1.1/cdn-cgi/trace',
+      'https://cloudflare-dns.com/cdn-cgi/trace',
+      'https://one.one.one.one/cdn-cgi/trace'
+    ]
   },
+  geoIp: {
+    timeoutMs: 9000,
+    exitSources: [
+      { url: 'https://www.cloudflare.com/cdn-cgi/trace', format: 'cloudflare-trace' },
+      { url: 'https://1.1.1.1/cdn-cgi/trace', format: 'cloudflare-trace' },
+      { url: 'https://cloudflare-dns.com/cdn-cgi/trace', format: 'cloudflare-trace' },
+      { url: 'https://api.country.is/', format: 'json' },
+      { url: 'https://get.geojs.io/v1/ip/geo.json', format: 'json' },
+      { url: 'https://ipwho.is/', format: 'json' },
+      { url: 'https://ipinfo.io/json', format: 'json' },
+      { url: 'https://api.ip.sb/geoip', format: 'json' },
+      { url: 'https://freeipapi.com/api/json', format: 'json' },
+      { url: 'https://ipapi.co/json/', format: 'json' },
+      { url: 'https://ifconfig.co/json', format: 'json' },
+      { url: 'https://reallyfreegeoip.org/json/', format: 'json' }
+    ],
+    hostCountrySources: [
+      { urlTemplate: 'https://api.country.is/{ip}', format: 'json' },
+      { urlTemplate: 'https://get.geojs.io/v1/ip/country/{ip}.json', format: 'json' },
+      { urlTemplate: 'https://ipwho.is/{ip}', format: 'json' },
+      { urlTemplate: 'https://api.ip.sb/geoip/{ip}', format: 'json' },
+      { urlTemplate: 'https://ipinfo.io/{ip}/country', format: 'text' },
+      { urlTemplate: 'https://freeipapi.com/api/json/{ip}', format: 'json' }
+    ]
+  },
+  speedtest: {
+    downloadHost: 'speed.cloudflare.com',
+    downloadPath: '/__down?bytes={bytes}',
+    uploadPath: '/__up',
+    fallbackDownloadUrls: ['https://speed.cloudflare.com/__down?bytes={bytes}', 'https://proof.ovh.net/files/1Mb.dat']
+  },
+  dns: {
+    dohEndpoints: [
+      'https://1.1.1.1/dns-query',
+      'https://cloudflare-dns.com/dns-query',
+      'https://8.8.8.8/dns-query',
+      'https://dns.google/resolve',
+      'https://9.9.9.9/dns-query'
+    ]
+  },
+  discord: {
+    iconUrl: `https://raw.githubusercontent.com/${ORYVEX_REPO}/main/Windows/resources/icon.png`,
+    cloudflareIconUrl: 'https://www.cloudflare.com/img/favicon/apple-touch-icon.png',
+    iranFlagUrl: `https://raw.githubusercontent.com/${ORYVEX_REPO}/main/Windows/resources/flag-ir.png`,
+    flagCdnTemplate: 'https://flagcdn.com/w80/{code}.png'
+  },
+  mirrorBases: [MIRROR_BASE, MIRROR_CDN, MIRROR_CDN_FASTLY, MIRROR_CDN_GCORE, MIRROR_CDN_CF],
   links: {
     repoUrl: `https://github.com/${ORYVEX_REPO}`,
     issuesUrl: `https://github.com/${ORYVEX_REPO}/issues`
@@ -65,6 +173,70 @@ const DEFAULT_APP_MIRROR_CONFIG: AppMirrorConfig = {
 
 let activeAppMirrorConfig: AppMirrorConfig = DEFAULT_APP_MIRROR_CONFIG
 
+function cleanUrlList(raw: unknown, fallback: string[]): string[] {
+  if (!Array.isArray(raw)) return fallback
+  const valid = raw
+    .map((u) => (typeof u === 'string' ? u.trim() : ''))
+    .filter((u) => /^https?:\/\//i.test(u))
+  return valid.length ? [...new Set(valid)] : fallback
+}
+
+function cleanExitSources(raw: unknown, fallback: GeoIpExitSource[]): GeoIpExitSource[] {
+  if (!Array.isArray(raw)) return fallback
+  const out: GeoIpExitSource[] = []
+  const seen = new Set<string>()
+  for (const item of raw) {
+    if (typeof item === 'string') {
+      const url = item.trim()
+      if (/^https?:\/\//i.test(url) && !seen.has(url)) {
+        seen.add(url)
+        out.push({ url, format: url.includes('/cdn-cgi/trace') ? 'cloudflare-trace' : 'json' })
+      }
+    } else if (item && typeof item === 'object') {
+      const rec = item as Record<string, unknown>
+      const url = typeof rec.url === 'string' ? rec.url.trim() : ''
+      if (/^https?:\/\//i.test(url) && !seen.has(url)) {
+        seen.add(url)
+        const fmt = rec.format === 'cloudflare-trace' || rec.format === 'json' || rec.format === 'text'
+          ? rec.format
+          : url.includes('/cdn-cgi/trace')
+            ? 'cloudflare-trace'
+            : 'json'
+        out.push({ url, format: fmt })
+      }
+    }
+  }
+  return out.length ? out : fallback
+}
+
+function cleanHostCountrySources(raw: unknown, fallback: GeoIpHostCountrySource[]): GeoIpHostCountrySource[] {
+  if (!Array.isArray(raw)) return fallback
+  const out: GeoIpHostCountrySource[] = []
+  const seen = new Set<string>()
+  for (const item of raw) {
+    if (typeof item === 'string') {
+      const urlTemplate = item.trim()
+      if (/^https?:\/\//i.test(urlTemplate) && urlTemplate.includes('{ip}') && !seen.has(urlTemplate)) {
+        seen.add(urlTemplate)
+        out.push({ urlTemplate, format: urlTemplate.endsWith('/country') ? 'text' : 'json' })
+      }
+    } else if (item && typeof item === 'object') {
+      const rec = item as Record<string, unknown>
+      const urlTemplate = typeof rec.urlTemplate === 'string' ? rec.urlTemplate.trim() : ''
+      if (/^https?:\/\//i.test(urlTemplate) && urlTemplate.includes('{ip}') && !seen.has(urlTemplate)) {
+        seen.add(urlTemplate)
+        const fmt = rec.format === 'text' || rec.format === 'json'
+          ? rec.format
+          : urlTemplate.endsWith('/country')
+            ? 'text'
+            : 'json'
+        out.push({ urlTemplate, format: fmt })
+      }
+    }
+  }
+  return out.length ? out : fallback
+}
+
 export function getAppMirrorConfig(): AppMirrorConfig {
   return activeAppMirrorConfig
 }
@@ -72,6 +244,11 @@ export function getAppMirrorConfig(): AppMirrorConfig {
 export function applyAppMirrorConfig(rawJson: string): AppMirrorConfig {
   try {
     const parsed = JSON.parse(rawJson) as Partial<AppMirrorConfig>
+    const rawTimeout = Number(parsed.geoIp?.timeoutMs)
+    const geoTimeoutMs = Number.isFinite(rawTimeout)
+      ? Math.min(15_000, Math.max(4500, Math.round(rawTimeout)))
+      : DEFAULT_APP_MIRROR_CONFIG.geoIp.timeoutMs
+
     activeAppMirrorConfig = {
       telegram: {
         channelUrl: parsed.telegram?.channelUrl?.trim() || DEFAULT_APP_MIRROR_CONFIG.telegram.channelUrl,
@@ -83,17 +260,36 @@ export function applyAppMirrorConfig(rawJson: string): AppMirrorConfig {
         releasesApiUrl: parsed.updates?.releasesApiUrl?.trim() || DEFAULT_APP_MIRROR_CONFIG.updates.releasesApiUrl,
         releasesListApiUrl: parsed.updates?.releasesListApiUrl?.trim() || DEFAULT_APP_MIRROR_CONFIG.updates.releasesListApiUrl,
         releasesPageUrl: parsed.updates?.releasesPageUrl?.trim() || DEFAULT_APP_MIRROR_CONFIG.updates.releasesPageUrl,
+        latestReleasePageUrl: parsed.updates?.latestReleasePageUrl?.trim() || DEFAULT_APP_MIRROR_CONFIG.updates.latestReleasePageUrl,
         customManifestUrl: parsed.updates?.customManifestUrl?.trim() || ''
       },
       diagnostics: {
         defaultTestUrl: parsed.diagnostics?.defaultTestUrl?.trim() || DEFAULT_APP_MIRROR_CONFIG.diagnostics.defaultTestUrl,
-        fallbackTestUrls: Array.isArray(parsed.diagnostics?.fallbackTestUrls) && parsed.diagnostics.fallbackTestUrls.length
-          ? parsed.diagnostics.fallbackTestUrls
-          : DEFAULT_APP_MIRROR_CONFIG.diagnostics.fallbackTestUrls,
-        realConnectivityUrls: Array.isArray(parsed.diagnostics?.realConnectivityUrls) && parsed.diagnostics.realConnectivityUrls.length
-          ? parsed.diagnostics.realConnectivityUrls
-          : DEFAULT_APP_MIRROR_CONFIG.diagnostics.realConnectivityUrls
+        fallbackTestUrls: cleanUrlList(parsed.diagnostics?.fallbackTestUrls, DEFAULT_APP_MIRROR_CONFIG.diagnostics.fallbackTestUrls),
+        realConnectivityUrls: cleanUrlList(parsed.diagnostics?.realConnectivityUrls, DEFAULT_APP_MIRROR_CONFIG.diagnostics.realConnectivityUrls),
+        traceUrls: cleanUrlList(parsed.diagnostics?.traceUrls, DEFAULT_APP_MIRROR_CONFIG.diagnostics.traceUrls)
       },
+      geoIp: {
+        timeoutMs: geoTimeoutMs,
+        exitSources: cleanExitSources(parsed.geoIp?.exitSources, DEFAULT_APP_MIRROR_CONFIG.geoIp.exitSources),
+        hostCountrySources: cleanHostCountrySources(parsed.geoIp?.hostCountrySources, DEFAULT_APP_MIRROR_CONFIG.geoIp.hostCountrySources)
+      },
+      speedtest: {
+        downloadHost: parsed.speedtest?.downloadHost?.trim() || DEFAULT_APP_MIRROR_CONFIG.speedtest.downloadHost,
+        downloadPath: parsed.speedtest?.downloadPath?.trim() || DEFAULT_APP_MIRROR_CONFIG.speedtest.downloadPath,
+        uploadPath: parsed.speedtest?.uploadPath?.trim() || DEFAULT_APP_MIRROR_CONFIG.speedtest.uploadPath,
+        fallbackDownloadUrls: cleanUrlList(parsed.speedtest?.fallbackDownloadUrls, DEFAULT_APP_MIRROR_CONFIG.speedtest.fallbackDownloadUrls)
+      },
+      dns: {
+        dohEndpoints: cleanUrlList(parsed.dns?.dohEndpoints, DEFAULT_APP_MIRROR_CONFIG.dns.dohEndpoints)
+      },
+      discord: {
+        iconUrl: parsed.discord?.iconUrl?.trim() || DEFAULT_APP_MIRROR_CONFIG.discord.iconUrl,
+        cloudflareIconUrl: parsed.discord?.cloudflareIconUrl?.trim() || DEFAULT_APP_MIRROR_CONFIG.discord.cloudflareIconUrl,
+        iranFlagUrl: parsed.discord?.iranFlagUrl?.trim() || DEFAULT_APP_MIRROR_CONFIG.discord.iranFlagUrl,
+        flagCdnTemplate: parsed.discord?.flagCdnTemplate?.trim() || DEFAULT_APP_MIRROR_CONFIG.discord.flagCdnTemplate
+      },
+      mirrorBases: cleanUrlList(parsed.mirrorBases, DEFAULT_APP_MIRROR_CONFIG.mirrorBases).map((u) => u.replace(/\/+$/, '')),
       links: {
         repoUrl: parsed.links?.repoUrl?.trim() || DEFAULT_APP_MIRROR_CONFIG.links.repoUrl,
         issuesUrl: parsed.links?.issuesUrl?.trim() || DEFAULT_APP_MIRROR_CONFIG.links.issuesUrl
@@ -104,7 +300,6 @@ export function applyAppMirrorConfig(rawJson: string): AppMirrorConfig {
   }
   return activeAppMirrorConfig
 }
-
 
 export function setCustomMirrorBase(url?: string): void {
   const clean = String(url ?? '').trim().replace(/\/+$/, '')
@@ -119,6 +314,9 @@ export function mirrorUrls(filename: string): string[] {
   const clean = filename.replace(/^\/+/, '')
   const list: string[] = []
   if (customMirrorBase) list.push(`${customMirrorBase}/${clean}`)
+  for (const base of activeAppMirrorConfig.mirrorBases) {
+    list.push(`${base.replace(/\/+$/, '')}/${clean}`)
+  }
   list.push(
     `${MIRROR_BASE}/${clean}`,
     `${MIRROR_CDN}/${clean}`,

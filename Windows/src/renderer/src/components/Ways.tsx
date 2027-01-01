@@ -18,6 +18,8 @@ import { Select, SelectContent, SelectGroup, SelectItem, SelectTrigger, SelectVa
 import { AnimatedCollapse } from '@/components/ui/collapse'
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from '@/components/ui/misc'
 import onevpnLogo from '@assets/logos/onevpn.png'
+import orydriveLogo from '@assets/logos/orydrive.png'
+import nimbexLogo from '@assets/logos/nimbex.png'
 
 // ---------- names and icons ----------
 
@@ -35,7 +37,9 @@ export const COLOR: Record<WayKind, string> = {
   server: '#4C8DFF',
   friend: '#E17AA6',
   google: '#4CB36B',
-  dns: '#D98A5B'
+  dns: '#D98A5B',
+  orydrive: '#10B981',
+  nimbex: '#06B6D4'
 }
 
 /** The networks' logos; for VPN Gate, which have none to use here, simple marks of OryvexVPN's own. */
@@ -46,12 +50,14 @@ export function WayIcon({ kind, small, className }: { kind: WayKind; small?: boo
   if (kind === 'veepn') return <VeepnMark className={cn(small ? 'size-4' : 'size-6', className)} />
   // 1VPN's own logo, only to say which network is meant; it belongs to 1VPN.
   if (kind === 'onevpn') return <img src={onevpnLogo} alt="" aria-hidden draggable={false} className={cn('inline-block shrink-0 rounded-md select-none', small ? 'size-4' : 'size-6', className)} />
+  if (kind === 'orydrive') return <img src={orydriveLogo} alt="" aria-hidden draggable={false} className={cn('inline-block shrink-0 rounded-md select-none', small ? 'size-4' : 'size-6', className)} />
+  if (kind === 'nimbex') return <img src={nimbexLogo} alt="" aria-hidden draggable={false} className={cn('inline-block shrink-0 rounded-md select-none', small ? 'size-4' : 'size-6', className)} />
   if (kind === 'psiphon') return <PsiphonMark className={cn(small ? 'size-4' : 'size-5', className)} />
   if (kind === 'tor') return <TorMark className={cn(small ? 'size-4' : 'size-5', className)} />
   if (kind === 'lantern') return <LanternMark className={cn(small ? 'size-4' : 'size-5', className)} />
   if (kind === 'proton') return <ProtonMark className={cn(small ? 'size-4' : 'size-5', className)} />
   const props = { className: cn(size, 'shrink-0', className), style: { color: COLOR[kind] } }
-  if (kind === 'vpngate')
+if (kind === 'vpngate')
     return (
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" aria-hidden {...props}>
         <path d="M3.5 5.5h17M6 9.5h12M8 5.5V20M16 5.5V20" />

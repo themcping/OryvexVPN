@@ -9,6 +9,7 @@ import { ago } from '../format'
 import { cn } from '@/lib/utils'
 import { t } from '@/i18n'
 import { COLOR, WayIcon, WayRow, type OpenWay } from '@/components/Ways'
+import { NimbexSetupPanel, OryDriveSetupPanel } from '@/components/CustomCoresSetup'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
@@ -261,7 +262,9 @@ export function CloudRow({ open, run }: { open: OpenWay; run: PageProps['run'] }
 const TEXT: Record<OwnKind, { description: string; set: string }> = {
   friend: { description: 'Through the phone or computer of someone you know abroad, who runs the Conduit app.', set: 'Through the Conduit of someone you know abroad.' },
   google: { description: 'Your own small script on Google fetches web pages for you. Only Google has to open.', set: 'Web pages only, fetched by your script on Google.' },
-  dns: { description: 'Hidden in DNS questions, to your own server abroad. Slow, but often the last thing still open.', set: 'Slow; for messages and light pages.' }
+  dns: { description: 'Hidden in DNS questions, to your own server abroad. Slow, but often the last thing still open.', set: 'Slow; for messages and light pages.' },
+  orydrive: { description: 'Encrypted TCP/UDP tunnel routed through Google Drive API with uTLS and domain fronting.', set: 'Encrypted Google Drive tunnel ready.' },
+  nimbex: { description: 'Serverless relay over Google Apps Script with TLS fragmentation and custom edge IP support.', set: 'Google Apps Script serverless relay ready.' }
 }
 
 interface RowProps {
@@ -276,7 +279,7 @@ interface RowProps {
 
 /** A way the user sets up: its row, and under it the steps, or once set up what can be done with it. */
 export function OwnWayRow({ kind, info, onInfo, server, selected, open, run }: RowProps) {
-  const set = !!info?.[kind]
+  const set = kind === 'orydrive' ? !!info?.orydrive?.configured : kind === 'nimbex' ? !!info?.nimbex?.configured : !!info?.[kind]
   const isOpen = open.id === kind
   const save = async (fn: () => Promise<OwnWaysInfo>, done?: string) => {
     let ok = false
@@ -298,13 +301,13 @@ export function OwnWayRow({ kind, info, onInfo, server, selected, open, run }: R
       title={t(WAY_NAMES[kind])}
       badge={!set && <Badge variant="outline">{t('Needs setting up')}</Badge>}
       description={kind === 'friend' && info?.friend?.name ? t('Through the Conduit of {name}.', { name: info.friend.name }) : t(set ? TEXT[kind].set : TEXT[kind].description)}
-      where={kind === 'dns' ? info?.dns?.domain : undefined}
+      where={kind === 'dns' ? info?.dns?.domain : kind === 'orydrive' && info?.orydrive?.configured ? info.orydrive.routeMode : kind === 'nimbex' && info?.nimbex?.configured ? `${info.nimbex.endpoints.length} endpoint(s)` : undefined}
       selected={selected && !!server}
       onUse={set ? () => run(() => api.useOwnWay(kind)) : isOpen ? undefined : () => open.toggle(kind)}
       useLabel={set ? undefined : t('Set up')}
       open={open}
     >
-      {kind === 'friend' ? <Friend {...props} /> : kind === 'google' ? <Google {...props} /> : <Dns {...props} />}
+      {kind === 'friend' ? <Friend {...props} /> : kind === 'google' ? <Google {...props} /> : kind === 'orydrive' ? <OryDriveSetupPanel info={info} onInfo={onInfo} run={run} compact /> : kind === 'nimbex' ? <NimbexSetupPanel info={info} onInfo={onInfo} run={run} compact /> : <Dns {...props} />}
       {set && (
         <div className="flex justify-end">
           <Button variant="ghost" size="sm" onClick={() => void save(() => api.removeOwnWay(kind), t('Removed'))}>

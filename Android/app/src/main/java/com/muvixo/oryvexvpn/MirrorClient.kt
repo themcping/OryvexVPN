@@ -36,6 +36,85 @@ object MirrorClient {
         val error: String? = null,
     )
 
+    data class GeoIpExitSource(val url: String, val format: String = "json")
+    data class GeoIpHostCountrySource(val urlTemplate: String, val format: String = "json")
+
+    data class AppConfig(
+        val geoIpTimeoutMs: Int = 9_000,
+        val geoIpExitSources: List<GeoIpExitSource> = DEFAULT_EXIT_SOURCES,
+        val geoIpHostCountrySources: List<GeoIpHostCountrySource> = DEFAULT_HOST_COUNTRY_SOURCES,
+        val traceUrls: List<String> = DEFAULT_TRACE_URLS,
+        val fallbackTestUrls: List<String> = DEFAULT_FALLBACK_TEST_URLS,
+        val realConnectivityUrls: List<String> = DEFAULT_REAL_CONNECTIVITY_URLS,
+        val dohEndpoints: List<String> = DEFAULT_DOH_ENDPOINTS,
+        val mirrorBases: List<String> = DEFAULT_MIRROR_BASES,
+    )
+
+    val DEFAULT_TRACE_URLS = listOf(
+        "https://www.cloudflare.com/cdn-cgi/trace",
+        "https://1.1.1.1/cdn-cgi/trace",
+        "https://cloudflare-dns.com/cdn-cgi/trace",
+        "https://one.one.one.one/cdn-cgi/trace",
+    )
+
+    val DEFAULT_EXIT_SOURCES = listOf(
+        GeoIpExitSource("https://www.cloudflare.com/cdn-cgi/trace", "cloudflare-trace"),
+        GeoIpExitSource("https://1.1.1.1/cdn-cgi/trace", "cloudflare-trace"),
+        GeoIpExitSource("https://cloudflare-dns.com/cdn-cgi/trace", "cloudflare-trace"),
+        GeoIpExitSource("https://api.country.is/", "json"),
+        GeoIpExitSource("https://get.geojs.io/v1/ip/geo.json", "json"),
+        GeoIpExitSource("https://ipwho.is/", "json"),
+        GeoIpExitSource("https://ipinfo.io/json", "json"),
+        GeoIpExitSource("https://api.ip.sb/geoip", "json"),
+        GeoIpExitSource("https://freeipapi.com/api/json", "json"),
+        GeoIpExitSource("https://ipapi.co/json/", "json"),
+        GeoIpExitSource("https://ifconfig.co/json", "json"),
+        GeoIpExitSource("https://reallyfreegeoip.org/json/", "json"),
+    )
+
+    val DEFAULT_HOST_COUNTRY_SOURCES = listOf(
+        GeoIpHostCountrySource("https://api.country.is/{ip}", "json"),
+        GeoIpHostCountrySource("https://get.geojs.io/v1/ip/country/{ip}.json", "json"),
+        GeoIpHostCountrySource("https://ipwho.is/{ip}", "json"),
+        GeoIpHostCountrySource("https://api.ip.sb/geoip/{ip}", "json"),
+        GeoIpHostCountrySource("https://ipinfo.io/{ip}/country", "text"),
+        GeoIpHostCountrySource("https://freeipapi.com/api/json/{ip}", "json"),
+    )
+
+    val DEFAULT_FALLBACK_TEST_URLS = listOf(
+        "https://cp.cloudflare.com/generate_204",
+        "https://connectivitycheck.gstatic.com/generate_204",
+        "https://www.google.com/generate_204",
+        "https://clients3.google.com/generate_204",
+    )
+
+    val DEFAULT_REAL_CONNECTIVITY_URLS = listOf(
+        "https://www.gstatic.com/generate_204",
+        "https://cp.cloudflare.com/generate_204",
+        "https://connectivitycheck.gstatic.com/generate_204",
+        "https://www.google.com/generate_204",
+    )
+
+    val DEFAULT_DOH_ENDPOINTS = listOf(
+        "https://1.1.1.1/dns-query",
+        "https://cloudflare-dns.com/dns-query",
+        "https://8.8.8.8/dns-query",
+        "https://dns.google/resolve",
+        "https://9.9.9.9/dns-query",
+    )
+
+    val DEFAULT_MIRROR_BASES = listOf(
+        MIRROR_BASE,
+        MIRROR_CDN,
+        "https://fastly.jsdelivr.net/gh/$REPO@main/Mirror",
+        "https://gcore.jsdelivr.net/gh/$REPO@main/Mirror",
+        "https://testingcf.jsdelivr.net/gh/$REPO@main/Mirror",
+    )
+
+    @Volatile
+    var appConfig: AppConfig = AppConfig()
+        private set
+
     private val CORE_FILES = listOf(
         "mirror-manifest.json",
         "app-config.json",
@@ -64,6 +143,12 @@ object MirrorClient {
 
     fun init(context: Context) {
         customBaseUrl = db(context).getString(OryvexDatabase.NS_MIRROR, KEY_CUSTOM_URL, "").orEmpty().trim().trimEnd('/')
+        runCatching {
+            val cached = java.io.File(java.io.File(context.applicationContext.filesDir, "mirror_cache"), "app-config.json")
+            if (cached.isFile && cached.length() > 2L) {
+                parseAppConfigInMemory(cached.readText(Charsets.UTF_8))
+            }
+        }
     }
 
     fun getCustomBaseUrl(context: Context): String {
@@ -98,6 +183,10 @@ object MirrorClient {
         val list = mutableListOf<String>()
         if (custom.startsWith("http://") || custom.startsWith("https://")) {
             list += "$custom/$clean"
+        }
+        for (base in appConfig.mirrorBases) {
+            val b = base.trim().trimEnd('/')
+            if (b.startsWith("http://") || b.startsWith("https://")) list += "$b/$clean"
         }
         list += "$MIRROR_BASE/$clean"
         list += "$MIRROR_CDN/$clean"
@@ -234,7 +323,87 @@ object MirrorClient {
         )?.trim()?.ifEmpty { "https://www.gstatic.com/generate_204" }
             ?: "https://www.gstatic.com/generate_204"
 
+    private fun parseUrlList(arr: org.json.JSONArray?, fallback: List<String>): List<String> {
+        if (arr == null || arr.length() == 0) return fallback
+        val out = mutableListOf<String>()
+        for (i in 0 until arr.length()) {
+            val u = arr.optString(i, "").trim()
+            if (u.startsWith("http://") || u.startsWith("https://")) out += u
+        }
+        return if (out.isNotEmpty()) out.distinct() else fallback
+    }
+
+    private fun parseAppConfigInMemory(rawJson: String) {
+        runCatching {
+            val root = JSONObject(rawJson)
+            val geo = root.optJSONObject("geoIp")
+            val timeoutMs = geo?.optInt("timeoutMs", 9_000)?.coerceIn(4_500, 15_000) ?: 9_000
+
+            val exitSources = mutableListOf<GeoIpExitSource>()
+            geo?.optJSONArray("exitSources")?.let { arr ->
+                for (i in 0 until arr.length()) {
+                    val item = arr.opt(i)
+                    when (item) {
+                        is String -> {
+                            val u = item.trim()
+                            if (u.startsWith("http")) {
+                                exitSources += GeoIpExitSource(u, if (u.contains("/cdn-cgi/trace")) "cloudflare-trace" else "json")
+                            }
+                        }
+                        is JSONObject -> {
+                            val u = item.optString("url", "").trim()
+                            if (u.startsWith("http")) {
+                                val fmt = item.optString("format", "").trim().ifEmpty {
+                                    if (u.contains("/cdn-cgi/trace")) "cloudflare-trace" else "json"
+                                }
+                                exitSources += GeoIpExitSource(u, fmt)
+                            }
+                        }
+                    }
+                }
+            }
+
+            val hostSources = mutableListOf<GeoIpHostCountrySource>()
+            geo?.optJSONArray("hostCountrySources")?.let { arr ->
+                for (i in 0 until arr.length()) {
+                    val item = arr.opt(i)
+                    when (item) {
+                        is String -> {
+                            val u = item.trim()
+                            if (u.startsWith("http") && u.contains("{ip}")) {
+                                hostSources += GeoIpHostCountrySource(u, if (u.endsWith("/country")) "text" else "json")
+                            }
+                        }
+                        is JSONObject -> {
+                            val u = item.optString("urlTemplate", "").trim()
+                            if (u.startsWith("http") && u.contains("{ip}")) {
+                                val fmt = item.optString("format", "").trim().ifEmpty {
+                                    if (u.endsWith("/country")) "text" else "json"
+                                }
+                                hostSources += GeoIpHostCountrySource(u, fmt)
+                            }
+                        }
+                    }
+                }
+            }
+
+            val dg = root.optJSONObject("diagnostics")
+            val dnsObj = root.optJSONObject("dns")
+            appConfig = AppConfig(
+                geoIpTimeoutMs = timeoutMs,
+                geoIpExitSources = if (exitSources.isNotEmpty()) exitSources.distinctBy { it.url } else DEFAULT_EXIT_SOURCES,
+                geoIpHostCountrySources = if (hostSources.isNotEmpty()) hostSources.distinctBy { it.urlTemplate } else DEFAULT_HOST_COUNTRY_SOURCES,
+                traceUrls = parseUrlList(dg?.optJSONArray("traceUrls"), DEFAULT_TRACE_URLS),
+                fallbackTestUrls = parseUrlList(dg?.optJSONArray("fallbackTestUrls"), DEFAULT_FALLBACK_TEST_URLS),
+                realConnectivityUrls = parseUrlList(dg?.optJSONArray("realConnectivityUrls"), DEFAULT_REAL_CONNECTIVITY_URLS),
+                dohEndpoints = parseUrlList(dnsObj?.optJSONArray("dohEndpoints"), DEFAULT_DOH_ENDPOINTS),
+                mirrorBases = parseUrlList(root.optJSONArray("mirrorBases"), DEFAULT_MIRROR_BASES).map { it.trimEnd('/') },
+            )
+        }
+    }
+
     private fun applyAppConfig(context: Context, rawJson: String) {
+        parseAppConfigInMemory(rawJson)
         runCatching {
             val root = JSONObject(rawJson)
             val database = db(context)

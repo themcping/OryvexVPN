@@ -1,7 +1,7 @@
 import { toLocalizedDigits } from '../i18n'
 import { useEffect, useId, useRef, useState, type ReactNode } from 'react'
-import { AppWindow, ArrowRight, ArrowDown, ArrowUp, Copy, Globe, LifeBuoy, MonitorCog, MonitorSmartphone, Plug, Plus, Power, RefreshCw, ShieldAlert, ShieldCheck, SlidersHorizontal, Sparkles, Split, TriangleAlert, Wifi, X, Zap } from 'lucide-react'
-import { AUTO_SERVER, HEALTH_INTERVAL_MS, usesTun, warpFullSpeedRegion, type AppRule, type AppState, type ConnectionMode, type CoreStatus, type HealthCheck, type ServerProfile, type TrafficStats, type WarpFirefox } from '../../../shared/types'
+import { Activity, AppWindow, ArrowRight, ArrowDown, ArrowUp, Check, Copy, Globe, Info, LifeBuoy, MonitorCog, MonitorSmartphone, Plug, Plus, Power, RefreshCw, ShieldAlert, ShieldCheck, SlidersHorizontal, Sparkles, Split, TriangleAlert, Wifi, X, Zap } from 'lucide-react'
+import { AUTO_SERVER, HEALTH_INTERVAL_MS, usesTun, type AppRule, type AppState, type ConnectionMode, type CoreStatus, type HealthCheck, type ServerProfile, type TrafficStats, type WarpFirefox } from '../../../shared/types'
 import { api, connectionSummary, type PageProps } from '../App'
 import { ago, bytes, duration, speed } from '../format'
 import { cn } from '@/lib/utils'
@@ -21,7 +21,6 @@ import { Button } from '@/components/ui/button'
 import { Card, CardAction, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
 import { Select, SelectContent, SelectGroup, SelectItem, SelectLabel, SelectSeparator, SelectTrigger, SelectValue } from '@/components/ui/select'
 import { Switch } from '@/components/ui/switch'
-import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group'
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
 import { AdvancedPath, leaveAdvanced, quiet } from '@/components/Advanced'
 import { COLOR, hasPlaces, HopPlace, HopsLabel, IconTile, PathDiagram, PlaceSelect, warpPlaces, WayIcon } from '@/components/Ways'
@@ -269,20 +268,51 @@ export function Home({ state, status, stats, run, go }: PageProps) {
             {/* Controls: one column, each with a small label, read top to bottom. */}
             <div className="flex w-full min-w-0 flex-col gap-6 text-start @max-[639px]:order-1">
               <ControlSection label={t('Mode')}>
-                <ToggleGroup
-                  type="single"
-                  value={mode.id}
-                  onValueChange={(v) => v && run(() => api.updateSettings({ mode: v as ConnectionMode }))}
-                  className="grid w-full grid-cols-2 gap-1 p-1"
-                >
-                  {MODES.map(({ id, label, icon: Icon }) => (
-                    <ToggleGroupItem key={id} value={id} className="h-9 w-full">
-                      <Icon />
-                      {t(label)}
-                    </ToggleGroupItem>
-                  ))}
-                </ToggleGroup>
-                <p className="text-muted-foreground mt-2 text-xs leading-relaxed">{t(mode.help)}</p>
+                <div className="grid w-full grid-cols-1 gap-2 @min-[340px]:grid-cols-2">
+                  {MODES.map(({ id, label, icon: Icon }) => {
+                    const active = mode.id === id
+                    return (
+                      <button
+                        key={id}
+                        type="button"
+                        onClick={() => !active && run(() => api.updateSettings({ mode: id as ConnectionMode }))}
+                        aria-pressed={active}
+                        className={cn(
+                          'group relative flex min-w-0 cursor-pointer items-center gap-2.5 overflow-hidden rounded-xl border px-3 py-2.5 text-start transition-all duration-150',
+                          active
+                            ? 'border-brand/60 bg-gradient-to-br from-primary/20 via-primary/10 to-transparent text-foreground shadow-[0_8px_24px_-12px_rgba(var(--primary-rgb,59,130,246),0.65)]'
+                            : 'border-white/[0.08] bg-white/[0.025] text-muted-foreground hover:border-white/[0.16] hover:bg-white/[0.05] hover:text-foreground'
+                        )}
+                      >
+                        <span
+                          className={cn(
+                            'grid size-8 shrink-0 place-items-center rounded-lg border transition-colors',
+                            active
+                              ? 'border-brand/40 bg-primary text-primary-foreground'
+                              : 'border-white/[0.07] bg-black/35 text-muted-foreground group-hover:text-foreground'
+                          )}
+                        >
+                          <Icon className="size-4" />
+                        </span>
+                        <span className="min-w-0 flex-1 truncate text-[13px] font-semibold">{t(label)}</span>
+                        <span
+                          className={cn(
+                            'grid size-4.5 shrink-0 place-items-center rounded-full border transition-all',
+                            active
+                              ? 'border-brand bg-brand text-white scale-100'
+                              : 'border-white/[0.14] bg-transparent text-transparent scale-90'
+                          )}
+                        >
+                          <Check className="size-2.5 stroke-[3]" />
+                        </span>
+                      </button>
+                    )
+                  })}
+                </div>
+                <div className="mt-2.5 flex items-start gap-2 rounded-xl border border-white/[0.06] bg-white/[0.02] px-3 py-2 text-[11.5px] leading-relaxed text-muted-foreground">
+                  <Info className="mt-0.5 size-3.5 shrink-0 text-brand/80" />
+                  <span className="min-w-0 flex-1">{t(mode.help)}</span>
+                </div>
               </ControlSection>
 
               <ControlSection
@@ -392,20 +422,34 @@ export function Home({ state, status, stats, run, go }: PageProps) {
 
         <HealthCard status={status} run={run} />
 
-        <Card>
-          <CardHeader>
-            <CardTitle>{t('Apps using the network')}</CardTitle>
-            <CardDescription>{t('The busiest ones since you connected, and where their traffic went.')}</CardDescription>
+        <Card className="overflow-hidden border-white/[0.08] bg-[#0A0A0D]">
+          <CardHeader className="border-b border-white/[0.06] pb-3.5">
+            <div className="flex items-center gap-3">
+              <span className="grid size-9 shrink-0 place-items-center rounded-xl border border-brand/30 bg-primary/12 text-brand">
+                <AppWindow className="size-4.5" />
+              </span>
+              <div className="min-w-0">
+                <div className="flex items-center gap-2">
+                  <CardTitle className="text-[15px]">{t('Apps using the network')}</CardTitle>
+                  {!!stats?.apps.length && (
+                    <span className="tabular rounded-full border border-white/[0.1] bg-white/[0.05] px-2 py-0.5 text-[11px] font-semibold text-slate-300">
+                      {toLocalizedDigits(stats.apps.length)}
+                    </span>
+                  )}
+                </div>
+                <CardDescription className="mt-0.5 text-xs">{t('The busiest ones since you connected, and where their traffic went.')}</CardDescription>
+              </div>
+            </div>
             {(stats?.apps.length ?? 0) > TOP_APPS && (
               <CardAction>
-                <Button variant="ghost" size="sm" onClick={() => go('logs', 'apps')}>
+                <Button variant="outline" size="sm" className="h-8 rounded-lg border-white/[0.1] bg-white/[0.03] text-xs hover:bg-white/[0.08]" onClick={() => go('logs', 'apps')}>
                   {t('All {n} apps', { n: stats!.apps.length })}
-                  <ArrowRight />
+                  <ArrowRight className="size-3.5" />
                 </Button>
               </CardAction>
             )}
           </CardHeader>
-          <CardContent className="px-0">
+          <CardContent className="px-0 pt-3 pb-0">
             <AppsTable apps={stats ? busiestApps(stats.apps).slice(0, TOP_APPS) : undefined} rules={state.appRules} running={running} />
           </CardContent>
         </Card>
@@ -861,8 +905,8 @@ function ServerPicker({
   // Every free way is always here, used before or not, and says which country was picked for it.
   const free = (['warp', ...FREE_KINDS, 'firefox'] as const).map((kind) => {
     const s = servers.find((x) => (kind === 'warp' ? isWarp(x) && !x.warp?.peer : x.protocol === kind))
-    const place = kind === 'warp' ? (warpFullSpeedRegion(psiphon) ?? (psiphon === 'IR' ? psiphon : undefined)) : kind === 'firefox' ? s?.firefox?.location : kind === 'onevpn' ? undefined : s?.way?.hops[0]?.location?.slice(0, 2).toUpperCase()
-    return { id: s?.id ?? NOT_ADDED + kind, icon: <WayIcon kind={kind} />, color: COLOR[kind], name: kind === 'warp' ? t('Free WARP') : WAY_NAMES[kind], end: place && <RoundFlag code={place} className="size-4" /> }
+    const place = kind === 'warp' ? warpLocation(psiphon) : kind === 'firefox' ? s?.firefox?.location : kind === 'onevpn' ? undefined : s?.way?.hops[0]?.location?.slice(0, 2).toUpperCase()
+    return { id: s?.id ?? NOT_ADDED + kind, icon: <WayIcon kind={kind} />, color: COLOR[kind], name: kind === 'warp' ? t('Free WARP') : WAY_NAMES[kind], place, end: place && <RoundFlag code={place} className="size-4 shrink-0" /> }
   })
   const emergency = {
     id: servers.find((s) => s.protocol === 'emergency')?.id ?? `${NOT_ADDED}emergency`,
@@ -909,7 +953,7 @@ function ServerPicker({
           {auto ? (
             <PickerLine icon={<Zap className="text-brand size-5" />} name={t('Auto')} note={picked?.name ?? t('Best ping, switches if a server fails')} end={picked && <LatencyPill ms={picked.latency} pinging={pinging?.includes(picked.id)} />} />
           ) : (
-            shown && <PickerLine icon={shown.icon} color={shown.color} name={shown.name} note={'note' in shown ? shown.note : t('Free')} end={shown.end} />
+            shown && <PickerLine icon={shown.icon} color={shown.color} name={shown.name} note={'note' in shown ? shown.note : ('place' in shown && shown.place ? `${t('Free')} · ${countryName(shown.place)}` : t('Free'))} end={shown.end} />
           )}
         </SelectValue>
       </SelectTrigger>
@@ -1043,21 +1087,35 @@ function HealthCard({ status, run }: { status: CoreStatus; run: PageProps['run']
     setChecking(false)
   }
   return (
-    <Card>
-      <CardHeader>
-        <CardTitle>{t('Connection health')}</CardTitle>
-        <CardDescription>{t('A real request every second through the VPN, and every few seconds around it.')}</CardDescription>
+    <Card className="overflow-hidden border-white/[0.08] bg-[#0A0A0D]">
+      <CardHeader className="border-b border-white/[0.06] pb-3.5">
+        <div className="flex items-center gap-3">
+          <span className="grid size-9 shrink-0 place-items-center rounded-xl border border-emerald-500/30 bg-emerald-500/12 text-emerald-400">
+            <Activity className="size-4.5" />
+          </span>
+          <div className="min-w-0">
+            <CardTitle className="text-[15px]">{t('Connection health')}</CardTitle>
+            <CardDescription className="mt-0.5 text-xs">{t('A real request every second through the VPN, and every few seconds around it.')}</CardDescription>
+          </div>
+        </div>
         <CardAction>
           <Tooltip>
             <TooltipTrigger asChild>
               <button
                 disabled={!running || checking}
                 onClick={checkNow}
-                className="text-muted-foreground hover:text-foreground flex cursor-pointer items-center gap-2 text-xs transition-colors disabled:cursor-default disabled:hover:text-muted-foreground"
+                className={cn(
+                  'flex cursor-pointer items-center gap-2 rounded-full border px-3 py-1.5 text-xs font-medium transition-all disabled:cursor-default',
+                  live
+                    ? 'border-emerald-500/35 bg-emerald-500/10 text-emerald-300 hover:bg-emerald-500/20'
+                    : running
+                      ? 'border-brand/35 bg-primary/10 text-brand'
+                      : 'border-white/[0.09] bg-white/[0.03] text-muted-foreground'
+                )}
               >
                 <span className="relative flex size-2" aria-hidden>
-                  {live && <span className="bg-success/40 absolute -inset-0.5 inline-flex rounded-full" />}
-                  <span className={cn('relative inline-flex size-2 rounded-full', live ? 'bg-success' : running ? 'bg-brand' : 'bg-border')} />
+                  {live && <span className="absolute -inset-0.5 inline-flex animate-ping rounded-full bg-emerald-400/60" />}
+                  <span className={cn('relative inline-flex size-2 rounded-full', live ? 'bg-emerald-400' : running ? 'bg-brand' : 'bg-slate-500')} />
                 </span>
                 <span>{!running ? t('Paused') : live ? t('Live') : t('Checking…')}</span>
               </button>
@@ -1066,48 +1124,78 @@ function HealthCard({ status, run }: { status: CoreStatus; run: PageProps['run']
           </Tooltip>
         </CardAction>
       </CardHeader>
-      <CardContent className="flex flex-col gap-4">
-        <div className="grid gap-6 sm:grid-cols-2 sm:gap-0 sm:divide-x">
-          <HealthColumn icon={ShieldCheck} label={t('VPN server')} hint={t('Apps on VPN')} check={running ? h?.server : undefined} running={running} history={server} now={now} className="sm:pe-6" />
-          <HealthColumn icon={Wifi} label={t('Direct internet')} hint={t('Apps set to Direct')} check={running ? h?.internet : undefined} running={running} history={internet} now={now} className="sm:ps-6" />
+      <CardContent className="flex flex-col gap-3.5 pt-4">
+        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+          <HealthColumn icon={ShieldCheck} label={t('VPN server')} hint={t('Apps on VPN')} check={running ? h?.server : undefined} running={running} history={server} now={now} />
+          <HealthColumn icon={Wifi} label={t('Direct internet')} hint={t('Apps set to Direct')} check={running ? h?.internet : undefined} running={running} history={internet} now={now} />
         </div>
-        {running && h?.server?.ok === false && <p className="text-destructive text-xs">{t('The VPN server isn\'t answering. Apps on VPN are offline; direct apps still work.')}</p>}
-        {running && h?.internet?.ok === false && h?.server?.ok !== false && <p className="text-destructive text-xs">{t('Direct internet isn\'t answering. Apps set to Direct may be offline.')}</p>}
+        {running && h?.server?.ok === false && (
+          <div className="flex items-center gap-2 rounded-xl border border-destructive/30 bg-destructive/10 px-3 py-2 text-xs text-destructive">
+            <TriangleAlert className="size-3.5 shrink-0" />
+            <span>{t("The VPN server isn't answering. Apps on VPN are offline; direct apps still work.")}</span>
+          </div>
+        )}
+        {running && h?.internet?.ok === false && h?.server?.ok !== false && (
+          <div className="flex items-center gap-2 rounded-xl border border-destructive/30 bg-destructive/10 px-3 py-2 text-xs text-destructive">
+            <TriangleAlert className="size-3.5 shrink-0" />
+            <span>{t("Direct internet isn't answering. Apps set to Direct may be offline.")}</span>
+          </div>
+        )}
       </CardContent>
     </Card>
   )
 }
 
 function HealthColumn(props: { icon: typeof Globe; label: string; hint: string; check?: HealthCheck; running: boolean; history: (number | null)[]; now: number; className?: string }) {
-  // \`now\` only makes this re-render each second, so "3s ago" stays current.
+  // `now` only makes this re-render each second, so "3s ago" stays current.
   const { icon: Icon, label, hint, check, running, history, className } = props
   const tone = healthTone(check, running)
   const look = TONE[tone]
+  const toneBorder =
+    tone === 'good'
+      ? 'border-emerald-500/25'
+      : tone === 'ok'
+        ? 'border-amber-500/25'
+        : tone === 'bad'
+          ? 'border-rose-500/30'
+          : 'border-white/[0.07]'
+  const toneBadge =
+    tone === 'good'
+      ? 'bg-emerald-500/12 text-emerald-300 border-emerald-500/30'
+      : tone === 'ok'
+        ? 'bg-amber-500/12 text-amber-300 border-amber-500/30'
+        : tone === 'bad'
+          ? 'bg-rose-500/12 text-rose-300 border-rose-500/30'
+          : 'bg-white/[0.05] text-muted-foreground border-white/[0.08]'
   return (
-    <div className={cn('flex min-w-0 flex-col gap-3', className)}>
+    <div className={cn('flex min-w-0 flex-col gap-3 rounded-2xl border bg-white/[0.02] p-3.5 transition-colors', toneBorder, className)}>
       <div className="flex items-start justify-between gap-3">
-        <div className="min-w-0">
-          <div className="flex items-center gap-2 text-sm font-medium">
-            <Icon className="text-muted-foreground size-4" />
-            {label}
-          </div>
-          <div className="mt-1 truncate text-xs">
-            <span className={cn('font-medium', look.text)}>{t(look.label)}</span>
-            <span className="text-muted-foreground"> · {tone === 'idle' ? hint : check ? (check.ok ? ago(check.checkedAt) : check.error) : t('first check')}</span>
+        <div className="flex min-w-0 items-center gap-2.5">
+          <span className={cn('grid size-8 shrink-0 place-items-center rounded-xl border', toneBadge)}>
+            <Icon className="size-4" />
+          </span>
+          <div className="min-w-0">
+            <div className="truncate text-[13px] font-semibold text-foreground">{label}</div>
+            <div className="mt-0.5 flex flex-wrap items-center gap-1.5 text-[11px]">
+              <span className={cn('rounded-full border px-1.5 py-0.5 text-[10.5px] font-semibold leading-none', toneBadge)}>{t(look.label)}</span>
+              <span className="truncate text-muted-foreground">{tone === 'idle' ? hint : check ? (check.ok ? ago(check.checkedAt) : check.error) : t('first check')}</span>
+            </div>
           </div>
         </div>
         <div className="shrink-0 text-end leading-none">
           {check?.ok ? (
-            <>
-              <span className="tabular text-2xl font-semibold tracking-[-0.02em]">{toLocalizedDigits(check.latency ?? 0)}</span>
-              <span className="text-muted-foreground ms-1 text-xs">{t('ms')}</span>
-            </>
+            <div className="flex items-baseline justify-end gap-1">
+              <span className="tabular text-2xl font-bold tracking-[-0.025em] text-foreground">{toLocalizedDigits(check.latency ?? 0)}</span>
+              <span className="text-[11px] font-medium text-muted-foreground">{t('ms')}</span>
+            </div>
           ) : (
-            <span className="text-muted-foreground tabular text-2xl font-semibold">-</span>
+            <span className="tabular text-2xl font-bold text-muted-foreground/70">-</span>
           )}
         </div>
       </div>
-      <LatencyChart history={history} className={look.text} />
+      <div className="rounded-xl border border-white/[0.05] bg-black/35 px-2.5 pt-2 pb-1.5">
+        <LatencyChart history={history} className={look.text} />
+      </div>
     </div>
   )
 }
@@ -1139,16 +1227,18 @@ function LatencyChart({ history, className }: { history: (number | null)[]; clas
       <svg viewBox={`0 0 ${W} ${H}`} preserveAspectRatio="none" className="absolute inset-0 size-full overflow-visible">
         <defs>
           <linearGradient id={`${id}-area`} x1="0" y1="0" x2="0" y2="1">
-            <stop offset="0%" stopColor="currentColor" stopOpacity="0.22" />
+            <stop offset="0%" stopColor="currentColor" stopOpacity="0.28" />
             <stop offset="100%" stopColor="currentColor" stopOpacity="0" />
           </linearGradient>
         </defs>
-        <line x1="0" y1={H} x2={W} y2={H} className="stroke-border" vectorEffect="non-scaling-stroke" />
+        <line x1="0" y1={H * 0.33} x2={W} y2={H * 0.33} stroke="rgba(255,255,255,0.05)" strokeDasharray="2 3" vectorEffect="non-scaling-stroke" />
+        <line x1="0" y1={H * 0.66} x2={W} y2={H * 0.66} stroke="rgba(255,255,255,0.05)" strokeDasharray="2 3" vectorEffect="non-scaling-stroke" />
+        <line x1="0" y1={H} x2={W} y2={H} stroke="rgba(255,255,255,0.10)" vectorEffect="non-scaling-stroke" />
         {lines.map((pts, k) =>
           pts.length > 1 ? (
             <g key={k}>
               <path d={`M${pts[0][0]} ${H} ${pts.map(([px, py]) => `L${px} ${py}`).join(' ')} L${pts[pts.length - 1][0]} ${H} Z`} fill={`url(#${id}-area)`} />
-              <polyline points={pts.map(([px, py]) => `${px},${py}`).join(' ')} fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinejoin="round" strokeLinecap="round" vectorEffect="non-scaling-stroke" />
+              <polyline points={pts.map(([px, py]) => `${px},${py}`).join(' ')} fill="none" stroke="currentColor" strokeWidth="2" strokeLinejoin="round" strokeLinecap="round" vectorEffect="non-scaling-stroke" />
             </g>
           ) : (
             // A lone reading between failures: a round dot (a zero-length line with a round cap stays round).
@@ -1159,10 +1249,10 @@ function LatencyChart({ history, className }: { history: (number | null)[]; clas
           v === null ? <line key={i} x1={offset + i} y1={H} x2={offset + i} y2={H - 7} className="stroke-destructive" strokeWidth="2" strokeLinecap="round" vectorEffect="non-scaling-stroke" /> : null
         )}
       </svg>
-      {/* The newest reading, as a dot (outside the stretched SVG so it stays round). */}
+      {/* The newest reading, as a glowing dot (outside the stretched SVG so it stays round). */}
       {lastValue !== undefined && lastValue !== null && (
         <span
-          className="ring-card absolute size-2 -translate-x-1/2 -translate-y-1/2 rounded-full bg-current ring-2"
+          className="absolute size-2.5 -translate-x-1/2 -translate-y-1/2 rounded-full bg-current ring-4 ring-current/25"
           style={{ left: `${((offset + lastIndex) / W) * 100}%`, top: `${(y(lastValue) / H) * 100}%` }}
         />
       )}

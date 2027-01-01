@@ -66,6 +66,8 @@ class Tunnels(private val context: Context, private val log: File, private val a
             WayKind.Firefox -> FoxCore.get(context).let { core -> Opened(core.connect(loc, through) { halt() }) { core.disconnect() } }
             WayKind.Psiphon -> runner(silent = true).openPsiphon(loc, through, listOfNotNull(apart, inside?.id).joinToString("-").ifEmpty { null }, halt)
             WayKind.Warp -> if (through != null) runner(silent = inside != null).openInside(through, halt) else runner(silent = inside != null).openApart(halt)
+            WayKind.OryDrive -> OwnTunnels.openOryDrive(context, through, ::note, halt)
+            WayKind.Nimbex -> OwnTunnels.openNimbex(context, through, ::note, halt)
         }
         open += opened
         return opened

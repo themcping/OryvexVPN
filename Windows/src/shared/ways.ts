@@ -10,7 +10,7 @@ export type WayKind = 'warp' | 'firefox' | 'veepn' | 'onevpn' | 'vpngate' | 'tor
  * Ways the user sets up once, for days when the free ones don't open: Psiphon through a friend abroad, the
  * user's own script on Google, and a tunnel inside DNS questions to the user's own server.
  */
-export const OWN_KINDS = ['friend', 'google', 'dns'] as const
+export const OWN_KINDS = ['friend', 'google', 'dns', 'orydrive', 'nimbex'] as const
 export type OwnKind = (typeof OWN_KINDS)[number]
 export const isOwnKind = (kind: string): kind is OwnKind => (OWN_KINDS as readonly string[]).includes(kind)
 
@@ -38,21 +38,23 @@ export const WAY_NAMES: Record<Exclude<WayKind, 'server'>, string> = {
   proton: 'Proton VPN',
   friend: 'Psiphon through a friend',
   google: 'Google relay',
-  dns: 'DNS tunnel'
+  dns: 'DNS tunnel',
+  orydrive: 'OryDrive',
+  nimbex: 'Nimbex'
 }
 
 /** What can be the outer tunnel, the one the internet provider sees. */
-export const OUTER_KINDS: WayKind[] = ['warp', 'firefox', 'psiphon', 'lantern', 'veepn', 'onevpn', 'vpngate', 'tor', 'server']
+export const OUTER_KINDS: WayKind[] = ['warp', 'firefox', 'psiphon', 'lantern', 'veepn', 'onevpn', 'vpngate', 'tor', 'orydrive', 'nimbex', 'server']
 /**
  * What can run inside it: the sites see this one. Lantern dials its servers through the outer one's local
  * SOCKS (its --through, OryvexVPN's small hook inside Lantern's core). Proton VPN is WireGuard (UDP): it goes
  * inside a way whose local SOCKS carries UDP (WARP, Firefox VPN where it can, the user's own configs),
  * through its --relay; it never carries another way itself.
  */
-export const INNER_KINDS: WayKind[] = ['warp', 'psiphon', 'lantern', 'firefox', 'veepn', 'onevpn', 'vpngate', 'tor', 'proton', 'server']
+export const INNER_KINDS: WayKind[] = ['warp', 'psiphon', 'lantern', 'firefox', 'veepn', 'onevpn', 'vpngate', 'tor', 'proton', 'orydrive', 'nimbex', 'server']
 
 /** What Proton VPN's WireGuard can go through: ways whose local SOCKS carries UDP (SOCKS5 UDP ASSOCIATE). */
-export const PROTON_RELAYS: WayKind[] = ['warp', 'firefox', 'server']
+export const PROTON_RELAYS: WayKind[] = ['warp', 'firefox', 'orydrive', 'server']
 
 /** Whether `inner` can run inside `outer`. A network inside itself adds nothing. */
 export function canNest(outer: Hop, inner: Hop): boolean {
@@ -63,7 +65,7 @@ export function canNest(outer: Hop, inner: Hop): boolean {
 }
 
 /** What takes the other part of the advanced connection when the one picked doesn't fit with it, in this order. */
-const FITS_FIRST: WayKind[] = ['warp', 'veepn', 'tor', 'psiphon', 'onevpn', 'firefox']
+const FITS_FIRST: WayKind[] = ['warp', 'veepn', 'tor', 'psiphon', 'onevpn', 'firefox', 'orydrive', 'nimbex']
 
 /**
  * The advanced connection after `picked` is chosen as its relay (`outer`) or its tunnel. Every way can be
@@ -87,7 +89,11 @@ export const WAY_PRESETS: { outer: WayKind; inner: WayKind; why: string }[] = [
   { outer: 'firefox', inner: 'warp', why: 'Filtering sees only Firefox VPN' },
   { outer: 'warp', inner: 'psiphon', why: 'Leaves from the country you pick' },
   { outer: 'tor', inner: 'warp', why: 'For when nearly everything is blocked; slow' },
-  { outer: 'warp', inner: 'tor', why: 'Most private; slow' }
+  { outer: 'warp', inner: 'tor', why: 'Most private; slow' },
+  { outer: 'warp', inner: 'orydrive', why: 'Encrypted Google Drive tunnel inside WARP' },
+  { outer: 'orydrive', inner: 'warp', why: 'WARP traffic hidden inside Google Drive API' },
+  { outer: 'warp', inner: 'nimbex', why: 'Serverless Apps Script relay inside WARP' },
+  { outer: 'nimbex', inner: 'warp', why: 'WARP traffic routed through Google Apps Script' }
 ]
 
 /**
@@ -95,7 +101,7 @@ export const WAY_PRESETS: { outer: WayKind; inner: WayKind; why: string }[] = [
  * another free way when that doesn't answer, `none` stays on the own line, and a way's kind (or
  * `server:<id>`, one of the user's own configs) always goes through that one.
  */
-export type Relay = 'auto' | 'none' | Exclude<WayKind, 'server' | 'lantern' | 'proton' | OwnKind> | `server:${string}`
+export type Relay = 'auto' | 'none' | Exclude<WayKind, 'server' | 'lantern' | 'proton' | 'friend' | 'google' | 'dns'> | `server:${string}`
 
 /** The tunnel a chosen relay opens first, or undefined for `auto` and `none`. */
 export function relayHop(relay?: string): Hop | undefined {
@@ -118,7 +124,7 @@ export function cleanRelay(r: unknown): Relay | undefined {
 export function relayChoices(kind: WayKind): WayKind[] {
   if (kind === 'warp' || kind === 'firefox') return []
   if (kind === 'proton') return PROTON_RELAYS.filter((k) => k !== 'server')
-  return ['warp', 'firefox', 'psiphon', 'veepn', 'onevpn', 'tor'].filter((k) => k !== kind && canNest({ kind: k as WayKind }, { kind })) as WayKind[]
+  return ['warp', 'firefox', 'psiphon', 'veepn', 'onevpn', 'tor', 'orydrive', 'nimbex'].filter((k) => k !== kind && canNest({ kind: k as WayKind }, { kind })) as WayKind[]
 }
 
 /**
@@ -198,9 +204,9 @@ export function autoOrder(last?: WayKind): WayKind[] {
  * free way "Auto connection" finds, or one free way. The way opens first as a local SOCKS port and the config
  * connects inside it.
  */
-export type Through = '' | 'auto' | 'warp' | 'firefox' | Exclude<FreeKind, 'proton'>
+export type Through = '' | 'auto' | 'warp' | 'firefox' | 'orydrive' | 'nimbex' | Exclude<FreeKind, 'proton'>
 /** Never Proton VPN: it carries nothing but its own line. */
-export const THROUGH_KINDS: WayKind[] = ['warp', 'firefox', ...FREE_KINDS.filter((k) => k !== 'proton')]
+export const THROUGH_KINDS: WayKind[] = ['warp', 'firefox', ...FREE_KINDS.filter((k) => k !== 'proton'), 'orydrive', 'nimbex']
 export const isThrough = (v: unknown): v is Through => v === '' || v === 'auto' || THROUGH_KINDS.includes(v as WayKind)
 
 /**

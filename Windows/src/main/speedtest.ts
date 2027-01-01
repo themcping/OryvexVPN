@@ -5,6 +5,7 @@ import { randomBytes } from 'node:crypto'
 import { connect as tcpConnect, type Socket } from 'node:net'
 import { rootCertificates, checkServerIdentity, connect as tlsConnect, type TLSSocket } from 'node:tls'
 import { SPEED_TEST_PORTS } from './config'
+import { getAppMirrorConfig } from './mirror'
 import type { SpeedResult } from '../shared/types'
 
 const HOST = 'speed.cloudflare.com'
@@ -530,22 +531,54 @@ export async function quickUp(port: number, bytes = QUICK_UP_BYTES, deadlineMs =
  * neither source answers, so also when the server tampers with HTTPS or doesn't really carry traffic.
  */
 export async function quickExitInfo(port: number): Promise<{ ip?: string; country: string } | undefined> {
-  const ask = async (host: string, path: string, read: (body: string) => { ip?: string; country?: string } | undefined) => {
+  const geoCfg = getAppMirrorConfig().geoIp
+  const deadlineMs = Math.min(10_000, Math.max(5500, geoCfg.timeoutMs || 7000))
+  const parseBody = (body: string, isTrace: boolean): { ip?: string; country?: string } | undefined => {
+    if (isTrace) {
+      return { ip: body.match(/^ip=(\S+)/m)?.[1], country: body.match(/^loc=(\w+)/m)?.[1] }
+    }
+    try {
+      const start = body.indexOf('{')
+      const end = body.lastIndexOf('}')
+      if (start >= 0 && end > start) {
+        const j = JSON.parse(body.slice(start, end + 1)) as Record<string, unknown>
+        if (j.success === false || j.error === true || j.status === 'fail') return undefined
+        const ip = String(j.ip ?? j.ipAddress ?? j.query ?? '').trim() || undefined
+        const country = String(j.country_code ?? j.countryCode ?? j.country_iso ?? j.country ?? '').trim() || undefined
+        return { ip, country }
+      }
+    } catch {
+      // fall through to regex
+    }
+    return {
+      ip: body.match(/"(?:ip|ipAddress|query)"\s*:\s*"([^"]+)"/)?.[1],
+      country: body.match(/"(?:country_code|countryCode|country_iso|country)"\s*:\s*"([A-Za-z]{2})"/)?.[1]
+    }
+  }
+  const ask = async (urlStr: string, format?: string) => {
+    const u = new URL(urlStr)
+    const host = u.hostname
+    const path = (u.pathname || '/') + (u.search || '')
+    const isTrace = format === 'cloudflare-trace' || path.includes('/cdn-cgi/trace')
     let text = ''
-    await quickSocket(port, host, (s) => s.write(`GET ${path} HTTP/1.1\r\nHost: ${host}\r\nUser-Agent: OryvexVPN\r\nAccept: */*\r\nConnection: close\r\n\r\n`), (d) => (text += d.toString('latin1')), 4500)
+    await quickSocket(
+      port,
+      host,
+      (s) => s.write(`GET ${path} HTTP/1.1\r\nHost: ${host}\r\nUser-Agent: OryvexVPN/1.0\r\nAccept: application/json, text/plain, */*\r\nConnection: close\r\n\r\n`),
+      (d) => (text += d.toString('latin1')),
+      deadlineMs
+    )
     const body = text.includes('\r\n\r\n') ? text.slice(text.indexOf('\r\n\r\n') + 4) : text
-    const parsed = read(body)
+    const parsed = parseBody(body, isTrace)
     const code = parsed?.country?.trim().toUpperCase()
-    if (!code || !/^[A-Z]{2}$/.test(code) || code === 'XX' || code === 'T1') throw new Error('no country')
+    if (!code || !/^[A-Z]{2}$/.test(code) || code === 'XX' || code === 'T1' || code === 'A1' || code === 'A2') {
+      throw new Error('no country')
+    }
     return { ip: parsed?.ip?.trim(), country: code }
   }
+  const sources = geoCfg.exitSources.slice(0, 8)
   try {
-    return await Promise.any([
-      withDeadline(ask('www.cloudflare.com', '/cdn-cgi/trace', (b) => ({ ip: b.match(/^ip=(\S+)/m)?.[1], country: b.match(/^loc=(\w+)/m)?.[1] })), 4500),
-      withDeadline(ask('api.country.is', '/', (b) => ({ ip: b.match(/"ip"\s*:\s*"([^"]+)"/)?.[1], country: b.match(/"country"\s*:\s*"(\w+)"/)?.[1] })), 4500),
-      withDeadline(ask('ipwho.is', '/', (b) => ({ ip: b.match(/"ip"\s*:\s*"([^"]+)"/)?.[1], country: b.match(/"country_code"\s*:\s*"(\w+)"/)?.[1] })), 4500),
-      withDeadline(ask('ipinfo.io', '/json', (b) => ({ ip: b.match(/"ip"\s*:\s*"([^"]+)"/)?.[1], country: b.match(/"country"\s*:\s*"(\w+)"/)?.[1] })), 4500)
-    ])
+    return await Promise.any(sources.map((src) => withDeadline(ask(src.url, src.format), deadlineMs)))
   } catch {
     return undefined
   }

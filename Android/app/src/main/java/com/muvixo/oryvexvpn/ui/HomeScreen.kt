@@ -35,6 +35,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
@@ -331,38 +332,55 @@ private fun Meters(model: AppModel, running: Boolean) {
     // Read here and not by the card: it changes every second, and the map needn't be composed again for it.
     val t = model.traffic
     val context = LocalContext.current
-    Row(verticalAlignment = Alignment.CenterVertically) {
-        Meter(Icons.ArrowDown, stringResource(R.string.speed_down), if (running) PersianDigits.format(rate(t.down)) else "-", running, Modifier.weight(1f))
-        Box(Modifier.width(1.dp).height(40.dp).background(Oryvex.border))
-        Meter(Icons.ArrowUp, stringResource(R.string.speed_up), if (running) PersianDigits.format(rate(t.up)) else "-", running, Modifier.weight(1f))
-        Box(Modifier.width(1.dp).height(40.dp).background(Oryvex.border))
-        Meter(Icons.Activity, stringResource(R.string.used), if (running) PersianDigits.format(Formatter.formatShortFileSize(context, t.totalDown + t.totalUp)) else "-", running, Modifier.weight(1f))
+    Row(
+        Modifier.fillMaxWidth().padding(horizontal = 10.dp, vertical = 10.dp),
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Meter(Icons.ArrowDown, stringResource(R.string.speed_down), if (running) PersianDigits.format(rate(t.down)) else "-", running, Color(0xFF34D399), Modifier.weight(1f))
+        Meter(Icons.ArrowUp, stringResource(R.string.speed_up), if (running) PersianDigits.format(rate(t.up)) else "-", running, Color(0xFF38BDF8), Modifier.weight(1f))
+        Meter(Icons.Activity, stringResource(R.string.used), if (running) PersianDigits.format(Formatter.formatShortFileSize(context, t.totalDown + t.totalUp)) else "-", running, Oryvex.brand, Modifier.weight(1f))
     }
 }
 
 @Composable
-private fun Meter(icon: ImageVector, label: String, value: String, live: Boolean, modifier: Modifier) {
-    Column(modifier.padding(horizontal = 8.dp, vertical = 8.dp)) {
+private fun Meter(icon: ImageVector, label: String, value: String, live: Boolean, accent: Color, modifier: Modifier) {
+    val shape = RoundedCornerShape(12.dp)
+    Column(
+        modifier
+            .clip(shape)
+            .background(Color.White.copy(alpha = 0.025f))
+            .border(1.dp, if (live) accent.copy(alpha = 0.22f) else Oryvex.border, shape)
+            .padding(horizontal = 9.dp, vertical = 8.dp),
+    ) {
         Row(verticalAlignment = Alignment.CenterVertically) {
-            Icon(icon, null, Modifier.size(13.dp), tint = if (live) Oryvex.brand else Oryvex.mutedForeground)
-            Spacer(Modifier.width(4.dp))
+            Box(
+                Modifier
+                    .size(18.dp)
+                    .clip(RoundedCornerShape(6.dp))
+                    .background(if (live) accent.copy(alpha = 0.16f) else Color.White.copy(alpha = 0.05f)),
+                contentAlignment = Alignment.Center,
+            ) {
+                Icon(icon, null, Modifier.size(11.dp), tint = if (live) accent else Oryvex.mutedForeground)
+            }
+            Spacer(Modifier.width(5.dp))
             Text(
                 label,
-                style = MaterialTheme.typography.labelSmall.copy(lineHeight = 16.sp),
+                style = MaterialTheme.typography.labelSmall.copy(lineHeight = 15.sp),
                 color = Oryvex.mutedForeground,
                 maxLines = 1,
                 softWrap = false,
                 overflow = TextOverflow.Ellipsis,
             )
         }
-        Spacer(Modifier.height(3.dp))
+        Spacer(Modifier.height(5.dp))
         RollingNumberText(
             text = value,
             style = MaterialTheme.typography.labelLarge.copy(
                 fontFamily = OryvexUiFont(),
                 fontSize = 12.sp,
                 lineHeight = 18.sp,
-                fontWeight = if (live) FontWeight.SemiBold else FontWeight.Medium,
+                fontWeight = if (live) FontWeight.Bold else FontWeight.Medium,
             ),
             color = if (live) Oryvex.foreground else Oryvex.mutedForeground,
         )

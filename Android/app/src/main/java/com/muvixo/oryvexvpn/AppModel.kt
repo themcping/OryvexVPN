@@ -194,6 +194,35 @@ class AppModel(context: Context) {
     var torBridges by mutableStateOf<List<String>>(emptyList())
         private set
 
+    var oryDriveConfig by mutableStateOf(OwnTunnels.loadOryDrive(app))
+        private set
+    var nimbexConfig by mutableStateOf(OwnTunnels.loadNimbex(app))
+        private set
+
+    fun saveOryDrive(cfg: OryDriveConfig) {
+        OwnTunnels.saveOryDrive(app, cfg)
+        oryDriveConfig = cfg
+        if (selected == Ways.idOf(WayKind.OryDrive)) wayChanged(WayKind.OryDrive)
+    }
+
+    fun clearOryDrive() {
+        OwnTunnels.clearOryDrive(app)
+        oryDriveConfig = OryDriveConfig()
+        if (selected == Ways.idOf(WayKind.OryDrive) && status != VpnState.Status.Stopped) stop()
+    }
+
+    fun saveNimbex(cfg: NimbexConfig) {
+        OwnTunnels.saveNimbex(app, cfg)
+        nimbexConfig = cfg
+        if (selected == Ways.idOf(WayKind.Nimbex)) wayChanged(WayKind.Nimbex)
+    }
+
+    fun clearNimbex() {
+        OwnTunnels.clearNimbex(app)
+        nimbexConfig = NimbexConfig()
+        if (selected == Ways.idOf(WayKind.Nimbex) && status != VpnState.Status.Stopped) stop()
+    }
+
     /** The path being tried while connecting, and the words that fill in `progress`. */
     var trying by mutableStateOf<List<Hop>?>(null)
         private set
@@ -970,58 +999,64 @@ class AppModel(context: Context) {
         return up.length == 2 && up.all { it in 'A'..'Z' } && up !in setOf("XX", "T1", "A1", "A2")
     }
 
-    private fun exitLocation(proxy: LocalAccess): Exit? {
-        val timeoutMs = 4_500
-        val results = java.util.concurrent.LinkedBlockingQueue<ExitBox>()
-        val torFallbackIp = java.util.concurrent.atomic.AtomicReference<String?>(null)
-        val tasks: List<() -> Exit?> = listOf(
-            {
-                val body = runCatching { Net.through(proxy, TRACE_URL, timeoutMs).body }.getOrNull()
-                if (body == null) null else {
-                    val fields = body.lines().associate { it.substringBefore('=') to it.substringAfter('=', "") }
-                    val ip = fields["ip"]?.trim().orEmpty()
-                    val loc = fields["loc"]?.trim()?.uppercase().orEmpty()
-                    if (loc == "T1" && ip.isNotEmpty()) torFallbackIp.compareAndSet(null, ip)
-                    if (ip.isNotEmpty() && isValidIsoCountry(loc)) Exit(ip, loc, null, null) else null
+    private fun parseGeoExitPayload(
+        source: MirrorClient.GeoIpExitSource,
+        body: String,
+        torFallbackIp: java.util.concurrent.atomic.AtomicReference<String?>,
+    ): Exit? {
+        val isTrace = source.format == "cloudflare-trace" || source.url.contains("/cdn-cgi/trace")
+        if (isTrace) {
+            val fields = body.lines().associate { it.substringBefore('=') to it.substringAfter('=', "") }
+            val ip = fields["ip"]?.trim().orEmpty()
+            val loc = fields["loc"]?.trim()?.uppercase().orEmpty()
+            if (loc == "T1" && ip.isNotEmpty()) torFallbackIp.compareAndSet(null, ip)
+            return if (ip.isNotEmpty() && isValidIsoCountry(loc)) Exit(ip, loc, null, null) else null
+        }
+        return runCatching {
+            val o = org.json.JSONObject(body)
+            if (o.has("success") && !o.optBoolean("success", true)) return@runCatching null
+            if (o.optBoolean("error", false) || o.optString("status") == "fail") return@runCatching null
+            val ip = listOf("ip", "ipAddress", "query").firstNotNullOfOrNull { k ->
+                o.optString(k, "").trim().takeIf { it.isNotEmpty() }
+            }.orEmpty()
+            val code = listOf("country_code", "countryCode", "country_iso", "country").firstNotNullOfOrNull { k ->
+                o.optString(k, "").trim().uppercase().takeIf { isValidIsoCountry(it) }
+            }.orEmpty()
+            if (ip.isEmpty() || !isValidIsoCountry(code)) return@runCatching null
+            val city = listOf("city", "cityName").firstNotNullOfOrNull { k ->
+                o.optString(k, "").trim().takeIf { it.isNotEmpty() }
+            }
+            val at: Pair<Double, Double>? = when {
+                o.has("latitude") && o.has("longitude") -> runCatching { o.getDouble("latitude") to o.getDouble("longitude") }.getOrNull()
+                o.has("lat") && o.has("lon") -> runCatching { o.getDouble("lat") to o.getDouble("lon") }.getOrNull()
+                o.optString("loc").contains(',') -> {
+                    val parts = o.optString("loc").split(',')
+                    val lat = parts.getOrNull(0)?.trim()?.toDoubleOrNull()
+                    val lon = parts.getOrNull(1)?.trim()?.toDoubleOrNull()
+                    if (lat != null && lon != null) lat to lon else null
                 }
-            },
-            {
-                runCatching {
-                    val o = org.json.JSONObject(Net.through(proxy, "https://api.country.is/", timeoutMs).body)
-                    val code = o.optString("country").uppercase()
-                    val ip = o.optString("ip")
-                    if (isValidIsoCountry(code) && ip.isNotEmpty()) Exit(ip, code, null, null) else null
-                }.getOrNull()
-            },
-            {
-                runCatching {
-                    val o = org.json.JSONObject(Net.through(proxy, "https://ipwho.is/", timeoutMs).body)
-                    val code = o.optString("country_code").uppercase()
-                    if (o.optBoolean("success") && isValidIsoCountry(code)) {
-                        val ip = o.optString("ip")
-                        val at = if (o.has("latitude") && o.has("longitude")) o.getDouble("latitude") to o.getDouble("longitude") else null
-                        Exit(ip, code, o.optString("city").ifEmpty { null }, at)
-                    } else null
-                }.getOrNull()
-            },
-            {
-                runCatching {
-                    val o = org.json.JSONObject(Net.through(proxy, "https://ipinfo.io/json", timeoutMs).body)
-                    val code = o.optString("country").uppercase()
-                    val ip = o.optString("ip")
-                    val loc = o.optString("loc").split(',')
-                    val at = if (loc.size == 2) {
-                        val lat = loc[0].toDoubleOrNull()
-                        val lon = loc[1].toDoubleOrNull()
-                        if (lat != null && lon != null) lat to lon else null
-                    } else null
-                    if (isValidIsoCountry(code) && ip.isNotEmpty()) Exit(ip, code, o.optString("city").ifEmpty { null }, at) else null
-                }.getOrNull()
-            },
-        )
-        val threads = tasks.map { task ->
+                else -> null
+            }
+            Exit(ip, code, city, at)
+        }.getOrNull()
+    }
+
+    private fun raceGeoWave(
+        proxy: LocalAccess,
+        wave: List<MirrorClient.GeoIpExitSource>,
+        timeoutMs: Int,
+        torFallbackIp: java.util.concurrent.atomic.AtomicReference<String?>,
+    ): Exit? {
+        if (wave.isEmpty()) return null
+        val results = java.util.concurrent.LinkedBlockingQueue<ExitBox>()
+        val threads = wave.map { src ->
             Thread {
-                val res = try { task() } catch (_: Throwable) { null }
+                val res = try {
+                    val page = Net.through(proxy, src.url, timeoutMs)
+                    if (page.ok && page.body.isNotBlank()) parseGeoExitPayload(src, page.body, torFallbackIp) else null
+                } catch (_: Throwable) {
+                    null
+                }
                 results.offer(ExitBox(res))
             }.apply { isDaemon = true; name = "oryvex-geoip"; start() }
         }
@@ -1029,24 +1064,34 @@ class AppModel(context: Context) {
             val deadline = System.currentTimeMillis() + timeoutMs + 500L
             var best: Exit? = null
             var received = 0
-            while (received < tasks.size && System.currentTimeMillis() < deadline) {
+            while (received < wave.size && System.currentTimeMillis() < deadline) {
                 val left = (deadline - System.currentTimeMillis()).coerceAtLeast(1L)
                 val box = results.poll(left, java.util.concurrent.TimeUnit.MILLISECONDS) ?: break
                 val r = box.value
                 received++
                 if (r != null) {
-                    // On Cloudflare WARP Anycast 104.28.x.x IPs, prefer a result that already has city or return first valid immediately.
                     if (best == null) best = r
                     if (!throughWarp || !r.ip.startsWith("104.28.") || r.city == null) return r
                 }
             }
-            if (best != null) return best
-            val torIp = torFallbackIp.get()
-            return if (!torIp.isNullOrBlank()) Exit(torIp, "TOR", null, null) else null
+            return best
         } finally {
-            // Interrupt losing/timed-out GeoIP threads immediately to prevent lingering sockets and battery drain.
             for (t in threads) runCatching { t.interrupt() }
         }
+    }
+
+    private fun exitLocation(proxy: LocalAccess): Exit? {
+        val cfg = MirrorClient.appConfig
+        val timeoutMs = cfg.geoIpTimeoutMs
+        val sources = cfg.geoIpExitSources
+        val torFallbackIp = java.util.concurrent.atomic.AtomicReference<String?>(null)
+
+        raceGeoWave(proxy, sources.take(6), timeoutMs, torFallbackIp)?.let { return it }
+        if (sources.size > 6) {
+            raceGeoWave(proxy, sources.drop(6), timeoutMs, torFallbackIp)?.let { return it }
+        }
+        val torIp = torFallbackIp.get()
+        return if (!torIp.isNullOrBlank()) Exit(torIp, "TOR", null, null) else null
     }
 
     private fun trace(get: () -> Page): Exit? {
@@ -1338,7 +1383,7 @@ class AppModel(context: Context) {
         // Strict Mutex so two Full Tests can never overlap on mobile sockets.
         val (kinds, one) = synchronized(wayTestLock) {
             if (tester != null || status != VpnState.Status.Stopped) return
-            val k = ways.filter { (it != WayKind.Firefox || foxAccounts?.any { a -> a.ready } == true) && (it != WayKind.Proton || protonUser != null) }
+            val k = ways.filter { (it != WayKind.Firefox || foxAccounts?.any { a -> a.ready } == true) && (it != WayKind.Proton || protonUser != null) && (it != WayKind.OryDrive || oryDriveConfig.configured) && (it != WayKind.Nimbex || nimbexConfig.configured) }
             lateinit var t: WayTester
             t = WayTester(app, waysLog) { cur -> ui { if (tester === t) wayTest = cur } }
             tester = t

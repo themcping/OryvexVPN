@@ -87,5 +87,11 @@ for abi_spec in "arm64-v8a:arm64:" "armeabi-v7a:arm:7" "x86_64:amd64:"; do
   if [ -d "$repo_root/Core/oryvex-direct" ]; then
     (cd "$repo_root/Core/oryvex-direct" && CGO_ENABLED=0 GOOS=linux GOARCH="$GOARCH" GOARM="$GOARM" "$go" build -trimpath -buildvcs=false -ldflags "-s -w -buildid=" -o "$OUT_DIR/liboryvex_direct.so" .)
   fi
+  if [ -d "$repo_root/Core/orydrive" ]; then
+    (cd "$repo_root/Core/orydrive" && CGO_ENABLED=0 GOOS=linux GOARCH="$GOARCH" GOARM="$GOARM" "$go" build -trimpath -buildvcs=false -ldflags "-s -w -buildid=" -o "$OUT_DIR/liborydrive.so" ./cmd/oryvexdt)
+  fi
+  if [ -d "$repo_root/Core/nimbex" ]; then
+    (cd "$repo_root/Core/nimbex" && CGO_ENABLED=0 GOOS=linux GOARCH="$GOARCH" GOARM="$GOARM" "$go" build -trimpath -buildvcs=false -ldflags "-s -w -buildid=" -o "$OUT_DIR/libnimbex.so" ./cmd/nimbex)
+  fi
 done
-ls -l "$jni"/*/lib{oryvex_pt,oryvex_direct}.so
+ls -l "$jni"/*/lib{oryvex_pt,oryvex_direct,orydrive,nimbex}.so
