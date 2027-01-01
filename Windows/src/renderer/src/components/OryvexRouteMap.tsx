@@ -161,7 +161,7 @@ export const OryvexRouteMap = memo(function OryvexRouteMap({ connected, connecti
   return (
     <div
       className={cn(
-        'relative w-full overflow-hidden rounded-2xl border border-[#1E293B] bg-[#080D18]',
+        'relative w-full overflow-hidden rounded-2xl border border-[#1F1F26] bg-[#080D18]',
         'aspect-[2.5/1] min-h-[176px] max-h-[250px]',
         className
       )}
@@ -187,7 +187,7 @@ export const OryvexRouteMap = memo(function OryvexRouteMap({ connected, connecti
             y1={(H * i) / 5}
             x2={W}
             y2={(H * i) / 5}
-            stroke="#1E293B"
+            stroke="#1F1F26"
             strokeOpacity={0.42}
             strokeWidth={0.9}
             strokeDasharray="3 7"
@@ -200,7 +200,7 @@ export const OryvexRouteMap = memo(function OryvexRouteMap({ connected, connecti
             y1={0}
             x2={(W * i) / 8}
             y2={H}
-            stroke="#1E293B"
+            stroke="#1F1F26"
             strokeOpacity={0.42}
             strokeWidth={0.9}
             strokeDasharray="3 7"
@@ -231,7 +231,7 @@ export const OryvexRouteMap = memo(function OryvexRouteMap({ connected, connecti
             <circle cx={relay[0]} cy={relay[1]} r={2.2} fill="#ffffff" />
             {relayCode && (
               <g>
-                <rect x={relay[0] - 18} y={relay[1] - 25} width={36} height={17} rx={6} fill="#0B1120" fillOpacity={0.92} stroke="var(--primary)" strokeWidth={1} />
+                <rect x={relay[0] - 18} y={relay[1] - 25} width={36} height={17} rx={6} fill="#050507" fillOpacity={0.92} stroke="var(--primary)" strokeWidth={1} />
                 <text x={relay[0]} y={relay[1] - 13.5} textAnchor="middle" fill="#E2E8F0" fontSize={9.5} fontWeight={700}>
                   {relayCode}
                 </text>
@@ -276,7 +276,7 @@ export const OryvexRouteMap = memo(function OryvexRouteMap({ connected, connecti
             width={originTagW}
             height={19}
             rx={6.5}
-            fill="#0B1120"
+            fill="#050507"
             fillOpacity={0.9}
             stroke="#2B3D5B"
             strokeWidth={1}
@@ -326,7 +326,7 @@ export const OryvexRouteMap = memo(function OryvexRouteMap({ connected, connecti
       <div className="pointer-events-none absolute inset-x-3 top-2.5 flex items-center justify-between gap-2">
         <span
           className={cn(
-            'inline-flex items-center gap-1.5 rounded-full border bg-[#0B0F17]/88 px-2.5 py-1 text-[11px] font-semibold',
+            'inline-flex items-center gap-1.5 rounded-full border bg-[#000000]/88 px-2.5 py-1 text-[11px] font-semibold',
             connected ? 'border-[#10B981]/45 text-[#34D399]' : connecting ? 'border-primary/45 text-brand' : 'border-[#243247] text-muted-foreground'
           )}
         >
@@ -334,7 +334,7 @@ export const OryvexRouteMap = memo(function OryvexRouteMap({ connected, connecti
           {statusLabel}
         </span>
         {(connected || connecting) && (
-          <span className="inline-flex items-center rounded-full border border-[#243247] bg-[#0B0F17]/88 px-2.5 py-1 text-[11px] text-slate-300">
+          <span className="inline-flex items-center rounded-full border border-[#243247] bg-[#000000]/88 px-2.5 py-1 text-[11px] text-slate-300">
             {modeLabel}
           </span>
         )}
@@ -342,7 +342,7 @@ export const OryvexRouteMap = memo(function OryvexRouteMap({ connected, connecti
 
       {/* Bottom exit telemetry HUD */}
       {connected && exitCode && (
-        <div className="pointer-events-none absolute start-3 bottom-2.5 inline-flex items-center gap-2 rounded-xl border border-[#10B981]/40 bg-[#0B0F17]/92 px-2.5 py-1.5 text-xs">
+        <div className="pointer-events-none absolute start-3 bottom-2.5 inline-flex items-center gap-2 rounded-xl border border-[#10B981]/40 bg-[#000000]/92 px-2.5 py-1.5 text-xs">
           <Flag code={exitCode} className="h-3.5 w-5 rounded-[2px]" />
           <span className="font-semibold text-slate-100">
             {countryName(exitCode)}

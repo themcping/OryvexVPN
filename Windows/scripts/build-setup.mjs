@@ -53,7 +53,7 @@ const rcedit = readdirSync(join(cache, 'winCodeSign'), { withFileTypes: true })
   .map((e) => join(cache, 'winCodeSign', e.name, 'rcedit-x64.exe'))
   .find((p) => existsSync(p))
 if (!rcedit) throw new Error('rcedit-x64.exe not found in the electron-builder cache; run electron-builder once')
-const icon = existsSync(join(dist, '.icon-ico', 'icon.ico')) ? join(dist, '.icon-ico', 'icon.ico') : join(root, 'build', 'icon.ico')
+const icon = existsSync(join(root, '..', 'Assets', 'icons', 'windows', 'app_icon.ico')) ? join(root, '..', 'Assets', 'icons', 'windows', 'app_icon.ico') : existsSync(join(dist, '.icon-ico', 'icon.ico')) ? join(dist, '.icon-ico', 'icon.ico') : join(root, 'build', 'icon.ico')
 execFileSync(rcedit, [
   program,
   '--set-icon', icon,

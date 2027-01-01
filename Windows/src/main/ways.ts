@@ -1,5 +1,6 @@
 import { mirrorUrls } from './mirror'
 import { normalizeLocationCode } from '../shared/countries'
+import { buildTorWaves, mergeBridgePools, parseBridgeText, preScanBridges, SNOWFLAKE_AMP_FALLBACK, TorBridgeScoreStore, TorFragmentProxy } from './torEngine'
 // VeePN's and 1VPN's free locations, VPN Gate's volunteer servers, and Tor: networks that each end
 // as a local SOCKS5 port, for sing-box to use or for another tunnel to run inside or around (see openHop
 // in core.ts).
@@ -103,7 +104,7 @@ const FREE_READY_MS = 75_000
 const TOR_READY_MS = 150_000
 const TOR_INSIDE_MS = 90_000
 /** When each way into Tor starts, if none is known to work here: the straight one is the fastest and the most often blocked. */
-const TOR_STARTS: Record<TorWay, number> = { direct: 0, bridges: 2_000, snowflake: 10_000, meek: 25_000 }
+const TOR_STARTS: Record<TorWay, number> = { direct: 0, bridges: 0, snowflake: 6_000, meek: 18_000 }
 /** How long the way that worked last is tried alone. */
 const TOR_LAST_ALONE_MS = 12_000
 const TOR_BRIDGES_WANTED = 5
@@ -145,6 +146,12 @@ export function torrc(o: { port: number; data: string; geoip: string; country?: 
     `GeoIPFile ${torPath(o.geoip)}`,
     'ClientOnly 1',
     'AvoidDiskWrites 1',
+    'UseMicrodescriptors 1',
+    'ConfluxEnabled 1',
+    'CircuitBuildTimeout 15',
+    'LearnCircuitBuildTimeout 0',
+    'KeepalivePeriod 30',
+    'NumEntryGuards 2',
     `__OwningControllerProcess ${process.pid}`,
     'Log notice stdout',
     ...(o.country && /^[a-z]{2}$/i.test(o.country) ? [`ExitNodes {${o.country.toLowerCase()}}`, 'StrictNodes 1'] : []),
@@ -660,13 +667,26 @@ export class FreeWays {
 
   // ---------- Tor ----------
 
+  private torScoreStore?: TorBridgeScoreStore
+  private getTorScoreStore(): TorBridgeScoreStore {
+    this.torScoreStore ??= new TorBridgeScoreStore(join(this.torDir, 'bridge-scores.json'))
+    return this.torScoreStore
+  }
+
+  private buildSmartBridgePool(): { webtunnel: string[]; obfs4: string[]; snowflake: string[] } {
+    const own = parseBridgeText(this.ownBridges.join('\n'))
+    const fetched = parseBridgeText((this.torState().fetched ?? []).join('\n'))
+    const shipped = parseBridgeText([...this.shipped('obfs4'), ...this.shipped('snowflake')].join('\n'))
+    return mergeBridgePools(own, fetched, shipped)
+  }
+
   async openTor(country: string | undefined, o: OpenOptions): Promise<Opened> {
     if (!this.installed('tor')) throw new Error('Tor (tor.exe) is missing; reinstall OryvexVPN')
     country = normalizeLocationCode('tor', country)
     if (o.through) return this.startTor('direct', country, o, TOR_INSIDE_MS)
     const last = this.torState().last
     if (!o.cancelled()) {
-      o.progress?.(last ? `Tor: trying ${last === 'direct' ? 'Direct' : last === 'bridges' ? 'WebTunnel/obfs4 bridges' : last} first…` : 'Tor: auto-testing Direct, WebTunnel/obfs4 bridges & Snowflake…')
+      o.progress?.('Tor: pre-scanning & racing parallel bridge waves…')
     }
     let won = false
     const ended = () => won || o.cancelled()
@@ -674,12 +694,14 @@ export class FreeWays {
     let failed = 0
     const ways = Object.keys(TOR_STARTS) as TorWay[]
     const tries = ways.map(async (way) => {
-      const begin = Date.now() + (last === undefined ? TOR_STARTS[way] : way === last ? 0 : TOR_LAST_ALONE_MS + TOR_STARTS[way])
+      const begin = Date.now() + (last === undefined ? TOR_STARTS[way] : way === last ? 0 : Math.min(4_000, TOR_LAST_ALONE_MS) + TOR_STARTS[way])
       // Doesn't wait once every way that has started is out.
-      while (Date.now() < begin && !ended() && failed === 0) await new Promise((r) => setTimeout(r, 200))
+      while (Date.now() < begin && !ended() && failed === 0) await new Promise((r) => setTimeout(r, 150))
       if (ended()) throw new Error('not needed')
       try {
-        const opened = await this.startTor(way, country, { ...o, cancelled: ended }, deadline - Date.now())
+        const opened = way === 'bridges'
+          ? await this.startTorBridgeWaves(country, { ...o, cancelled: ended }, deadline)
+          : await this.startTor(way, country, { ...o, cancelled: ended }, deadline - Date.now())
         if (won) {
           await opened.stop()
           throw new Error('not needed')
@@ -698,26 +720,86 @@ export class FreeWays {
     })
   }
 
-  private async startTor(way: TorWay, country: string | undefined, o: OpenOptions, timeoutMs: number): Promise<Opened> {
-    const bridges = way === 'direct' ? undefined : await this.linesFor(way, o.progress)
+  /**
+   * UAC-style multi-wave bridge racing:
+   * 1. Parallel reachability pre-scan of WebTunnel/obfs4 candidates (3.5s cap)
+   * 2. Per-network score ranking + 30-min cooldown via TorBridgeScoreStore
+   * 3. Sequential Waves 1..5 with mixed transports (WebTunnel + obfs4 + Snowflake AMP-cache)
+   * 4. Automatic TLS ClientHello fragmentation via TorFragmentProxy when WebTunnel is present
+   */
+  private async startTorBridgeWaves(country: string | undefined, o: OpenOptions, deadline: number): Promise<Opened> {
+    if (!this.ownBridges.length) await this.refreshBridges().catch(() => undefined)
+    const pool = this.buildSmartBridgePool()
+    const scoreStore = this.getTorScoreStore()
+    const netKey = 'default'
+    const scanTargets = [...pool.webtunnel, ...pool.obfs4]
+    if (scanTargets.length && !o.cancelled()) {
+      o.progress?.(`Tor: pre-scanning ${Math.min(24, scanTargets.length)} bridges in parallel…`)
+      const live = await preScanBridges(scanTargets, { maxProbe: 24, timeoutMs: 3_500, concurrency: 12, cancelled: o.cancelled })
+      if (live.length) {
+        this.log(`Tor: pre-scan found ${live.length}/${Math.min(24, scanTargets.length)} reachable bridge(s) (best ${live[0].ms}ms)`)
+        for (const item of live.slice(0, 8)) scoreStore.recordSuccess(netKey, item.line, item.ms)
+      }
+    }
+    const waves = buildTorWaves(pool, scoreStore, netKey).filter((w) => w.bridges.length > 0)
+    if (!waves.length) throw new Error('no bridge available')
+    let lastErr: unknown
+    for (let idx = 0; idx < waves.length; idx++) {
+      if (o.cancelled() || Date.now() >= deadline) break
+      const wave = waves[idx]
+      const remaining = deadline - Date.now()
+      const waveBudget = idx === waves.length - 1 ? remaining : Math.min(remaining, idx === 0 ? 28_000 : 32_000)
+      if (waveBudget < 8_000) break
+      this.log(`Tor: wave ${wave.waveNumber}/${waves.length} — racing ${wave.bridges.length} bridge(s) (WebTunnel=${wave.webtunnel.length}, obfs4=${wave.obfs4.length}, Snowflake=${wave.snowflake.length})`)
+      o.progress?.(`Tor: wave ${wave.waveNumber}/${waves.length} (${wave.bridges.length} bridges)…`)
+      const t0 = Date.now()
+      try {
+        const opened = await this.startTor('bridges', country, o, waveBudget, wave.bridges, wave.waveNumber)
+        const rtt = Math.max(50, Date.now() - t0)
+        for (const b of wave.bridges.slice(0, 4)) scoreStore.recordSuccess(netKey, b, rtt)
+        return opened
+      } catch (err) {
+        lastErr = err
+        if (!o.cancelled()) {
+          for (const b of wave.bridges.filter((x) => !x.startsWith('snowflake ')).slice(0, 4)) scoreStore.recordFailure(netKey, b)
+          this.log(`Tor: wave ${wave.waveNumber}/${waves.length} did not bootstrap (${err instanceof Error ? err.message : err})`, 'warn')
+        }
+      }
+    }
+    throw lastErr instanceof Error ? lastErr : new Error('no bridge wave bootstrapped')
+  }
+
+  private async startTor(way: TorWay, country: string | undefined, o: OpenOptions, timeoutMs: number, explicitBridges?: string[], waveNumber?: number): Promise<Opened> {
+    const bridges = explicitBridges ?? (way === 'direct' ? undefined : await this.linesFor(way, o.progress))
     if (o.cancelled()) throw new Error('Cancelled')
     if (bridges && !bridges.length) throw new Error('no bridge answered')
     const port = await freePort()
+    let fragProxy: TorFragmentProxy | undefined
+    let effectiveThrough = o.through
+    if (!effectiveThrough && way === 'bridges' && bridges?.some((b) => b.startsWith('webtunnel '))) {
+      try {
+        const fp = new TorFragmentProxy()
+        effectiveThrough = await fp.start()
+        fragProxy = fp
+      } catch {
+        fragProxy = undefined
+      }
+    }
     // One folder belongs to one running tor.
     const data = join(this.torDir, ...(o.apart ? [o.apart] : []), o.through ? `inside-${o.inside ?? 'tunnel'}` : way)
     mkdirSync(data, { recursive: true })
     const file = join(data, 'oryvex.torrc')
-    writeFileSync(file, torrc({ port, data, geoip: join(dirname(this.torExe!), 'geoip'), country, through: o.through, bridges }))
+    writeFileSync(file, torrc({ port, data, geoip: join(dirname(this.torExe!), 'geoip'), country, through: effectiveThrough, bridges }))
     const name = way === 'direct' ? (o.through ? 'inside the tunnel' : 'straight') : way === 'bridges' ? `over ${bridges!.length} bridge(s)` : `over ${way}`
     const wayLabel = way === 'direct'
       ? (o.through ? `via ${o.inside ?? 'relay'}` : 'Direct')
       : way === 'bridges'
-        ? `WebTunnel/obfs4 (${bridges!.length})`
+        ? (waveNumber ? `Wave ${waveNumber}` : `Bridges (${bridges!.length})`)
         : way === 'snowflake'
           ? 'Snowflake'
           : 'Meek'
     this.log(`Tor: connecting ${name}${country ? `, leaving from ${country.toUpperCase()}` : ''}`)
-    if (!o.cancelled()) o.progress?.(`Tor (${wayLabel}): connecting…`)
+    if (!o.cancelled()) o.progress?.(`Tor (${wayLabel}): bootstrapping…`)
     let percent = 0
     let problem = ''
     const child = this.run(
@@ -741,11 +823,22 @@ export class FreeWays {
     )
     const deadline = Date.now() + timeoutMs
     while (Date.now() < deadline && !o.cancelled() && child.exitCode === null) {
-      if (percent === 100 && (await answers(port, 8_000, o.cancelled))) return { port, child, via: way === 'direct' ? undefined : way, stop: () => this.kill(child) }
+      if (percent === 100 && (await answers(port, 8_000, o.cancelled))) {
+        return {
+          port,
+          child,
+          via: way === 'direct' ? undefined : way,
+          stop: async () => {
+            await this.kill(child)
+            fragProxy?.stop()
+          }
+        }
+      }
       await new Promise((r) => setTimeout(r, 250))
     }
     const ended = child.exitCode !== null
     await this.kill(child)
+    fragProxy?.stop()
     if (o.cancelled()) throw new Error('Cancelled')
     throw new Error(ended ? `stopped${problem ? ` (${problem.slice(0, 160)})` : ''}` : `stuck at ${percent}%`)
   }

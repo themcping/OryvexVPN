@@ -113,7 +113,7 @@ export class EndpointCacheStore {
     if (!ep) return
     const all = this.readAll()
     const list = all[networkKey] || []
-    const existing = list.find((e) => e.endpoint === ep)
+    const existing = list.find((e) => e.endpoint === ep && e.lane.toLowerCase() === lane.toLowerCase())
     const now = Date.now()
     if (existing) {
       existing.lane = lane
@@ -135,17 +135,18 @@ export class EndpointCacheStore {
     this.writeAll(all)
   }
 
-  recordFailure(networkKey: string, endpoint: string): void {
+  recordFailure(networkKey: string, endpoint: string, lane?: string): void {
     const ep = endpoint.trim()
     if (!ep) return
     const all = this.readAll()
     const list = all[networkKey]
     if (!list) return
-    const existing = list.find((e) => e.endpoint === ep)
+    const matches = (e: CachedEndpoint) => e.endpoint === ep && (!lane || e.lane.toLowerCase() === lane.toLowerCase())
+    const existing = list.find(matches)
     if (!existing) return
     existing.failCount += 1
     if (existing.failCount >= 3) {
-      all[networkKey] = list.filter((e) => e.endpoint !== ep)
+      all[networkKey] = list.filter((e) => !matches(e))
     }
     this.writeAll(all)
   }

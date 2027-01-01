@@ -557,7 +557,10 @@ fun SettingsPage(model: AppModel, onOpenApps: () -> Unit) {
                         Row(
                             Modifier.fillMaxWidth().heightIn(min = 56.dp).clip(ItemShape).clickable {
                                 sheet = null
-                                AppCompatDelegate.setApplicationLocales(if (tag.isEmpty()) LocaleListCompat.getEmptyLocaleList() else LocaleListCompat.forLanguageTags(tag))
+                                if (tag != chosenLanguage) {
+                                    OryvexPrefs.targetLanguageTag = tag
+                                    OryvexPrefs.switchingLanguage = true
+                                }
                             },
                             verticalAlignment = Alignment.CenterVertically,
                         ) {

@@ -39,6 +39,9 @@ import com.muvixo.oryvexvpn.PersianDigits
 import com.muvixo.oryvexvpn.R
 
 object OryvexPrefs {
+    var switchingLanguage by mutableStateOf(false)
+    var targetLanguageTag by mutableStateOf("")
+
     private const val PREF = "oryvex_advanced_prefs"
     private const val NS = com.muvixo.oryvexvpn.OryvexDatabase.NS_ADVANCED
 
@@ -628,7 +631,7 @@ fun AdvancedSettingsSheet(onDismiss: () -> Unit) {
                             Surface(
                                 onClick = { directStrategy = id; store.directStrategy = id },
                                 shape = RoundedCornerShape(8.dp),
-                                color = if (active) Color(0xFF2563EB) else Color(0xFF1E293B),
+                                color = if (active) Color(0xFF2563EB) else Color(0xFF1F1F26),
                                 modifier = Modifier.weight(1f),
                             ) {
                                 Text(

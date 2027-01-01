@@ -76,7 +76,7 @@ function AlertDescription({ className, ...props }: React.ComponentProps<'div'>) 
 }
 
 /**
- * OryvexVPN Pill SweetAlert Toaster: flat Slate-Dark pill (#131B2E) with clean border (#1E293B),
+ * OryvexVPN Pill SweetAlert Toaster: flat Slate-Dark pill (#131B2E) with clean border (#1F1F26),
  * circular status icons, and smooth slide/fade IN & OUT animations.
  */
 function Toaster(props: React.ComponentProps<typeof Sonner>) {
@@ -99,7 +99,7 @@ function Toaster(props: React.ComponentProps<typeof Sonner>) {
         unstyled: true,
         classNames: {
           toast:
-            'group/toast bg-[#111827]/95 text-foreground flex w-auto min-w-[220px] max-w-[380px] items-center gap-3 rounded-[15px] border border-[#1E293B] px-3.5 py-2.5',
+            'group/toast bg-[#0A0A0D]/95 text-foreground flex w-auto min-w-[220px] max-w-[380px] items-center gap-3 rounded-[15px] border border-[#1F1F26] px-3.5 py-2.5',
           success: '!border-[#22C55E]/35',
           error: '!border-[#EF4444]/40',
           warning: '!border-[#F59E0B]/35',
@@ -108,8 +108,8 @@ function Toaster(props: React.ComponentProps<typeof Sonner>) {
           content: 'min-w-0 flex-1 gap-0.5',
           title: 'text-[13px] font-semibold leading-snug line-clamp-3 break-words',
           description: 'text-muted-foreground text-xs leading-relaxed break-words',
-          actionButton: 'bg-[#1E293B] hover:bg-[#334155] text-foreground ms-auto shrink-0 cursor-pointer rounded-xl px-3 py-1.5 text-xs font-semibold transition-colors',
-          closeButton: '!bg-[#111827] !border-[#1E293B] !text-muted-foreground hover:!text-foreground'
+          actionButton: 'bg-[#1F1F26] hover:bg-[#2A2A34] text-foreground ms-auto shrink-0 cursor-pointer rounded-xl px-3 py-1.5 text-xs font-semibold transition-colors',
+          closeButton: '!bg-[#0A0A0D] !border-[#1F1F26] !text-muted-foreground hover:!text-foreground'
         }
       }}
       {...props}

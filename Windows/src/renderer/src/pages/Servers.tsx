@@ -3,7 +3,7 @@ import { createContext, useContext, useEffect, useRef, useState, type ReactNode 
 import { Check, ChevronDown, ChevronRight, ClipboardPaste, Copy, Ellipsis, FileText, Globe, Info, Link2, LoaderCircle, Monitor, Plus, RefreshCw, Repeat, Route, Shuffle, Sparkles, Trash2, TriangleAlert, Unplug, X, Zap } from 'lucide-react'
 import { AUTO_SERVER, type AppState, type CoreStatus, type FirefoxInfo, type ImportResult, type ServerProfile, type Subscription } from '../../../shared/types'
 import { byPublicScore } from '../../../shared/publicscore'
-import { resolveServerCountry } from '../../../shared/countries'
+import { cleanServerDisplayName, resolveServerCountry } from '../../../shared/countries'
 import { api, type PageProps } from '../App'
 import { ago, bytes, errorMessage } from '../format'
 import { cn } from '@/lib/utils'
@@ -446,7 +446,7 @@ export function ServerRow({ server: s, servers, through, selected, pinging, run 
         {selected && <Check className="size-3" strokeWidth={3.5} />}
       </span>
       <div className="min-w-0 flex-1">
-        <div className="truncate text-sm font-medium">{s.name}</div>
+        <div className="truncate text-sm font-medium">{cleanServerDisplayName(s.name)}</div>
         <div className="text-muted-foreground truncate font-mono text-xs">
           {s.server}:{s.port}
         </div>

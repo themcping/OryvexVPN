@@ -6,6 +6,7 @@ import { api, connectionSummary, type PageProps } from '../App'
 import { ago, bytes, duration, speed } from '../format'
 import { cn } from '@/lib/utils'
 import { cleanDisplayServers } from '@/lib/serverFilter'
+import { cleanServerDisplayName, resolveServerCountry } from '../../../shared/countries'
 import { t } from '@/i18n'
 import { ConnectButton } from '@/components/ConnectButton'
 import { ConnectionProcessCard } from '@/components/ConnectionProcessCard'
@@ -185,7 +186,7 @@ export function Home({ state, status, stats, run, go }: PageProps) {
         {/* Connection hero, no box: the big power button with the status and key numbers under it
             on the left, the controls on the right. Columns follow the space the page really has (a
             container query), not the window size, and stack when it gets narrow. */}
-        <section className="@container rounded-2xl border border-[#1E293B] bg-[#111827] p-5">
+        <section className="@container rounded-2xl border border-[#1F1F26] bg-[#0A0A0D] p-5">
           <div className="grid items-center gap-x-6 gap-y-6 @min-[640px]:grid-cols-2">
             <div className="flex min-w-0 flex-col items-center gap-4 text-center">
               <ConnectButton
@@ -456,7 +457,7 @@ function ConnectionPanel({ state, status, run }: { state: AppState; status: Core
   const on = status.state === 'running'
   const perApp = settings.mode === 'per-app'
   return (
-    <div className="relative overflow-hidden rounded-2xl border border-border/90 bg-gradient-to-b from-[#121A2D] to-[#0D1322] p-5 text-start">
+    <div className="relative overflow-hidden rounded-2xl border border-border/90 bg-gradient-to-b from-[#0E0E13] to-[#0D1322] p-5 text-start">
       <div className="pointer-events-none absolute inset-x-0 top-0 h-px bg-gradient-to-r from-transparent via-primary/60 to-transparent" />
       <div className="mb-5 flex items-center justify-between gap-4">
         <div className="flex items-center gap-2.5">
@@ -792,9 +793,9 @@ function ServerPicker({
   const setUp = (s: ServerProfile) => isOwnKind(s.protocol) && { id: s.id, icon: <WayIcon kind={s.protocol} />, color: COLOR[s.protocol], name: t(WAY_NAMES[s.protocol]), note: t('Set up by you'), end: undefined }
   const own = (s: ServerProfile) => setUp(s) || ({
     id: s.id,
-    icon: isWarp(s) ? <WayIcon kind="warp" /> : s.way ? <SlidersHorizontal className="text-brand size-5" /> : (s.publicConfig?.exit || s.country) ? <RoundFlag code={s.publicConfig?.exit ?? s.country} className="size-6" /> : <WayIcon kind="server" />,
+    icon: isWarp(s) ? <WayIcon kind="warp" /> : s.way ? <SlidersHorizontal className="text-brand size-5" /> : (() => { const cc = s.publicConfig?.exit || s.country || resolveServerCountry(s.name, s.server, s.link); return cc ? <RoundFlag code={cc} className="size-6" /> : <WayIcon kind="server" /> })(),
     color: isWarp(s) ? COLOR.warp : undefined,
-    name: s.way ? <HopsLabel hops={s.way.hops} servers={servers} /> : s.name,
+    name: s.way ? <HopsLabel hops={s.way.hops} servers={servers} /> : cleanServerDisplayName(s.name),
     note: s.way ? t('Advanced connection') : isWarp(s) ? t('Saved WARP config') : `${s.protocol.toUpperCase()}${s.engine === 'xray' ? ' · Xray' : ''}`,
     end: !isFree(s) && <LatencyPill ms={s.latency} pinging={pinging?.includes(s.id)} className="shrink-0" />
   })

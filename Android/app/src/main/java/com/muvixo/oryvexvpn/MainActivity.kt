@@ -13,6 +13,14 @@ import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.appcompat.app.AppCompatActivity
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.material3.Surface
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.animation.scaleOut
+import androidx.compose.animation.scaleIn
+import androidx.core.os.LocaleListCompat
+import androidx.appcompat.app.AppCompatDelegate
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
@@ -269,7 +277,7 @@ private fun OryvexApp(model: AppModel, page: Screen, onPage: (Screen) -> Unit, o
         contentWindowInsets = WindowInsets(0, 0, 0, 0),
         snackbarHost = {
             SnackbarHost(snackbar) { data ->
-                Snackbar(data, containerColor = Color(0xFF131B2E), contentColor = Color(0xFFF8FAFC), actionColor = Oryvex.brand, dismissActionContentColor = Oryvex.mutedForeground, shape = CircleShape)
+                Snackbar(data, containerColor = Color(0xFF0E0E13), contentColor = Color(0xFFF8FAFC), actionColor = Oryvex.brand, dismissActionContentColor = Oryvex.mutedForeground, shape = CircleShape)
             }
         },
         bottomBar = { OryvexBottomBar(page, onPage) },
@@ -315,6 +323,7 @@ private fun OryvexApp(model: AppModel, page: Screen, onPage: (Screen) -> Unit, o
                 }
             }
             OryvexToastHost(Modifier.align(Alignment.TopCenter))
+            LanguageSwitchOverlay()
         }
     }
 
@@ -371,10 +380,10 @@ private fun OryvexBottomBar(page: Screen, onPage: (Screen) -> Unit) {
     Column(
         modifier = Modifier
             .fillMaxWidth()
-            .background(Color(0xFF0B1120))
+            .background(Color(0xFF050507))
             .navigationBarsPadding(),
     ) {
-        Box(Modifier.fillMaxWidth().height(1.dp).background(Color(0xFF1E293B)))
+        Box(Modifier.fillMaxWidth().height(1.dp).background(Color(0xFF1F1F26)))
         Row(
             modifier = Modifier
                 .fillMaxWidth()
@@ -436,6 +445,86 @@ private fun OryvexBottomBar(page: Screen, onPage: (Screen) -> Unit) {
                         ),
                         color = labelColor,
                         maxLines = 1,
+                        softWrap = false,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun LanguageSwitchOverlay() {
+    val active = OryvexPrefs.switchingLanguage
+    val targetTag = OryvexPrefs.targetLanguageTag
+
+    LaunchedEffect(active, targetTag) {
+        if (!active) return@LaunchedEffect
+        delay(360)
+        val locales = if (targetTag.isEmpty()) LocaleListCompat.getEmptyLocaleList() else LocaleListCompat.forLanguageTags(targetTag)
+        AppCompatDelegate.setApplicationLocales(locales)
+        delay(220)
+        OryvexPrefs.switchingLanguage = false
+    }
+
+    val (title, subtitle) = when {
+        targetTag.startsWith("fa") -> "در حال تغییر زبان برنامه…" to "لطفاً چند لحظه صبر کنید…"
+        targetTag.startsWith("ru") -> "Смена языка приложения…" to "Пожалуйста, подождите…"
+        targetTag.startsWith("zh") -> "正在切换应用语言…" to "请稍候…"
+        targetTag.startsWith("en") -> "Changing app language…" to "Please wait a moment…"
+        else -> stringResource(R.string.changing_language) to stringResource(R.string.changing_language_hint)
+    }
+
+    AnimatedVisibility(
+        visible = active,
+        enter = fadeIn(tween(200, easing = FastOutSlowInEasing)) + scaleIn(tween(220, easing = FastOutSlowInEasing), initialScale = 0.94f),
+        exit = fadeOut(tween(180, easing = FastOutLinearInEasing)) + scaleOut(tween(180, easing = FastOutLinearInEasing), targetScale = 0.95f),
+    ) {
+        Box(
+            modifier = Modifier
+                .fillMaxSize()
+                .background(Color.Black.copy(alpha = 0.84f))
+                .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null) {},
+            contentAlignment = Alignment.Center,
+        ) {
+            Surface(
+                shape = RoundedCornerShape(22.dp),
+                color = Oryvex.card,
+                border = androidx.compose.foundation.BorderStroke(1.dp, Oryvex.border),
+                modifier = Modifier.padding(horizontal = 32.dp),
+            ) {
+                Column(
+                    modifier = Modifier.padding(horizontal = 28.dp, vertical = 24.dp),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.spacedBy(12.dp),
+                ) {
+                    Box(
+                        modifier = Modifier
+                            .size(56.dp)
+                            .clip(RoundedCornerShape(16.dp))
+                            .background(Oryvex.primary.copy(alpha = 0.14f))
+                            .border(1.dp, Oryvex.primary.copy(alpha = 0.4f), RoundedCornerShape(16.dp)),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        CircularProgressIndicator(
+                            modifier = Modifier.size(34.dp),
+                            strokeWidth = 2.6.dp,
+                            color = Oryvex.brand,
+                            trackColor = Oryvex.border,
+                        )
+                    }
+                    Text(
+                        text = title,
+                        style = MaterialTheme.typography.titleMedium.copy(fontFamily = Vazirmatn, fontWeight = FontWeight.SemiBold),
+                        color = Oryvex.foreground,
+                        textAlign = TextAlign.Center,
+                    )
+                    Text(
+                        text = subtitle,
+                        style = MaterialTheme.typography.bodySmall.copy(fontFamily = Vazirmatn),
+                        color = Oryvex.mutedForeground,
+                        textAlign = TextAlign.Center,
                     )
                 }
             }

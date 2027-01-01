@@ -4,7 +4,7 @@
 // control API (core/doc/DASHBOARD.md), and points sing-box at the SOCKS5 port it opens. The user signs in with their own Mozilla account; Arman keeps
 // the account in OryvexVPN's own folder for it. Not made, owned, sponsored or endorsed by Mozilla.
 import { spawn, type ChildProcess } from 'node:child_process'
-import { existsSync, mkdirSync, readdirSync, readFileSync, statSync, unlinkSync, writeFileSync } from 'node:fs'
+import { existsSync, mkdirSync, readdirSync, readFileSync, unlinkSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import type { FirefoxAccount, FirefoxInfo, FirefoxLocation, FirefoxSignIn, ServerProfile } from '../shared/types'
 
@@ -131,7 +131,6 @@ export class FirefoxVpn {
     } catch {
       // ignore cleanup errors
     }
-    const before = existsSync(tokenFile) ? statSync(tokenFile).mtimeMs : 0
     this.token = ''
     this.attachedExternal = false
     // "-app": the core lives as long as its stdin stays open, so it ends with OryvexVPN.
@@ -190,21 +189,26 @@ export class FirefoxVpn {
         await new Promise((r) => setTimeout(r, 450))
         continue
       }
-      if (existsSync(tokenFile) && statSync(tokenFile).mtimeMs > before) {
-        this.token = readFileSync(tokenFile, 'utf8').trim()
-        try {
-          const config = JSON.parse(readFileSync(join(this.dataDir, 'config.json'), 'utf8')) as { dashboard?: { listen?: string } }
-          this.panelPort = portOf(config.dashboard?.listen, 10820)
-        } catch {
-          this.panelPort = 10820
-        }
-        if (await this.call('GET', '/api/status').then(() => true, () => false)) {
-          await this.clearStaleRelay()
-          return
+      if (existsSync(tokenFile)) {
+        const candidate = readFileSync(tokenFile, 'utf8').trim()
+        if (candidate) {
+          this.token = candidate
+          try {
+            const config = JSON.parse(readFileSync(join(this.dataDir, 'config.json'), 'utf8')) as { dashboard?: { listen?: string } }
+            this.panelPort = portOf(config.dashboard?.listen, 10820)
+          } catch {
+            this.panelPort = 10820
+          }
+          if (await this.call('GET', '/api/status', undefined, 2_000).then(() => true, () => false)) {
+            await this.clearStaleRelay()
+            return
+          }
         }
       }
       await new Promise((r) => setTimeout(r, 300))
     }
+    try { child.kill() } catch {}
+    if (this.child === child) this.child = undefined
     throw new Error('The Firefox VPN core did not answer in time')
   }
 

@@ -12,6 +12,7 @@ import { countryName, LatencyPill, RoundFlag } from '@/components/common'
 import { directLabel, ExitNote, hasPlaces, HopPlace, hopName, HopsLabel, InPanel, Path, WayIcon, WayPanel, WayTile, type OpenWay, type PathState, type PathStop } from '@/components/Ways'
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from '@/components/ui/misc'
 import { cleanDisplayServers } from '@/lib/serverFilter'
+import { cleanServerDisplayName, resolveServerCountry } from '../../../shared/countries'
 
 /** A choice under a picture: a soft button, as wide as its neighbours. */
 export const quiet = 'h-9 w-full min-w-0 gap-1.5 rounded-lg border-transparent bg-muted/60 ps-3 pe-2.5 font-medium hover:bg-muted @max-[34rem]:gap-0.5 @max-[34rem]:ps-2 @max-[34rem]:pe-1 @max-[34rem]:text-xs'
@@ -157,7 +158,7 @@ function PartSelect(props: {
           <div
             ref={menuRef}
             style={{ top: pos.top, left: pos.left, width: pos.width, maxHeight: pos.maxHeight }}
-            className="animate-oryvex-popover-in fixed z-[80] flex flex-col overflow-hidden rounded-xl border border-border/90 bg-[#0E1629]/98 text-foreground"
+            className="animate-oryvex-popover-in fixed z-[80] flex flex-col overflow-hidden rounded-xl border border-border/90 bg-[#0D0D12]/98 text-foreground"
           >
             <div className="flex items-center gap-2 border-b border-border/60 bg-[#0A101E]/90 px-2.5 py-2">
               <Search className="text-muted-foreground size-3.5 shrink-0" />
@@ -240,9 +241,12 @@ function PartSelect(props: {
                         >
                           <span className="flex min-w-0 flex-1 items-center gap-2">
                             <span className="grid w-4 shrink-0 place-items-center">
-                              <WayIcon kind="server" small />
+                              {(() => {
+                                const cc = s.country || resolveServerCountry(s.name, s.server, s.link, s.publicConfig?.exit)
+                                return cc ? <RoundFlag code={cc} className="size-4" /> : <WayIcon kind="server" small />
+                              })()}
                             </span>
-                            <span className="truncate">{s.name}</span>
+                            <span className="truncate">{cleanServerDisplayName(s.name)}</span>
                           </span>
                           <span className="flex shrink-0 items-center gap-1.5">
                             <span className="rounded bg-muted/70 px-1.5 py-0.5 font-mono text-[9.5px] text-muted-foreground uppercase">{s.protocol}</span>
@@ -277,9 +281,12 @@ function PartSelect(props: {
                         >
                           <span className="flex min-w-0 flex-1 items-center gap-2">
                             <span className="grid w-4 shrink-0 place-items-center">
-                              {s.publicConfig?.exit ? <RoundFlag code={s.publicConfig.exit} className="size-4" /> : <WayIcon kind="server" small />}
+                              {(() => {
+                                const cc = s.publicConfig?.exit || s.country || resolveServerCountry(s.name, s.server, s.link)
+                                return cc ? <RoundFlag code={cc} className="size-4" /> : <WayIcon kind="server" small />
+                              })()}
                             </span>
-                            <span className="truncate">{s.name}</span>
+                            <span className="truncate">{cleanServerDisplayName(s.name)}</span>
                           </span>
                           <span className="flex shrink-0 items-center gap-1.5">
                             {typeof s.latency === 'number' && s.latency > 0 && <LatencyPill ms={s.latency} className="text-[10px]" />}

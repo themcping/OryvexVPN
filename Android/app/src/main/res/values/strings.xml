@@ -770,13 +770,21 @@
     <string name="remote_share_ip_port">IP:Port</string>
 
     <!-- Live Connection Process Card -->
-    <string name="process_title_direct">OryvexVPN Direct (WARP + Aether)</string>
-    <string name="process_title_tor">Smart Tor Engine</string>
-    <string name="process_cache_lookup">Endpoint cache lookup</string>
-    <string name="process_fast_scan">Fast parallel scan &amp; lane race</string>
-    <string name="process_aether_handshake">Aether transport handshake</string>
-    <string name="process_verify_exit">Real connectivity &amp; exit verification</string>
-    <string name="process_tor_lanes">Parallel Tor lanes (Bridges · Snowflake · oryvex-pt · Direct)</string>
-    <string name="process_tor_bootstrap">Bridge handshake &amp; directory bootstrap</string>
-    <string name="process_tor_circuit">Circuit readiness &amp; traffic verification</string>
+    <string name="process_title_direct">Connection progress</string>
+    <string name="process_title_tor">Connection progress</string>
+    <string name="process_cache_lookup">Checking saved endpoints</string>
+    <string name="process_fast_scan">Parallel endpoint scan &amp; race</string>
+    <string name="process_aether_handshake">Establishing encrypted tunnel</string>
+    <string name="process_verify_exit">Verifying connection &amp; exit</string>
+    <string name="process_tor_prescan">Pre-scanning &amp; ranking bridges</string>
+    <string name="process_tor_lanes">Testing parallel bridge waves</string>
+    <string name="process_tor_bootstrap">Bootstrapping directory &amp; circuits</string>
+    <string name="process_tor_circuit">Verifying connection &amp; exit</string>
+    <string name="changing_language">Changing app language…</string>
+    <string name="changing_language_hint">Please wait a moment…</string>
+    <string name="process_title_generic">Connection progress</string>
+    <string name="process_step_init">Initializing connection</string>
+    <string name="process_step_route">Preparing route &amp; relay</string>
+    <string name="process_step_tunnel">Establishing encrypted tunnel</string>
+    <string name="process_step_verify">Verifying connection &amp; exit</string>
 </resources>

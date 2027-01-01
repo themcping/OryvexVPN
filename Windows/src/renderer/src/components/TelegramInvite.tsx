@@ -46,7 +46,7 @@ export function TelegramInvite() {
           <DialogTitle>{t('Follow OryvexVPN on Telegram')}</DialogTitle>
           <DialogDescription>{t('News, new versions, and new ways through the filtering reach the channel first.')}</DialogDescription>
         </DialogHeader>
-        <div dir="ltr" className="rounded-xl border border-[#1E293B] bg-[#0B0F17] py-2 text-center font-mono text-xs text-slate-300">
+        <div dir="ltr" className="rounded-xl border border-[#1F1F26] bg-[#000000] py-2 text-center font-mono text-xs text-slate-300">
           @oryvexprojects · t.me/oryvexprojects
         </div>
         <DialogFooter className="sm:justify-center">

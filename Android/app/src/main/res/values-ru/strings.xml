@@ -767,13 +767,21 @@
     <string name="remote_share_ip_port">IP:Порт</string>
 
     <!-- Live Connection Process Card -->
-    <string name="process_title_direct">OryvexVPN Direct (WARP + Aether)</string>
-    <string name="process_title_tor">Умный движок Tor</string>
-    <string name="process_cache_lookup">Проверка кэша узлов</string>
-    <string name="process_fast_scan">Быстрое параллельное сканирование и выбор маршрута</string>
-    <string name="process_aether_handshake">Рукопожатие транспорта Aether</string>
-    <string name="process_verify_exit">Проверка реального подключения и выхода</string>
-    <string name="process_tor_lanes">Параллельные линии Tor (Мосты · Snowflake · oryvex-pt · Прямой)</string>
-    <string name="process_tor_bootstrap">Рукопожатие моста и загрузка каталога</string>
-    <string name="process_tor_circuit">Готовность цепочки и проверка трафика</string>
+    <string name="process_title_direct">Ход подключения</string>
+    <string name="process_title_tor">Ход подключения</string>
+    <string name="process_cache_lookup">Проверка сохранённых узлов</string>
+    <string name="process_fast_scan">Параллельное сканирование и выбор маршрута</string>
+    <string name="process_aether_handshake">Установка зашифрованного туннеля</string>
+    <string name="process_verify_exit">Проверка подключения и выхода</string>
+    <string name="process_tor_prescan">Предварительное сканирование и рейтинг мостов</string>
+    <string name="process_tor_lanes">Параллельный тест волн мостов</string>
+    <string name="process_tor_bootstrap">Загрузка каталога и построение цепочек</string>
+    <string name="process_tor_circuit">Проверка подключения и выхода</string>
+    <string name="changing_language">Смена языка приложения…</string>
+    <string name="changing_language_hint">Пожалуйста, подождите…</string>
+    <string name="process_title_generic">Ход подключения</string>
+    <string name="process_step_init">Инициализация подключения</string>
+    <string name="process_step_route">Подготовка маршрута и ретранслятора</string>
+    <string name="process_step_tunnel">Установка зашифрованного туннеля</string>
+    <string name="process_step_verify">Проверка подключения и выхода</string>
 </resources>

@@ -255,7 +255,7 @@ export function SweetAlert({ alert = null, onDismiss, onClose, onAction }: Props
       onClick={() => runExit(dismiss)}
     >
       <div
-        className={`relative w-full max-w-[392px] overflow-hidden rounded-[22px] border bg-[#111827] ${palette.border} ${
+        className={`relative w-full max-w-[392px] overflow-hidden rounded-[22px] border bg-[#0A0A0D] ${palette.border} ${
           closing ? 'oryvex-sweet-exit' : 'oryvex-sweet-enter'
         }`}
         onClick={(e) => e.stopPropagation()}
@@ -265,7 +265,7 @@ export function SweetAlert({ alert = null, onDismiss, onClose, onAction }: Props
         <button
           type="button"
           onClick={() => runExit(dismiss)}
-          className="absolute top-3.5 end-3.5 flex size-7 cursor-pointer items-center justify-center rounded-full border border-[#1E293B] bg-[#162033]/85 text-slate-400 transition-colors hover:bg-[#1E293B] hover:text-white"
+          className="absolute top-3.5 end-3.5 flex size-7 cursor-pointer items-center justify-center rounded-full border border-[#1F1F26] bg-[#121217]/85 text-slate-400 transition-colors hover:bg-[#1F1F26] hover:text-white"
           aria-label={t('Close')}
         >
           <X className="h-3.5 w-3.5" />
@@ -283,13 +283,13 @@ export function SweetAlert({ alert = null, onDismiss, onClose, onAction }: Props
           </p>
 
           {detailText && (
-            <div className="mt-4 w-full overflow-hidden rounded-xl border border-[#1E293B] bg-[#0B0F17]/95 text-start">
-              <div className="flex items-center justify-between border-b border-[#1E293B]/80 px-3 py-1.5">
+            <div className="mt-4 w-full overflow-hidden rounded-xl border border-[#1F1F26] bg-[#000000]/95 text-start">
+              <div className="flex items-center justify-between border-b border-[#1F1F26]/80 px-3 py-1.5">
                 <span className="text-[11px] font-medium text-slate-400">{t('Technical details')}</span>
                 <button
                   type="button"
                   onClick={copyDetail}
-                  className="inline-flex cursor-pointer items-center gap-1 rounded-md px-1.5 py-0.5 text-[11px] font-medium text-slate-300 transition-colors hover:bg-[#1E293B] hover:text-white"
+                  className="inline-flex cursor-pointer items-center gap-1 rounded-md px-1.5 py-0.5 text-[11px] font-medium text-slate-300 transition-colors hover:bg-[#1F1F26] hover:text-white"
                 >
                   {copied ? (
                     <>
@@ -333,7 +333,7 @@ export function SweetAlert({ alert = null, onDismiss, onClose, onAction }: Props
                     key={act.id}
                     type="button"
                     onClick={() => runExit(() => void onAction(act.id))}
-                    className="flex w-full cursor-pointer items-center justify-center gap-1.5 rounded-xl border border-[#1E293B] bg-[#162033] px-3 py-2.5 text-[12.5px] font-medium text-slate-200 transition-all hover:bg-[#1E293B] hover:text-white active:scale-[0.98]"
+                    className="flex w-full cursor-pointer items-center justify-center gap-1.5 rounded-xl border border-[#1F1F26] bg-[#121217] px-3 py-2.5 text-[12.5px] font-medium text-slate-200 transition-all hover:bg-[#1F1F26] hover:text-white active:scale-[0.98]"
                   >
                     <ActionIcon id={act.id} />
                     <span className="truncate">{t(act.label, shown.vars)}</span>
@@ -346,7 +346,7 @@ export function SweetAlert({ alert = null, onDismiss, onClose, onAction }: Props
               <button
                 type="button"
                 onClick={() => runExit(dismiss)}
-                className="mt-0.5 w-full cursor-pointer rounded-xl px-3.5 py-2 text-[12.5px] font-medium text-slate-400 transition-colors hover:bg-[#162033] hover:text-slate-200 active:scale-[0.98]"
+                className="mt-0.5 w-full cursor-pointer rounded-xl px-3.5 py-2 text-[12.5px] font-medium text-slate-400 transition-colors hover:bg-[#121217] hover:text-slate-200 active:scale-[0.98]"
               >
                 {t('Dismiss')}
               </button>

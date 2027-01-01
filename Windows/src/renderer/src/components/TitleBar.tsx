@@ -86,7 +86,7 @@ export function TitleBar({ status, healthOk, version, language = 'en', onLanguag
 
   return (
     <header
-      className="oryvex-titlebar flex h-11 shrink-0 items-center justify-between border-b border-[#1E293B] bg-[#080C14] px-3.5 select-none"
+      className="oryvex-titlebar flex h-11 shrink-0 items-center justify-between border-b border-[#1F1F26] bg-[#050507] px-3.5 select-none"
       style={{ WebkitAppRegion: 'drag' } as any}
     >
       <div className="flex min-w-0 items-center gap-2.5">
@@ -96,13 +96,13 @@ export function TitleBar({ status, healthOk, version, language = 'en', onLanguag
         </span>
         {version && (
           <span
-            className="rounded border border-[#1E293B] bg-[#162033] px-1.5 py-0.5 font-mono text-[10px] text-slate-300 whitespace-nowrap"
+            className="rounded border border-[#1F1F26] bg-[#121217] px-1.5 py-0.5 font-mono text-[10px] text-slate-300 whitespace-nowrap"
             dir={language === 'fa' ? 'rtl' : 'ltr'}
           >
             {language === 'fa' ? `نسخه ${toLocalizedDigits(version)}` : `v${version}`}
           </span>
         )}
-        <span className="hidden sm:inline-flex items-center gap-1.5 rounded-full border border-[#1E293B] bg-[#111827] px-2.5 py-0.5 text-[11px] font-medium text-slate-200 whitespace-nowrap">
+        <span className="hidden sm:inline-flex items-center gap-1.5 rounded-full border border-[#1F1F26] bg-[#0A0A0D] px-2.5 py-0.5 text-[11px] font-medium text-slate-200 whitespace-nowrap">
           <span className={`h-1.5 w-1.5 shrink-0 rounded-full ${dot}`} />
           <span>{statusLabel}</span>
         </span>
@@ -117,14 +117,14 @@ export function TitleBar({ status, healthOk, version, language = 'en', onLanguag
               aria-label={t('Switch language')}
               title={t('Switch language')}
               aria-expanded={langOpen}
-              className="flex h-7 cursor-pointer items-center gap-1.5 rounded-md border border-[#1E293B] bg-[#111827] px-2 text-[11px] font-medium text-slate-200 hover:border-primary/50 hover:bg-[#162033] hover:text-white transition-colors"
+              className="flex h-7 cursor-pointer items-center gap-1.5 rounded-md border border-[#1F1F26] bg-[#0A0A0D] px-2 text-[11px] font-medium text-slate-200 hover:border-primary/50 hover:bg-[#121217] hover:text-white transition-colors"
             >
               <Globe className="h-3.5 w-3.5 shrink-0 text-brand" />
               <span className={activeLang.fontClass}>{activeLang.label}</span>
               <ChevronDown className={`h-3 w-3 shrink-0 text-slate-400 transition-transform ${langOpen ? 'rotate-180' : ''}`} />
             </button>
             {langRendered && (
-              <div className={`${langClosing ? 'oryvex-popover-exit' : 'oryvex-popover-enter'} absolute end-0 top-8 z-50 min-w-[152px] rounded-xl border border-[#1E293B] bg-[#0E1629] p-1.5`}>
+              <div className={`${langClosing ? 'oryvex-popover-exit' : 'oryvex-popover-enter'} absolute end-0 top-8 z-50 min-w-[152px] rounded-xl border border-[#1F1F26] bg-[#0D0D12] p-1.5`}>
                 {LANG_OPTIONS.map((opt) => {
                   const selected = opt.code === language
                   return (
@@ -139,7 +139,7 @@ export function TitleBar({ status, healthOk, version, language = 'en', onLanguag
                       className={`flex w-full cursor-pointer items-center justify-between gap-2 rounded-lg px-2.5 py-1.5 text-start text-xs transition-colors ${
                         selected
                           ? 'bg-primary/20 font-semibold text-white'
-                          : 'text-slate-300 hover:bg-[#162033] hover:text-white'
+                          : 'text-slate-300 hover:bg-[#121217] hover:text-white'
                       }`}
                     >
                       <span dir={opt.dir} className={`${opt.fontClass} text-start`}>{opt.label}</span>
@@ -155,7 +155,7 @@ export function TitleBar({ status, healthOk, version, language = 'en', onLanguag
         <button
           type="button"
           onClick={() => void window.oryvex.winMinimize()}
-          className="flex h-7 w-8 cursor-pointer items-center justify-center rounded-md text-slate-400 hover:bg-[#162033] hover:text-slate-100 transition-colors"
+          className="flex h-7 w-8 cursor-pointer items-center justify-center rounded-md text-slate-400 hover:bg-[#121217] hover:text-slate-100 transition-colors"
           aria-label={t('Minimize')}
           title={t('Minimize')}
         >
@@ -164,7 +164,7 @@ export function TitleBar({ status, healthOk, version, language = 'en', onLanguag
         <button
           type="button"
           onClick={() => void toggleMax()}
-          className="flex h-7 w-8 cursor-pointer items-center justify-center rounded-md text-slate-400 hover:bg-[#162033] hover:text-slate-100 transition-colors"
+          className="flex h-7 w-8 cursor-pointer items-center justify-center rounded-md text-slate-400 hover:bg-[#121217] hover:text-slate-100 transition-colors"
           aria-label={maximized ? t('Restore') : t('Maximize')}
           title={maximized ? t('Restore') : t('Maximize')}
         >

@@ -349,3 +349,64 @@ export class TorFragmentProxy {
     })
   }
 }
+
+// ---------- Parallel Bridge Pre-Scanner (OryvexVPN WebTunnelHandshake.scan parity) ----------
+
+const BRIDGE_HOST_PORT_RE = /^(?:webtunnel|obfs4|meek_lite)\s+(?:\[([0-9a-fA-F:]+)\]|(\d{1,3}(?:\.\d{1,3}){3})):(\d{1,5})\b/
+
+export function parseBridgeHostPort(line: string): { host: string; port: number } | undefined {
+  const m = line.trim().match(BRIDGE_HOST_PORT_RE)
+  if (!m) return undefined
+  const host = m[1] || m[2]
+  const port = Number(m[3])
+  if (!host || !Number.isFinite(port) || port < 1 || port > 65535) return undefined
+  return { host, port }
+}
+
+function probeTcpBridge(host: string, port: number, timeoutMs: number): Promise<number | undefined> {
+  return new Promise((resolve) => {
+    const t0 = Date.now()
+    let settled = false
+    const finish = (ms?: number) => {
+      if (settled) return
+      settled = true
+      clearTimeout(timer)
+      try { sock.destroy() } catch {}
+      resolve(ms)
+    }
+    const sock = connect({ host, port })
+    const timer = setTimeout(() => finish(undefined), timeoutMs)
+    sock.once('connect', () => finish(Math.max(1, Date.now() - t0)))
+    sock.once('error', () => finish(undefined))
+  })
+}
+
+/**
+ * Probes up to `maxProbe` WebTunnel/obfs4 bridges concurrently in parallel (matching OryvexVPN Smart Tor)
+ * and returns reachable bridges sorted fastest-first with their measured RTT in ms.
+ */
+export async function preScanBridges(
+  bridges: string[],
+  opts?: { maxProbe?: number; timeoutMs?: number; concurrency?: number; cancelled?: () => boolean }
+): Promise<{ line: string; ms: number }[]> {
+  const maxProbe = opts?.maxProbe ?? 24
+  const timeoutMs = opts?.timeoutMs ?? 3_500
+  const concurrency = opts?.concurrency ?? 12
+  const cancelled = opts?.cancelled ?? (() => false)
+  const targets = bridges.filter((b) => !!parseBridgeHostPort(b)).slice(0, maxProbe)
+  if (!targets.length || cancelled()) return []
+  const live: { line: string; ms: number }[] = []
+  let cursor = 0
+  const workers = Array.from({ length: Math.min(concurrency, targets.length) }, async () => {
+    while (cursor < targets.length && !cancelled()) {
+      const line = targets[cursor++]
+      const ep = parseBridgeHostPort(line)
+      if (!ep) continue
+      const ms = await probeTcpBridge(ep.host, ep.port, timeoutMs)
+      if (ms !== undefined) live.push({ line, ms })
+    }
+  })
+  await Promise.all(workers)
+  live.sort((a, b) => a.ms - b.ms)
+  return live
+}

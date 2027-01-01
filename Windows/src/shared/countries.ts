@@ -167,6 +167,22 @@ export function resolveServerCountry(name?: string, host?: string, link?: string
   return exit || guessCountryFromName(name) || guessCountryFromLink(link) || guessCountryFromHost(host)
 }
 
+/**
+ * Removes Unicode Regional Indicator flag emojis (e.g. 🇩🇪, 🇺🇸) from a server name so Windows
+ * never renders ugly tiny 2-letter glyphs ("DE") next to our crisp SVG <Flag>/<RoundFlag> icon,
+ * and cleans up leftover empty pipe separators ("ZEUS |  | DLJ" -> "ZEUS | DLJ").
+ */
+export function cleanServerDisplayName(name?: string): string {
+  if (!name) return ''
+  const stripped = name
+    .replace(/[\u{1F1E6}-\u{1F1FF}]{2}/gu, '')
+    .replace(/\s*\|\s*\|\s*/g, ' | ')
+    .replace(/^\s*\|\s*|\s*\|\s*$/g, '')
+    .replace(/\s{2,}/g, ' ')
+    .trim()
+  return stripped || name.trim()
+}
+
 const AUTO_LOCATION_TOKENS = new Set([
   '',
   'auto',

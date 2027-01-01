@@ -124,7 +124,7 @@ fun OryvexToastHost(modifier: Modifier = Modifier) {
 
             Surface(
                 shape = RoundedCornerShape(15.dp),
-                color = Color(0xFF111827),
+                color = Color(0xFF0A0A0D),
                                 modifier = Modifier
                     .widthIn(min = 200.dp, max = 356.dp)
                     .border(1.dp, accent.copy(alpha = 0.36f), RoundedCornerShape(15.dp))
@@ -132,7 +132,7 @@ fun OryvexToastHost(modifier: Modifier = Modifier) {
             ) {
                 Row(
                     modifier = Modifier
-                        .background(Color(0xFF111827))
+                        .background(Color(0xFF0A0A0D))
                         .padding(horizontal = 14.dp, vertical = 10.dp),
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(10.dp),

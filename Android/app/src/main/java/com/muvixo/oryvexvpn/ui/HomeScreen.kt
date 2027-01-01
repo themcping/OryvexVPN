@@ -477,8 +477,14 @@ private fun sourceLine(model: AppModel, server: Server): String {
 private const val IRAN_FLAG = "🇮🇷"
 
 fun displayName(server: Server): String {
-    val country = server.country
-    return server.name.replace(IRAN_FLAG, "").let { name -> country?.let { name.replace(flag(it).ifEmpty { IRAN_FLAG }, "") } ?: name }.trim().ifEmpty { server.name }
+    val cleaned = server.name
+        .replace(Regex("[\uD83C][\uDDE6-\uDDFF][\uD83C][\uDDE6-\uDDFF]"), "")
+        .replace(IRAN_FLAG, "")
+        .replace(Regex("\s*\|\s*\|\s*"), " | ")
+        .replace(Regex("^\s*\|\s*|\s*\|\s*$"), "")
+        .replace(Regex("\s{2,}"), " ")
+        .trim()
+    return cleaned.ifEmpty { server.name }
 }
 
 @Composable

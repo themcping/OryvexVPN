@@ -18,7 +18,12 @@
   nsExec::ExecToLog 'taskkill /F /IM oryvex-pt.exe /T'
   nsExec::ExecToLog 'taskkill /F /IM oryvex-free.exe /T'
   nsExec::ExecToLog 'taskkill /F /IM sing-box.exe /T'
+  nsExec::ExecToLog 'taskkill /F /IM xray.exe /T'
+  nsExec::ExecToLog 'taskkill /F /IM aether.exe /T'
   nsExec::ExecToLog 'taskkill /F /IM tor.exe /T'
+  nsExec::ExecToLog 'taskkill /F /IM lyrebird.exe /T'
+  nsExec::ExecToLog 'taskkill /F /IM oryvex-lantern.exe /T'
+  nsExec::ExecToLog 'taskkill /F /IM psiphon-tunnel-core.exe /T'
 !macroend
 
 !macro customPageAfterChangeDir

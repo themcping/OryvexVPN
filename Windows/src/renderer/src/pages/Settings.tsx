@@ -18,7 +18,7 @@ import { Input } from '@/components/ui/input'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
 import { Switch } from '@/components/ui/switch'
 
-export function SettingsPage({ state, status, update, run }: PageProps) {
+export function SettingsPage({ state, status, update, run, onLanguageChange }: PageProps) {
   const [draft, setDraft] = useState<Settings>(state.settings)
   useEffect(() => setDraft(state.settings), [state.settings])
 
@@ -167,7 +167,7 @@ export function SettingsPage({ state, status, update, run }: PageProps) {
           </CardHeader>
           <CardContent className="divide-y">
             <Row title={t('App language')} description={t('Persian reads right to left. Logs and server names stay as they are.')}>
-              <Select value={draft.language} onValueChange={(v) => set('language', v as Settings['language'])}>
+              <Select value={draft.language} onValueChange={(v) => { const next = v as Settings['language']; setDraft((prev) => ({ ...prev, language: next })); if (onLanguageChange) onLanguageChange(next); else set('language', next) }}>
                 <SelectTrigger className="w-40">
                   <SelectValue />
                 </SelectTrigger>
@@ -831,7 +831,7 @@ export function SettingsPage({ state, status, update, run }: PageProps) {
       {barMounted && typeof document !== 'undefined' && createPortal(
         <div className="pointer-events-none fixed inset-x-0 bottom-5 z-50 flex justify-center px-4">
           <div
-            className={`pointer-events-auto flex items-center gap-3.5 rounded-full border border-border/90 bg-[#111827]/95 px-5 py-2.5 ${barClosing ? 'oryvex-savebar-exit' : 'oryvex-savebar-enter'}`}
+            className={`pointer-events-auto flex items-center gap-3.5 rounded-full border border-border/90 bg-[#0A0A0D]/95 px-5 py-2.5 ${barClosing ? 'oryvex-savebar-exit' : 'oryvex-savebar-enter'}`}
           >
             <span className="text-sm font-medium text-foreground">{t('You have unsaved changes')}</span>
             <Button variant="ghost" size="sm" onClick={() => setDraft(state.settings)}>

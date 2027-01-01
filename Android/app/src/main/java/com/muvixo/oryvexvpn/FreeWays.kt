@@ -752,10 +752,7 @@ class FreeWays(private val context: Context, private val note: (String) -> Unit)
         if (o.through != null) return startTor(TorWay.Direct, country, o, TOR_INSIDE_MS)
         val last = runCatching { TorWay.valueOf(state().optString("last")) }.getOrNull()
         if (!o.cancelled()) {
-            VpnState.progressDetail(
-                if (last != null) "Tor: trying ${if (last == TorWay.Bridges) "WebTunnel/obfs4 bridges" else last.name} first…"
-                else "Tor: auto-testing Direct, WebTunnel/obfs4 bridges & Snowflake…"
-            )
+            VpnState.progressDetail("Tor: pre-scanning & racing parallel bridge waves…")
         }
         val results = LinkedBlockingQueue<Any>()
         val won = java.util.concurrent.atomic.AtomicBoolean()
@@ -764,13 +761,22 @@ class FreeWays(private val context: Context, private val note: (String) -> Unit)
         val until = System.currentTimeMillis() + TOR_READY_MS
         for (way in TorWay.entries) {
             Thread {
-                val wait = if (last == null) way.startsAt else if (way == last) 0 else TOR_LAST_ALONE_MS + way.startsAt
+                val baseDelay = when (way) {
+                    TorWay.Direct, TorWay.Bridges -> 0L
+                    TorWay.Snowflake -> 6_000L
+                    TorWay.Meek -> 18_000L
+                }
+                val wait = if (last == null || way == last) baseDelay else minOf(4_000L, TOR_LAST_ALONE_MS) + baseDelay
                 // Doesn't wait once one of them is out.
                 Programs.pause(wait) { over() || failed.get() > 0 }
                 try {
                     if (over()) throw IOException("not needed")
                     val mine = Options(through = null, inside = null, apart = o.apart, progress = o.progress, cancelled = { over() }, allowWarpFallback = o.allowWarpFallback)
-                    val opened = startTor(way, country, mine, until - System.currentTimeMillis())
+                    val opened = if (way == TorWay.Bridges) {
+                        startTorBridgeWaves(country, mine, until)
+                    } else {
+                        startTor(way, country, mine, until - System.currentTimeMillis())
+                    }
                     if (won.compareAndSet(false, true)) {
                         saveState { put("last", way.name) }
                         results.offer(opened)
@@ -820,8 +826,51 @@ class FreeWays(private val context: Context, private val note: (String) -> Unit)
         throw IOException("Tor could not connect on this network (${reasons.joinToString("; ")})")
     }
 
-    private fun startTor(way: TorWay, country: String, o: Options, timeoutMs: Long): Opened {
-        val bridges = linesFor(way, o.cancelled)
+    /**
+     * UAC-style multi-wave bridge racing on Android:
+     * 1. Parallel reachability pre-scan of WebTunnel/obfs4 candidates (3.5s cap)
+     * 2. Per-network score ranking + 30-min cooldown via TorBridgeScoreStore
+     * 3. Sequential Waves 1..5 with mixed transports (WebTunnel + obfs4 + Snowflake AMP-cache)
+     * 4. Automatic TLS ClientHello fragmentation via TorFragmentProxy when WebTunnel is present
+     */
+    private fun startTorBridgeWaves(country: String, o: Options, deadline: Long): Opened {
+        val pool = smartPool()
+        val netKey = NetworkCode.of(context) ?: "default"
+        val scanTargets = pool.webtunnel + pool.obfs4
+        if (scanTargets.isNotEmpty() && !o.cancelled()) {
+            val probeCount = minOf(com.muvixo.oryvexvpn.tor.TorBridgePreScan.MAX_PROBE, scanTargets.size)
+            VpnState.progressDetail("Tor: pre-scanning $probeCount bridges in parallel…")
+            val live = com.muvixo.oryvexvpn.tor.TorBridgePreScan.scan(scanTargets, o.cancelled)
+            if (live.isNotEmpty()) {
+                val sorted = live.entries.sortedBy { it.value }
+                note("Tor: pre-scan found ${live.size}/$probeCount reachable bridge(s) (best ${sorted.first().value}ms)")
+                sorted.take(8).forEach { (line, ms) -> torScoreStore.recordSuccess(netKey, line, ms) }
+            }
+        }
+        val waves = com.muvixo.oryvexvpn.tor.TorWavePlan.buildWaves(pool, torScoreStore, netKey).filter { it.bridges.isNotEmpty() }
+        if (waves.isEmpty()) return startTor(TorWay.Bridges, country, o, (deadline - System.currentTimeMillis()).coerceAtLeast(15_000L))
+        var lastError: Exception? = null
+        for ((idx, wave) in waves.withIndex()) {
+            if (o.cancelled() || System.currentTimeMillis() >= deadline) break
+            val remaining = deadline - System.currentTimeMillis()
+            val waveBudget = if (idx == waves.lastIndex) remaining else minOf(remaining, if (idx == 0) 28_000L else 32_000L)
+            if (waveBudget < 8_000L) break
+            note("Tor: wave ${wave.waveNumber}/${waves.size} — racing ${wave.bridges.size} bridge(s) (WebTunnel=${wave.webtunnel.size}, obfs4=${wave.obfs4.size}, Snowflake=${wave.snowflake.size})")
+            VpnState.progressDetail("Tor: wave ${wave.waveNumber}/${waves.size} (${wave.bridges.size} bridges)…")
+            try {
+                return startTor(TorWay.Bridges, country, o, waveBudget, explicitBridges = wave.bridges, waveNumber = wave.waveNumber)
+            } catch (e: Exception) {
+                lastError = e
+                if (!o.cancelled()) {
+                    note("Tor: wave ${wave.waveNumber}/${waves.size} did not bootstrap (${e.message})")
+                }
+            }
+        }
+        throw lastError ?: IOException("no bridge wave bootstrapped")
+    }
+
+    private fun startTor(way: TorWay, country: String, o: Options, timeoutMs: Long, explicitBridges: List<String>? = null, waveNumber: Int? = null): Opened {
+        val bridges = explicitBridges ?: linesFor(way, o.cancelled)
         if (o.cancelled()) throw IOException("cancelled")
         if (way != TorWay.Direct && bridges.isEmpty()) throw IOException("no bridge answered")
         val port = Programs.freePort()
@@ -851,7 +900,7 @@ class FreeWays(private val context: Context, private val note: (String) -> Unit)
         val wayLabel = when {
             o.through != null -> "via ${o.inside ?: "relay"}"
             way == TorWay.Direct -> "Direct"
-            way == TorWay.Bridges -> "WebTunnel/obfs4 (${bridges.size})"
+            way == TorWay.Bridges -> if (waveNumber != null) "Wave $waveNumber" else "Bridges (${bridges.size})"
             else -> way.name
         }
         note("Tor: connecting $how${if (country.isNotEmpty()) ", leaving from $country" else ""}")
@@ -983,6 +1032,12 @@ object Tor {
         geoip?.let { add("GeoIPFile ${path(it)}") }
         add("ClientOnly 1")
         add("AvoidDiskWrites 1")
+        add("UseMicrodescriptors 1")
+        add("ConfluxEnabled 1")
+        add("CircuitBuildTimeout 15")
+        add("LearnCircuitBuildTimeout 0")
+        add("KeepalivePeriod 30")
+        add("NumEntryGuards 2")
         // Ends by itself when OryvexVPN does.
         add("__OwningControllerProcess $owner")
         add("Log notice stdout")

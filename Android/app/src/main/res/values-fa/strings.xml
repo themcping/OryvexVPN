@@ -770,13 +770,21 @@
     <string name="remote_share_ip_port">آی‌پی و پورت</string>
 
     <!-- Live Connection Process Card -->
-    <string name="process_title_direct">OryvexVPN Direct (وارپ + اتر)</string>
-    <string name="process_title_tor">موتور هوشمند تور</string>
-    <string name="process_cache_lookup">بررسی کش نقاط اتصال</string>
-    <string name="process_fast_scan">اسکن سریع موازی و رقابت مسیرها</string>
-    <string name="process_aether_handshake">دست‌دهی انتقال اتر</string>
-    <string name="process_verify_exit">تأیید اتصال واقعی و خروجی</string>
-    <string name="process_tor_lanes">مسیرهای موازی تور (پل‌ها · Snowflake · oryvex-pt · مستقیم)</string>
-    <string name="process_tor_bootstrap">دست‌دهی پل و راه‌اندازی دایرکتوری</string>
-    <string name="process_tor_circuit">آماده‌سازی مدار و تأیید ترافیک</string>
+    <string name="process_title_direct">مراحل اتصال</string>
+    <string name="process_title_tor">مراحل اتصال</string>
+    <string name="process_cache_lookup">بررسی نقاط اتصال ذخیره‌شده</string>
+    <string name="process_fast_scan">اسکن موازی و انتخاب سریع‌ترین مسیر</string>
+    <string name="process_aether_handshake">برقراری تانل رمزنگاری‌شده</string>
+    <string name="process_verify_exit">تأیید اتصال و کشور خروجی</string>
+    <string name="process_tor_prescan">اسکن اولیه و رتبه‌بندی پل‌ها</string>
+    <string name="process_tor_lanes">تست همزمان موج‌های پل و مسیرها</string>
+    <string name="process_tor_bootstrap">راه‌اندازی دایرکتوری و مدارها</string>
+    <string name="process_tor_circuit">تأیید اتصال و کشور خروجی</string>
+    <string name="changing_language">در حال تغییر زبان برنامه…</string>
+    <string name="changing_language_hint">لطفاً چند لحظه صبر کنید…</string>
+    <string name="process_title_generic">مراحل اتصال</string>
+    <string name="process_step_init">آماده‌سازی اتصال</string>
+    <string name="process_step_route">آماده‌سازی مسیر و رله</string>
+    <string name="process_step_tunnel">برقراری تونل رمزنگاری‌شده</string>
+    <string name="process_step_verify">تأیید اتصال واقعی و خروجی</string>
 </resources>

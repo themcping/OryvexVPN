@@ -62,7 +62,7 @@ fun ConnectionProcessCard(model: AppModel, modifier: Modifier = Modifier) {
     val selectedId = model.selected
     val isDirect = selectedId == Ways.idOf(WayKind.Warp)
     val isTor = selectedId == Ways.idOf(WayKind.Tor)
-    val visible = (status == VpnState.Status.Starting || status == VpnState.Status.Running) && (isDirect || isTor)
+    val visible = status == VpnState.Status.Starting || status == VpnState.Status.Running
 
     AnimatedVisibility(
         visible = visible,
@@ -104,20 +104,53 @@ fun ConnectionProcessCard(model: AppModel, modifier: Modifier = Modifier) {
                     meta = model.health.exit?.country,
                 ),
             )
-        } else {
+        } else if (isTor) {
+            val preScanDone = connected || progressMsg.contains("wave", true) || progressMsg.contains("bootstrap", true) || torPct >= 15
+            val wavesDone = connected || torPct >= 50
             listOf(
                 ProcessStep(
+                    label = stringResource(R.string.process_tor_prescan),
+                    state = if (preScanDone) ProcessStepState.DONE else ProcessStepState.ACTIVE,
+                ),
+                ProcessStep(
                     label = stringResource(R.string.process_tor_lanes),
-                    state = if (connected || torPct >= 15) ProcessStepState.DONE else ProcessStepState.ACTIVE,
+                    state = if (wavesDone) ProcessStepState.DONE else if (preScanDone) ProcessStepState.ACTIVE else ProcessStepState.PENDING,
                 ),
                 ProcessStep(
                     label = stringResource(R.string.process_tor_bootstrap),
-                    state = if (connected || torPct >= 100) ProcessStepState.DONE else if (torPct >= 15) ProcessStepState.ACTIVE else ProcessStepState.PENDING,
+                    state = if (connected || torPct >= 100) ProcessStepState.DONE else if (preScanDone) ProcessStepState.ACTIVE else ProcessStepState.PENDING,
                     meta = "${PersianDigits.format(torPct)}%",
                 ),
                 ProcessStep(
                     label = stringResource(R.string.process_tor_circuit),
                     state = if (connected && model.health.exit != null) ProcessStepState.DONE else if (connected || torPct >= 90) ProcessStepState.ACTIVE else ProcessStepState.PENDING,
+                    meta = model.health.exit?.country,
+                ),
+            )
+        } else {
+            val hasStep = connected || model.progress != null || progressMsg.isNotBlank()
+            val tunnelPhase = connected || model.progress == R.string.progress_starting || model.progress == R.string.progress_real_connectivity
+            listOf(
+                ProcessStep(
+                    label = stringResource(R.string.process_step_init),
+                    state = if (hasStep) ProcessStepState.DONE else ProcessStepState.ACTIVE,
+                ),
+                ProcessStep(
+                    label = stringResource(R.string.process_step_route),
+                    state = when {
+                        tunnelPhase -> ProcessStepState.DONE
+                        hasStep -> ProcessStepState.ACTIVE
+                        else -> ProcessStepState.PENDING
+                    },
+                    meta = if (model.health.delay > 0) PersianDigits.formatMs(model.health.delay) else null,
+                ),
+                ProcessStep(
+                    label = stringResource(R.string.process_step_tunnel),
+                    state = if (connected) ProcessStepState.DONE else if (tunnelPhase) ProcessStepState.ACTIVE else ProcessStepState.PENDING,
+                ),
+                ProcessStep(
+                    label = stringResource(R.string.process_step_verify),
+                    state = if (connected && model.health.exit != null) ProcessStepState.DONE else if (connected) ProcessStepState.ACTIVE else ProcessStepState.PENDING,
                     meta = model.health.exit?.country,
                 ),
             )
@@ -150,7 +183,7 @@ fun ConnectionProcessCard(model: AppModel, modifier: Modifier = Modifier) {
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     Text(
-                        text = stringResource(if (isDirect) R.string.process_title_direct else R.string.process_title_tor),
+                        text = stringResource(when { isDirect -> R.string.process_title_direct; isTor -> R.string.process_title_tor; else -> R.string.process_title_generic }),
                         style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.SemiBold),
                         color = Oryvex.foreground,
                         maxLines = 1,

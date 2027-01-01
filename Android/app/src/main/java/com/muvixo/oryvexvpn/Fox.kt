@@ -366,7 +366,6 @@ class FoxCore private constructor(private val context: Context) {
         runCatching {
             dir.listFiles { f -> f.name.contains("lock", ignoreCase = true) || f.name.endsWith(".pid") }?.forEach { it.delete() }
         }
-        val before = if (tokenFile.exists()) tokenFile.lastModified() else 0L
         token = ""
         attachedExternal = false
         trimLog()
@@ -415,28 +414,38 @@ class FoxCore private constructor(private val context: Context) {
                 }
                 throw FoxException(R.string.fox_could_not_start, "Firefox VPN core lock is busy (exit code 3); please retry in a moment")
             }
-            if (tokenFile.exists() && tokenFile.lastModified() > before) {
-                token = tokenFile.readText().trim()
-                panelPort = runCatching { Fox.portOf(JSONObject(File(dir, "config.json").readText()).optJSONObject("dashboard")?.optString("listen"), 10820) }.getOrDefault(10820)
-                if (runCatching { call("GET", "/api/status") }.isSuccess) {
-                    // Wait briefly to confirm our spawned process did not exit with code 3 while talking to an already-running core.
-                    Thread.sleep(160)
-                    val exitNow = runCatching { p.exitValue() }.getOrNull()
-                    if (exitNow == 3) {
-                        process = null
-                        stdin = null
-                        attachedExternal = true
-                        note("attached to existing running core (local API port $panelPort)")
-                        runCatching { setThrough(null) }.onFailure { note("could not clear its old relay: ${it.message}") }
-                        return
-                    }
-                    // A first start writes config.json: the phone's DNS goes in, and the core starts again to read it.
-                    if (fresh && !again && addPhoneDns()) {
-                        runCatching { stdin?.close() }
-                        p.destroy()
-                        runCatching { p.waitFor() }
-                        return start(again = true)
-                    }
+            if (tokenFile.exists()) {
+                val candidate = runCatching { tokenFile.readText().trim() }.getOrDefault("")
+                if (candidate.isNotEmpty()) {
+                    token = candidate
+                    panelPort = runCatching { Fox.portOf(JSONObject(File(dir, "config.json").readText()).optJSONObject("dashboard")?.optString("listen"), 10820) }.getOrDefault(10820)
+                    if (runCatching { call("GET", "/api/status", timeoutMs = 2_000) }.isSuccess) {
+                        // Wait briefly to confirm our spawned process did not exit with code 3 while talking to an already-running core.
+                        Thread.sleep(160)
+                        val exitNow = runCatching { p.exitValue() }.getOrNull()
+                        if (exitNow == 3) {
+                            process = null
+                            stdin = null
+                            attachedExternal = true
+                            note("attached to existing running core (local API port $panelPort)")
+                            runCatching { setThrough(null) }.onFailure { note("could not clear its old relay: ${it.message}") }
+                            return
+                        }
+                        // A first start writes config.json: the phone's DNS goes in, and the core starts again to read it.
+                        if (fresh && !again && addPhoneDns()) {
+                            runCatching { stdin?.close() }
+                            p.destroy()
+                            if (!runCatching { p.waitFor(3, java.util.concurrent.TimeUnit.SECONDS) }.getOrDefault(false)) {
+                                runCatching { p.destroyForcibly() }
+                                runCatching { p.waitFor(2, java.util.concurrent.TimeUnit.SECONDS) }
+                            }
+                            process = null
+                            stdin = null
+                            runCatching {
+                                dir.listFiles { f -> f.name.contains("lock", ignoreCase = true) || f.name.endsWith(".pid") }?.forEach { it.delete() }
+                            }
+                            return start(again = true)
+                        }
                     logAfter = 0
                     if (code == 3) {
                         process = null
@@ -449,12 +458,17 @@ class FoxCore private constructor(private val context: Context) {
                     }
                     // A relay saved in its settings outlives Bridge (closed by the system, say): its port is gone
                     // now, and every request of the core would be refused. A fresh core goes out on its own.
-                    runCatching { setThrough(null) }.onFailure { note("could not clear its old relay: ${it.message}") }
-                    return
+                        runCatching { setThrough(null) }.onFailure { note("could not clear its old relay: ${it.message}") }
+                        return
+                    }
                 }
             }
             Thread.sleep(300)
         }
+        runCatching { stdin?.close() }
+        runCatching { p.destroyForcibly() }
+        process = null
+        stdin = null
         throw FoxException(R.string.fox_could_not_start, "The Firefox VPN core did not answer in time")
     }
 
@@ -660,11 +674,7 @@ class FoxCore private constructor(private val context: Context) {
     private fun enc(s: String) = URLEncoder.encode(s, "UTF-8")
 
     private fun trimLog() {
-        runCatching {
-            if (!log.exists() || log.length() <= MAX_LOG) return
-            val tail = log.readLines().takeLast(200).joinToString("\n")
-            log.writeText(if (tail.isNotEmpty()) "$tail\n" else "")
-        }
+        // Unlimited logs: keep full Firefox VPN log without truncating to 200 lines.
     }
 
     private fun note(text: String) {

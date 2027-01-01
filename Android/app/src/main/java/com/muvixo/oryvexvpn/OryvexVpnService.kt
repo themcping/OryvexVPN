@@ -494,11 +494,10 @@ class OryvexVpnService : VpnService(), PlatformInterface, CommandServerHandler {
             fun asleep() = SystemClock.elapsedRealtime() - SystemClock.uptimeMillis()
             var asleepAtOk = asleep()
             var again = false
-            fun localPortAlive(port: Int): Boolean = runCatching {
-                java.net.Socket().use { s -> s.connect(java.net.InetSocketAddress("127.0.0.1", port), 500) }
-                true
-            }.getOrDefault(false)
-            fun ended() = !endSeen && (programEnded || tunnels?.alive == false || !localPortAlive(inUse))
+            // Do not open raw TCP sockets to the local SOCKS5 port every second: closing without a SOCKS5
+            // handshake causes Psiphon to spam "AcceptSocks: socksPeekByte() failed: EOF". Process liveness
+            // is tracked via programEnded / tunnels.alive, and real traffic is verified every CHECK_EVERY_MS.
+            fun ended() = !endSeen && (programEnded || tunnels?.alive == false)
             if (runner != null) keepNameReserve(runner)
             while (true) {
                 val until = SystemClock.elapsedRealtime() + if (again) 0 else WarpRecovery.CHECK_EVERY_MS

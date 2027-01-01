@@ -316,7 +316,7 @@ export function MarkdownNotes({ content, className = '' }: { content: string; cl
         }
         if (b.type === 'code') {
           return (
-            <div key={idx} dir="ltr" className="overflow-x-auto rounded-xl border border-border bg-[#080B12] p-3">
+            <div key={idx} dir="ltr" className="overflow-x-auto rounded-xl border border-border bg-[#000000] p-3">
               {b.lang && <div className="mb-1 font-mono text-[10px] uppercase tracking-wider text-muted-foreground">{b.lang}</div>}
               <pre className="font-mono text-[11.5px] leading-relaxed text-slate-200 whitespace-pre">{b.code}</pre>
             </div>

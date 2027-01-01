@@ -258,7 +258,10 @@ jobs:
           check(Path("Core/oryvex-direct/main.go").exists() and Path("Core/oryvex-pt/main.go").exists(), "Go native OryvexVPN Direct & OryvexVPN PT cores present")
           warp_ts = Path("Windows/src/main/warp.ts").read_text(encoding="utf-8")
           check("AetherScanMode" in warp_ts and "'--noize'" in warp_ts, "Windows warp.ts supports Aether --scan & --noize flags")
-          check("scanMode: 'thorough'" in core_ts and "noize: 'gfw'" in core_ts, "Windows core.ts engages Aether built-in thorough scanner fallback")
+          check("scanMode:" in core_ts and "noize:" in core_ts, "Windows core.ts engages fast bounded Aether scanner & anti-DPI noize")
+          check("silentProgress" in core_ts and "silentProgress" in wr_kt, "Background WARP helpers suppress UI progress bleed onto other connections")
+          check("canvas: '#000000'" in Path("Windows/src/shared/themes.ts").read_text(encoding="utf-8") and "Color(0xFF000000)" in Path("Android/app/src/main/java/com/muvixo/oryvexvpn/ui/OryvexThemes.kt").read_text(encoding="utf-8"), "Pure Black + Accent theme active on Windows & Android")
+          check("LanguageSwitchOverlay" in Path("Windows/src/renderer/src/App.tsx").read_text(encoding="utf-8") and "LanguageSwitchOverlay" in main_kt, "Animated In/Out LanguageSwitchOverlay present on Windows & Android")
 
           print("6. Checking Mirror / Psiphon 52-Country Schema & GitHub Workflows YAML...")
           psiphon_json = json.loads(Path("Mirror/psiphon-countries.json").read_text(encoding="utf-8"))

@@ -767,13 +767,21 @@
     <string name="remote_share_ip_port">IP:端口</string>
 
     <!-- Live Connection Process Card -->
-    <string name="process_title_direct">OryvexVPN Direct（WARP + Aether）</string>
-    <string name="process_title_tor">智能 Tor 引擎</string>
-    <string name="process_cache_lookup">节点缓存查询</string>
-    <string name="process_fast_scan">快速并行扫描与通道竞速</string>
-    <string name="process_aether_handshake">Aether 传输握手</string>
-    <string name="process_verify_exit">真实连通性与出口验证</string>
-    <string name="process_tor_lanes">并行 Tor 通道（网桥 · Snowflake · oryvex-pt · 直连）</string>
-    <string name="process_tor_bootstrap">网桥握手与目录引导</string>
-    <string name="process_tor_circuit">链路就绪与流量验证</string>
+    <string name="process_title_direct">连接进度</string>
+    <string name="process_title_tor">连接进度</string>
+    <string name="process_cache_lookup">检查已保存的节点</string>
+    <string name="process_fast_scan">并行扫描与竞速选路</string>
+    <string name="process_aether_handshake">建立加密隧道</string>
+    <string name="process_verify_exit">验证连接与出口国家</string>
+    <string name="process_tor_prescan">预扫描并排序网桥</string>
+    <string name="process_tor_lanes">并行测试网桥波次</string>
+    <string name="process_tor_bootstrap">引导目录与建立电路</string>
+    <string name="process_tor_circuit">验证连接与出口国家</string>
+    <string name="changing_language">正在切换应用语言…</string>
+    <string name="changing_language_hint">请稍候…</string>
+    <string name="process_title_generic">连接进度</string>
+    <string name="process_step_init">正在初始化连接</string>
+    <string name="process_step_route">正在准备路由与中继</string>
+    <string name="process_step_tunnel">正在建立加密隧道</string>
+    <string name="process_step_verify">正在验证实际连通性与出口</string>
 </resources>

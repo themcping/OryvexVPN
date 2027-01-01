@@ -22,26 +22,26 @@ import com.muvixo.oryvexvpn.R
  * switching themes immediately updates EVERY icon, button, badge, and accent across the app.
  */
 object Oryvex {
-    val background = Color(0xFF0B0F17)
-    val foreground = Color(0xFFF1F5F9)
-    val card = Color(0xFF111827)
-    val popover = Color(0xFF162033)
+    val background = Color(0xFF000000)
+    val foreground = Color(0xFFF5F5F7)
+    val card = Color(0xFF0A0A0D)
+    val popover = Color(0xFF121217)
     val primary: Color get() = OryvexThemes.byId(OryvexPrefs.currentThemeId).primary
     val primaryDeep: Color get() = OryvexThemes.byId(OryvexPrefs.currentThemeId).deep
     val primaryForeground = Color(0xFFFFFFFF)
     val brand: Color get() = OryvexThemes.byId(OryvexPrefs.currentThemeId).hi
-    val secondary = Color(0xFF1E293B)
-    val muted = Color(0xFF162033)
-    val mutedForeground = Color(0xFF94A3B8)
+    val secondary = Color(0xFF17171D)
+    val muted = Color(0xFF121217)
+    val mutedForeground = Color(0xFF9898A6)
     val destructive = Color(0xFFEF4444)
     val success = Color(0xFF22C55E)
     val warning = Color(0xFFF59E0B)
     val info = Color(0xFF38BDF8)
 
-    val sidebar = Color(0xFF080B12)
-    val sidebarAccent = Color(0xFF162033)
-    val border = Color(0xFF1E293B)
-    val input = Color(0xFF334155)
+    val sidebar = Color(0xFF000000)
+    val sidebarAccent = Color(0xFF121217)
+    val border = Color(0xFF1F1F26)
+    val input = Color(0xFF2A2A34)
     val lightOn = Color(0xFF22C55E)
 }
 

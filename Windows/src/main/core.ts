@@ -17,7 +17,7 @@ import { networkInterfaces } from 'node:os'
 import { DnsRelay } from './dnsrelay'
 import { DOH_SERVERS, pickDirectDns, ServerResolver } from './resolve'
 import { buildXrayConfig, needsRelay, xrayServer, xrayWithServerIp, type XrayOutbound } from './xray'
-import { FAST_WARP_METHODS, type AetherNoizeProfile, type AetherScanMode, h3Gateways, showsServerName, WARP_H3_GATEWAY_MS, WARP_WG_IDENTITY_FILE, SNI_BACKGROUND_PARALLEL, SNI_BACKGROUND_SCREEN, SNI_HOPELESS_AFTER, SNI_HOPELESS_WAIT_MS, steadyFirst, cutOften, WARP_CUTS_WINDOW_MS, WARP_FIREFOX_CONNECT_MS, WARP_FIREFOX_COUNTRY, WARP_FIREFOX_PEERS, WARP_FIREFOX_REST_MS, WARP_FIREFOX_TUNNEL_MS, psiphonArgs, rescueMethods, SPARE_AGAIN_MS, SPARE_RESCUE_MS, WARP_RESCUE_MS, cleanMasqueSnis, fastestTry, fastWay, markSnis, sniRecentlyCut, SNI_RESERVE, SNI_SEARCH_EVERY_MS, GOOL_RETRY_MS, isHostName, isWarp, masqueSni, masqueSniOrder, SPEED_FIND_AGAIN, SPEED_FIND_HOLD_MS, SPEED_FIND_MEASURE, speedFindTries, SNI_FINDER_ENOUGH, SNI_FINDER_NAME_MS, SNI_FINDER_PARALLEL, SNI_FINDER_MS, sniFinderNames, markFailedSnis, nameCutTunnel, SNI_SCREEN_MS, SNI_SCREEN_PARALLEL, WARP_SNI_CANDIDATES, WARP_TEST_ADDRESS, WARP_TEST_ADDRESS6, MASQUE_SNIS, orderSniWays, sniVerdict, type SniTally, type SniWay, WARP_TEST_NAME_MS, WARP_TEST_PARALLEL, WARP_TEST_PROBE_EVERY_MS, WARP_TEST_PROBE_MS, WARP_TEST_UDP_MS, nextMasqueSni, WARP_STALLED, WARP_STALL_WINDOW_MS, WARP_STALLS_TO_SWITCH, parseWarpLine, parseWarpShareLink, WARP_SHARE_SCHEME, WARP_STARTER_LIST, WARP_STARTER_MARK, prefersForeignExit, WARP_EXIT_REFUSED, WARP_FIND_METHODS, WARP_IDENTITY_FILE, WARP_MAX_EXIT_REFUSED, WARP_NO_IPV6, WARP_REGISTER_TRIES, WARP_STATE_FILE, waitForGool, waitForH3, warpArgs, warpExitCountry, warpGateway, warpLabel, warpMethods, warpReady, type PsiphonChain, type WarpHandoff, warpRegisterArgs, warpShareLink, type WarpState, forgetWay, knownWay, rememberWay, type WarpWay, SPARE_AFTER_FAILING_MS, WARP_EARLY_DEATH_MS, WARP_TEST_HIDDEN_MS, SPARE_AFTER_MS, SPARE_CHECK_MS, SPARE_CONNECT_MS, SPARE_FIRST_CHECK_MS, SPARE_WAIT_MAX_MS, spareMethods, takeGateway, takesGateway, WARP_OWN_GATEWAY_MS, WARP_WAY_MS, WARP_WAY_PROVEN_MS } from './warp'
+import { FAST_WARP_METHODS, type AetherNoizeProfile, type AetherScanMode, h3Gateways, showsServerName, WARP_H3_GATEWAY_MS, WARP_WG_IDENTITY_FILE, SNI_BACKGROUND_PARALLEL, SNI_BACKGROUND_SCREEN, SNI_HOPELESS_AFTER, SNI_HOPELESS_WAIT_MS, steadyFirst, cutOften, WARP_CUTS_WINDOW_MS, WARP_FIREFOX_CONNECT_MS, WARP_FIREFOX_COUNTRY, WARP_FIREFOX_PEERS, WARP_FIREFOX_REST_MS, WARP_FIREFOX_TUNNEL_MS, psiphonArgs, rescueMethods, SPARE_AGAIN_MS, SPARE_RESCUE_MS, WARP_RESCUE_MS, cleanMasqueSnis, fastestTry, fastWay, markSnis, sniRecentlyCut, SNI_RESERVE, SNI_SEARCH_EVERY_MS, GOOL_RETRY_MS, isHostName, isWarp, masqueSni, masqueSniOrder, SPEED_FIND_AGAIN, SPEED_FIND_HOLD_MS, SPEED_FIND_MEASURE, speedFindTries, SNI_FINDER_ENOUGH, SNI_FINDER_NAME_MS, SNI_FINDER_PARALLEL, SNI_FINDER_MS, sniFinderNames, markFailedSnis, nameCutTunnel, SNI_SCREEN_MS, SNI_SCREEN_PARALLEL, WARP_SNI_CANDIDATES, WARP_TEST_ADDRESS, WARP_TEST_ADDRESS6, MASQUE_SNIS, orderSniWays, sniVerdict, type SniTally, type SniWay, WARP_TEST_NAME_MS, WARP_TEST_PARALLEL, WARP_TEST_PROBE_EVERY_MS, WARP_TEST_PROBE_MS, WARP_TEST_UDP_MS, nextMasqueSni, WARP_STALLED, WARP_STALL_WINDOW_MS, WARP_STALLS_TO_SWITCH, parseWarpLine, parseWarpShareLink, WARP_SHARE_SCHEME, WARP_STARTER_LIST, WARP_STARTER_MARK, prefersForeignExit, WARP_EXIT_REFUSED, WARP_FIND_METHODS, WARP_IDENTITY_FILE, WARP_MAX_EXIT_REFUSED, WARP_NO_IPV6, WARP_REGISTER_TRIES, WARP_STATE_FILE, waitForGool, waitForH3, isPeerCompatibleWithMethod, warpArgs, warpExitCountry, warpGateway, warpLabel, warpMethods, warpReady, type PsiphonChain, type WarpHandoff, warpRegisterArgs, warpShareLink, type WarpState, forgetWay, knownWay, rememberWay, type WarpWay, SPARE_AFTER_FAILING_MS, WARP_EARLY_DEATH_MS, WARP_TEST_HIDDEN_MS, SPARE_AFTER_MS, SPARE_CHECK_MS, SPARE_CONNECT_MS, SPARE_FIRST_CHECK_MS, SPARE_WAIT_MAX_MS, spareMethods, takeGateway, takesGateway, WARP_OWN_GATEWAY_MS, WARP_WAY_MS, WARP_WAY_PROVEN_MS } from './warp'
 import { currentNetwork, startHelloRelay, type HelloRelay, type HelloStyle } from './hello'
 import { clearSystemProxy, flushDns, freePort, hasInternetIpv6, internetIpv6, stopOrphans, networkInfo, setHostRoutes, setSystemProxy } from './system'
 import { handoffCandidates } from './handoff'
@@ -308,6 +308,7 @@ interface WarpSlots {
 }
 
 interface WarpLaunch {
+  silentProgress?: boolean
   scanMode?: AetherScanMode
   noize?: AetherNoizeProfile
   peer?: string
@@ -930,7 +931,8 @@ export class Core extends EventEmitter {
       const effectiveNoize = opts.noize ?? advNoize
       const effectiveEch = Boolean(adv?.warpEch)
       const effectiveIpStack = (adv?.warpIpStack ?? 'auto') as AetherIpStack
-      const effectivePeer = opts.peer || (adv?.warpCustomEndpoint?.trim() || adv?.advanced?.warpCustomEndpoint?.trim() || undefined)
+      const rawPeer = opts.peer || (adv?.warpCustomEndpoint?.trim() || adv?.advanced?.warpCustomEndpoint?.trim() || undefined)
+      const effectivePeer = rawPeer && isPeerCompatibleWithMethod(rawPeer, method) ? rawPeer : undefined
       const effectiveSni = adv?.warpCustomSni?.trim() || name
       // Isolate each Aether attempt into its own run directory with copied identity files so parallel
       // MASQUE/WireGuard attempts never collide with Windows file locking ("Access is denied. (os error 5)").
@@ -967,6 +969,9 @@ export class Core extends EventEmitter {
       let foundCandidates = 0
       let bestCandidate: { endpoint: string; rttMs: number } | undefined
       let fastTrackStarted = false
+      let fastTrackAttempts = 0
+      const MAX_FAST_TRACK_ATTEMPTS = 2
+      const fastTrackedPeers = new Set<string>()
       let settled = false
       const settleResolve = (w: WarpWinner) => {
         if (settled) return
@@ -982,17 +987,19 @@ export class Core extends EventEmitter {
         reject(err)
       }
       const triggerFastTrack = (endpoint: string, rttMs: number) => {
-        if (fastTrackStarted || settled || won || opts.halt?.()) return
+        if (fastTrackStarted || settled || won || opts.halt?.() || fastTrackAttempts >= MAX_FAST_TRACK_ATTEMPTS || fastTrackedPeers.has(endpoint)) return
         fastTrackStarted = true
+        fastTrackAttempts++
+        fastTrackedPeers.add(endpoint)
         this.log(`Free WARP: fast-tracking ${warpLabel(method)} on scanned endpoint ${endpoint} (${Math.round(rttMs)}ms)`)
-        this.progress(`WARP (${warpLabel(method)}): fast-tracking ${endpoint} (${Math.round(rttMs)}ms)…`)
+        if (!opts.silentProgress) this.progress(`Connecting to endpoint ${endpoint} (${Math.round(rttMs)}ms)…`)
         void freePort()
           .then((fastPort) =>
             this.launchWarp(method, fastPort, {
               ...opts,
               peer: endpoint,
               scanMode: undefined,
-              timeoutMs: 22_000
+              timeoutMs: 12_000
             })
           )
           .then((fastWon) => {
@@ -1027,7 +1034,7 @@ export class Core extends EventEmitter {
         if (this.status.state === 'starting' && !opts.quiet) {
           const scanStart = text.match(/scan mode=(\w+).*candidates=(\d+)/i)
           if (scanStart) {
-            this.progress(`WARP (${warpLabel(method)}): scanning ${scanStart[2]} endpoints…`)
+            if (!opts.silentProgress) this.progress(`Scanning ${scanStart[2]} endpoints in parallel…`)
           }
           const cand = text.match(/wg candidate ok\s+(?:endpoint=)?(\S+:\d+)(?:.*?rtt=([\d.]+)(ms|s))?/i)
           if (cand) {
@@ -1036,14 +1043,14 @@ export class Core extends EventEmitter {
             const rawRtt = cand[2] ? parseFloat(cand[2]) : 999
             const rtt = cand[3]?.toLowerCase() === 's' ? rawRtt * 1000 : rawRtt
             if (!bestCandidate || rtt < bestCandidate.rttMs) bestCandidate = { endpoint: ep, rttMs: rtt }
-            this.progress(`WARP (${warpLabel(method)}): ${foundCandidates} healthy endpoints (best ${Math.round(bestCandidate.rttMs)}ms)…`)
-            if (opts.scanMode === 'thorough' && !effectivePeer && !fastTrackStarted && (foundCandidates >= 3 || (foundCandidates >= 1 && Date.now() - t0 > 22_000))) {
+            if (!opts.silentProgress) this.progress(`Found ${foundCandidates} healthy endpoints (best ${Math.round(bestCandidate.rttMs)}ms)…`)
+            if (opts.scanMode && !effectivePeer && !fastTrackStarted && foundCandidates >= 1) {
               triggerFastTrack(bestCandidate.endpoint, bestCandidate.rttMs)
             }
           }
           const edgeMatch = text.match(/using cloudflare edge (\S+:\d+)/i)
           if (edgeMatch) {
-            this.progress(`WARP (${warpLabel(method)}): connecting via edge ${edgeMatch[1]}…`)
+            if (!opts.silentProgress) this.progress(`Handshaking with edge ${edgeMatch[1]}…`)
           }
         }
         exit = warpExitCountry(text) ?? exit
@@ -1277,11 +1284,11 @@ export class Core extends EventEmitter {
    * Creates a WARP account in `dir`, trying each way in WARP_REGISTER_TRIES until one works.
    * While connected, the VPN itself is tried first: it reaches a blocked sign-up service.
    */
-  private async registerWarp(checkCancelled: () => void, dir = this.warpDir): Promise<void> {
+  private async registerWarp(checkCancelled: () => void, dir = this.warpDir, silentProgress = false): Promise<void> {
     const config = join(dir, 'aether.toml')
     const done = () => existsSync(join(dir, WARP_IDENTITY_FILE))
     this.log(dir === this.warpDir ? 'Free WARP: creating a WARP account (first use only, can take a few minutes)' : 'Free WARP: creating a separate WARP account')
-    this.progress('Creating a free WARP account (first time only)')
+    if (!silentProgress) this.progress('Creating a free WARP account (first time only)')
     if (this.status.state === 'running' && this.probePort) {
       this.log('Free WARP: creating the account through the VPN')
       await this.runAether(warpRegisterArgs(config, [], this.probePort), 60_000)
@@ -1360,14 +1367,14 @@ export class Core extends EventEmitter {
       case 'veepn':
       case 'onevpn':
       case 'vpngate': {
-        const warpBoot = this.paths.aether && existsSync(this.paths.aether) ? () => this.openWarpApart(o.cancelled, false, false) : undefined
+        const warpBoot = this.paths.aether && existsSync(this.paths.aether) ? () => this.openWarpApart(o.cancelled, false, false, true) : undefined
         return this.free.openNetwork(hop.kind, normalizeLocationCode(hop.kind, hop.location), o, warpBoot)
       }
       case 'tor':
         return this.free.openTor(normalizeLocationCode('tor', hop.location), o).catch(async (torErr) => {
           if (o.through || o.noWarpFallback || o.cancelled() || !this.paths.aether || !existsSync(this.paths.aether)) throw torErr
           this.log('Tor: direct & bridge transports failed; bootstrapping Tor automatically through local WARP SOCKS5 fallback')
-          const outer = await this.openWarpApart(o.cancelled, false, false)
+          const outer = await this.openWarpApart(o.cancelled, false, false, true)
           try {
             const inner = await this.free.openTor(hop.location, { ...o, through: outer.port, inside: 'warp-fallback' })
             this.log(`Tor: bootstrapped cleanly through WARP fallback (SOCKS ${inner.port})`)
@@ -1391,7 +1398,7 @@ export class Core extends EventEmitter {
           const msg = err instanceof Error ? err.message : String(err)
           if (o.through || o.noWarpFallback || o.cancelled() || msg.includes('has no active server in') || !this.paths.aether || !existsSync(this.paths.aether)) throw err
           this.log(`Lantern: direct connection failed (${msg}); bootstrapping Lantern through local WARP fallback`, 'warn')
-          const outer = await this.openWarpApart(o.cancelled, false, false)
+          const outer = await this.openWarpApart(o.cancelled, false, false, true)
           try {
             const inner = await this.free.openLantern(loc, { ...o, through: outer.port, inside: 'warp-fallback' })
             return {
@@ -1415,7 +1422,7 @@ export class Core extends EventEmitter {
           const msg = err instanceof Error ? err.message : String(err)
           if (o.through || o.noWarpFallback || o.cancelled() || msg.includes('has no active server in') || !this.paths.aether || !existsSync(this.paths.aether)) throw err
           this.log(`Proton VPN: direct connection failed (${msg}); bootstrapping Proton VPN through local WARP fallback`, 'warn')
-          const outer = await this.openWarpApart(o.cancelled, false, false)
+          const outer = await this.openWarpApart(o.cancelled, false, false, true)
           try {
             const inner = await this.proton.open(loc, { ...o, through: outer.port, inside: 'warp-fallback' })
             return {
@@ -1443,7 +1450,7 @@ export class Core extends EventEmitter {
         } catch (err) {
           if (o.through || o.noWarpFallback || o.cancelled() || !this.paths.aether || !existsSync(this.paths.aether)) throw err
           this.log(`Firefox VPN: direct connection failed (${err instanceof Error ? err.message : err}); bootstrapping through local WARP fallback`, 'warn')
-          const outer = await this.openWarpApart(o.cancelled, false, false)
+          const outer = await this.openWarpApart(o.cancelled, false, false, true)
           try {
             const port = await this.firefox.connect(loc, async (p) => (await quickPing(p, 6000)) !== undefined, o.cancelled, undefined, outer.port)
             return {
@@ -2309,12 +2316,12 @@ export class Core extends EventEmitter {
   }
 
   /** Makes the WARP account, when there is none yet, for a WARP tunnel that isn't Free WARP's own connection. */
-  private async ensureWarpAccount(stopped: () => boolean): Promise<void> {
-    mkdirSync(this.warpDir, { recursive: true })
-    if (existsSync(join(this.warpDir, WARP_IDENTITY_FILE))) return
+  private async ensureWarpAccount(stopped: () => boolean, dir = this.warpDir, silentProgress = false): Promise<void> {
+    mkdirSync(dir, { recursive: true })
+    if (existsSync(join(dir, WARP_IDENTITY_FILE))) return
     await this.registerWarp(() => {
       if (stopped()) throw new Cancelled()
-    }).catch((e) => this.log(e instanceof Error ? e.message : String(e), 'warn'))
+    }, dir, silentProgress).catch((e) => this.log(e instanceof Error ? e.message : String(e), 'warn'))
   }
 
   /** The WARP way that last opened apart, for opening it again (see openWarpApart). */
@@ -2328,9 +2335,9 @@ export class Core extends EventEmitter {
    * WireGuard starts a little later than the others unless it is what keeps working here: it wins nearly every race
    * and Iranian lines may then hold it back, which everything inside it feels.
    */
-  private async openWarpApart(stopped: () => boolean, patient = false, spare = false): Promise<Opened> {
+  private async openWarpApart(stopped: () => boolean, patient = false, spare = false, silentProgress = false): Promise<Opened> {
     if (!this.paths.aether || !existsSync(this.paths.aether)) throw new Error('WARP core (aether.exe) not found; reinstall OryvexVPN')
-    await this.ensureWarpAccount(stopped)
+    await this.ensureWarpAccount(stopped, this.warpDir, silentProgress)
     const net = await currentNetwork(this.paths.hello)
     const state = this.readWarpState()
     const prefMode = this.settings?.warpMode ?? 'auto'
@@ -2351,7 +2358,7 @@ export class Core extends EventEmitter {
     let won: WarpWinner | undefined
     const started: ChildProcess[] = []
     const halt = () => !!won || stopped()
-    const opts: WarpLaunch = { fresh: true, timeoutMs: patient ? WARP_ATTEMPT_MS : WARP_APART_MS, halt, onChild: (c) => started.push(c) }
+    const opts: WarpLaunch = { fresh: true, timeoutMs: patient ? WARP_ATTEMPT_MS : WARP_APART_MS, halt, silentProgress, onChild: (c) => started.push(c) }
     const attempts: Promise<WarpWinner>[] = []
     const add = (launch: Promise<WarpWinner>): Promise<WarpWinner> => {
       const one = launch.then((w) => this.proven(w, halt))
@@ -2396,11 +2403,11 @@ export class Core extends EventEmitter {
         if (stopped()) throw new Cancelled()
       }
       if (!won && !stopped()) {
-        // Engage Aether's native built-in thorough endpoint scanner (--scan thorough --no-quick-reconnect --noize gfw) before giving up on via-WARP chaining.
+        // UAC-style bounded parallel fast endpoint scan (max 30s) racing all lanes concurrently — never stalls for 270s+.
         const deepNoize: AetherNoizeProfile = this.settings?.warpNoizeProfile && this.settings.warpNoizeProfile !== 'auto' ? (this.settings.warpNoizeProfile as AetherNoizeProfile) : 'gfw'
-        this.log(`Free WARP (via-WARP chain): fast gateways did not answer; engaging Aether built-in thorough scanner (--scan thorough --no-quick-reconnect --noize ${deepNoize})`)
-        const deepMethods: WarpMethod[] = [...new Set([...methods, 'h2', 'h2-fragment', 'h3', 'wireguard'])] as WarpMethod[]
-        const deepOpts: WarpLaunch = { ...opts, peer: undefined, fresh: true, scanMode: 'thorough', noize: deepNoize, timeoutMs: 270_000 }
+        this.log(`Free WARP (via-WARP chain): fast gateways did not answer; starting bounded parallel fast scan (--scan fast --noize ${deepNoize}, 30s cap)`)
+        const deepMethods: WarpMethod[] = [...new Set([...methods, 'h3', 'h2', 'h2-fragment', 'wireguard'])] as WarpMethod[]
+        const deepOpts: WarpLaunch = { ...opts, peer: undefined, fresh: true, scanMode: 'fast', noize: deepNoize, timeoutMs: 30_000 }
         try {
           const deepTries = this.readyMethods(deepMethods).map(async (m) => {
             const up = await this.launchWarp(m, await freePort(), deepOpts)
@@ -3348,10 +3355,11 @@ export class Core extends EventEmitter {
       winner = await this.raceWarp(attempts, wait ? prefer : undefined, account, halt)
     } catch (e) {
       this.checkCancelled(gen)
-      // Cached/fast gateways failed ("no gateway to connect"): engage Aether's native built-in thorough scanner + GFW obfuscation.
-      this.log('Free WARP: no fast gateway responded; engaging Aether built-in thorough scanner (--scan thorough --no-quick-reconnect --noize gfw)')
-      this.progress('WARP: auto-scanning Cloudflare edges + GFW obfuscation (HTTP/2 · Fragment · HTTP/3 · WireGuard)…')
-      const deepMethods: WarpMethod[] = [...new Set<WarpMethod>([...methods, 'h2', 'h2-fragment', 'h3', 'wireguard'])]
+      // UAC-style bounded parallel fast endpoint scan (30s cap) racing all lanes simultaneously.
+      const deepNoize: AetherNoizeProfile = this.settings?.warpNoizeProfile && this.settings.warpNoizeProfile !== 'auto' ? (this.settings.warpNoizeProfile as AetherNoizeProfile) : 'gfw'
+      this.log(`Free WARP: fast gateways did not respond; running UAC-style parallel fast scan (--scan fast --noize ${deepNoize}, 30s cap)`)
+      this.progress('Scanning endpoints in parallel across all lanes…')
+      const deepMethods: WarpMethod[] = [...new Set<WarpMethod>([...methods, 'h3', 'h2', 'h2-fragment', 'wireguard'])]
       try {
         const deepAttempts = await Promise.all(deepMethods.map(async (method) => ({ method, port: await freePort() })))
         winner = await Promise.any(
@@ -3360,9 +3368,9 @@ export class Core extends EventEmitter {
               account,
               fresh: true,
               peer: undefined,
-              scanMode: 'thorough',
-              noize: 'gfw',
-              timeoutMs: 270_000,
+              scanMode: 'fast',
+              noize: deepNoize,
+              timeoutMs: 30_000,
               halt
             })
           )
@@ -4251,7 +4259,6 @@ export class Core extends EventEmitter {
   log(text: string, level: LogLine['level'] = 'info'): void {
     const line: LogLine = { time: Date.now(), level, text }
     this.logs.push(line)
-    if (this.logs.length > MAX_LOGS) this.logs.splice(0, this.logs.length - MAX_LOGS)
     this.emit('log', line)
   }
 
@@ -4357,7 +4364,7 @@ export class Core extends EventEmitter {
     }
     if (!waited && this.status.state !== 'stopped') await this.stop()
     if (!existsSync(this.paths.singBox)) throw new Error(`sing-box not found at ${this.paths.singBox}`)
-    this.setStatus({ state: 'starting', mode: settings.mode, serverId: server.id, connectingAt: Date.now(), progress: 'Checking your network' })
+    this.setStatus({ state: 'starting', mode: settings.mode, serverId: server.id, connectingAt: Date.now(), progress: server.protocol === 'vpngate' ? 'Connecting to VPN Gate' : server.protocol === 'veepn' ? 'Connecting to VeePN' : server.protocol === 'onevpn' ? 'Connecting to 1VPN' : server.protocol === 'psiphon' ? 'Connecting to Psiphon' : server.protocol === 'lantern' ? 'Connecting to Lantern' : server.protocol === 'proton' ? 'Connecting to Proton VPN' : server.protocol === 'firefox' ? 'Connecting to Firefox VPN' : server.protocol === 'tor' ? 'Connecting to Tor' : server.protocol === 'warp' || server.engine === 'aether' ? 'Checking saved endpoints in parallel…' : 'Initializing connection', warp: undefined, warpFirefox: undefined, firefoxPsiphon: undefined, hops: undefined, exit: undefined })
     this.settings = settings
     this.censoredDnsWarned = false
     this.openedWay = undefined

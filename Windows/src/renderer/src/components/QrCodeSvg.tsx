@@ -295,7 +295,7 @@ export function QrCodeSvg({ value, size = 172, className }: { value: string; siz
       aria-label={t('LAN / Hotspot QR Code')}
     >
       <rect width={total} height={total} fill="#FFFFFF" rx="2" />
-      <path d={rects.join('')} fill="#0B0F17" />
+      <path d={rects.join('')} fill="#000000" />
     </svg>
   )
 }

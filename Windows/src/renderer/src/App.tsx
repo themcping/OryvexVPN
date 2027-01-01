@@ -1,13 +1,13 @@
 import { TitleBar } from './components/TitleBar'
 import { getOryvexTheme } from '../../shared/themes'
 import { useCallback, useEffect, useRef, useState, type ReactElement, type ReactNode } from 'react'
-import { ArrowDown, ArrowUp, Download, Sliders, Zap } from 'lucide-react'
+import { ArrowDown, ArrowUp, Download, Globe, Loader2, Sliders, Zap } from 'lucide-react'
 import { Planet, PlugsConnected, WifiHigh, ShieldCheck, SlidersHorizontal, SquaresFour, TerminalWindow, Wrench, type Icon as PhosphorIcon } from '@phosphor-icons/react'
 import { toast } from 'sonner'
 import type { AppState, CoreStatus, DiagnosticAlert, DiagnosticAlertActionId, LogLine, TrafficStats, UpdateStatus } from '../../shared/types'
 import { errorMessage, speed } from './format'
 import { cn } from '@/lib/utils'
-import { setLanguage, t } from './i18n'
+import { setLanguage, t, type Lang } from './i18n'
 import { Flag, StatusDot, WarpMark, warpLocation, type Tone } from '@/components/common'
 import { hopName } from '@/components/Ways'
 import { Toaster } from '@/components/ui/misc'
@@ -42,6 +42,8 @@ export interface PageProps {
   go: (page: Page, tab?: string) => void
   /** The tab the page was opened on, if any. */
   tab?: string
+  /** Switches the app language with a smooth In & Out loader overlay. */
+  onLanguageChange?: (lang: Lang) => void
 }
 
 /** OryvexVPN Top Navigation pages (including dedicated LAN / Hotspot sharing section). */
@@ -99,6 +101,28 @@ export function App() {
     current: ''
   })
   const [showUpdateModal, setShowUpdateModal] = useState(false)
+  const [langLoader, setLangLoader] = useState<{ target: Lang; exiting: boolean } | null>(null)
+  const langTimerRef = useRef<number[]>([])
+
+  const switchLanguage = useCallback((next: Lang) => {
+    langTimerRef.current.forEach((id) => window.clearTimeout(id))
+    langTimerRef.current = []
+    setLangLoader({ target: next, exiting: false })
+    const t1 = window.setTimeout(() => {
+      void api.updateSettings({ language: next })
+      const t2 = window.setTimeout(() => {
+        setLangLoader((cur) => (cur ? { ...cur, exiting: true } : null))
+        const t3 = window.setTimeout(() => setLangLoader(null), 210)
+        langTimerRef.current.push(t3)
+      }, 260)
+      langTimerRef.current.push(t2)
+    }, 180)
+    langTimerRef.current.push(t1)
+  }, [])
+
+  useEffect(() => () => {
+    langTimerRef.current.forEach((id) => window.clearTimeout(id))
+  }, [])
   const [dismissedUpdateVer, setDismissedUpdateVer] = useState<string | null>(null)
   useEffect(() => {
     const ver = update.update?.version
@@ -110,7 +134,7 @@ export function App() {
   useEffect(() => {
     void api.getState().then(setState)
     void api.getStatus().then(setStatus)
-    void api.getLogs().then((lines) => setLogs(lines.length > 500 ? lines.slice(-500) : lines))
+    void api.getLogs().then((lines) => setLogs(lines))
     void api.getUpdate().then(setUpdate)
     const offs = [
       api.onState(setState),
@@ -120,13 +144,13 @@ export function App() {
         if (s.error && pageRef.current !== 'home') toast.error(t(s.error), errorToast(() => setPage('logs')))
       }),
       api.onStats(setStats),
-      api.onLogs((lines) => setLogs((prev) => { const next = [...prev, ...lines]; return next.length > 500 ? next.slice(-500) : next })),
+      api.onLogs((lines) => setLogs((prev) => [...prev, ...lines])),
       api.onResync(() => {
         void api.getStatus().then((s) => {
           setStatus(s)
           if (s.state === 'stopped') setStats(undefined)
         })
-        void api.getLogs().then((lines) => setLogs(lines.length > 500 ? lines.slice(-500) : lines))
+        void api.getLogs().then((lines) => setLogs(lines))
       }),
       api.onUpdate(setUpdate),
       api.onDiagnosticAlert((alert) => {
@@ -213,7 +237,8 @@ export function App() {
       setPage(p)
       setTab(t)
     },
-    tab
+    tab,
+    onLanguageChange: switchLanguage
   }
 
   const summary = connectionSummary(status)
@@ -227,11 +252,11 @@ export function App() {
           healthOk={status.health?.server?.ok}
           version={update.current}
           language={state.settings.language ?? 'en'}
-          onLanguageChange={(language) => void api.updateSettings({ language })}
+          onLanguageChange={switchLanguage}
         />
 
         {/* OryvexVPN Top Pill Navigation Header */}
-        <nav className="oryvex-nav-scroll flex shrink-0 items-center justify-between gap-3 border-b border-border bg-[#0E1420] px-5 py-2 overflow-x-auto">
+        <nav className="oryvex-nav-scroll flex shrink-0 items-center justify-between gap-3 border-b border-border bg-[#050507] px-3 sm:px-5 py-2 overflow-x-auto">
           <div className="flex items-center gap-1.5">
             {NAV.map(({ id, label, icon: Icon }) => {
               const active = page === id
@@ -259,7 +284,7 @@ export function App() {
         </nav>
 
         <main className="min-w-0 flex-1 overflow-x-hidden overflow-y-auto">
-          <div className="mx-auto max-w-5xl px-8 pt-5 pb-7">
+          <div className="mx-auto max-w-5xl px-4 sm:px-6 lg:px-8 pt-4 sm:pt-5 pb-7">
             {page === 'home' && <div className="animate-page-in"><Home {...props} /></div>}
             {page === 'free' && <div className="animate-page-in"><Free {...props} /></div>}
             {page === 'servers' && <div className="animate-page-in"><Servers {...props} /></div>}
@@ -272,7 +297,7 @@ export function App() {
         </main>
 
         {/* OryvexVPN Bottom Telemetry & Quick-Action Footer */}
-        <footer className="flex h-11 shrink-0 items-center justify-between gap-4 border-t border-border bg-[#080C14] px-5 text-xs">
+        <footer className="flex h-11 shrink-0 items-center justify-between gap-4 border-t border-border bg-[#050507] px-3 sm:px-5 text-xs">
           <button
             type="button"
             onClick={() => props.go('home')}
@@ -337,6 +362,7 @@ export function App() {
         }}
         onInstall={() => void run(() => api.installUpdate())}
       />
+      {langLoader && <LanguageSwitchOverlay target={langLoader.target} exiting={langLoader.exiting} />}
     </TooltipProvider>
   )
 }
@@ -438,7 +464,7 @@ function UpdateModal({
       aria-modal="true"
     >
       <div
-        className={`w-full max-w-md overflow-hidden rounded-2xl border border-border/90 bg-gradient-to-b from-[#121A2D] to-[#0B1120] p-6 text-center ${closing ? 'oryvex-modal-exit' : 'oryvex-modal-enter'}`}
+        className={`w-full max-w-md overflow-hidden rounded-2xl border border-border/90 bg-gradient-to-b from-[#0E0E13] to-[#050507] p-6 text-center ${closing ? 'oryvex-modal-exit' : 'oryvex-modal-enter'}`}
         onClick={(e) => e.stopPropagation()}
       >
         <div className="mx-auto mb-4 grid size-14 place-items-center rounded-2xl border border-primary/35 bg-primary/15 text-brand">
@@ -494,6 +520,45 @@ function UpdateModal({
             </Button>
           </div>
         )}
+      </div>
+    </div>
+  )
+}
+
+const LANG_LOADING_COPY: Record<Lang, { title: string; subtitle: string; fontClass: string; dir: 'ltr' | 'rtl' }> = {
+  en: { title: 'Changing app language…', subtitle: 'Please wait a moment…', fontClass: 'oryvex-lang-en', dir: 'ltr' },
+  fa: { title: 'در حال تغییر زبان برنامه…', subtitle: 'لطفاً چند لحظه صبر کنید…', fontClass: 'oryvex-lang-fa', dir: 'rtl' },
+  ru: { title: 'Смена языка приложения…', subtitle: 'Пожалуйста, подождите…', fontClass: 'oryvex-lang-ru', dir: 'ltr' },
+  zh: { title: '正在切换应用语言…', subtitle: '请稍候…', fontClass: 'oryvex-lang-zh', dir: 'ltr' },
+}
+
+function LanguageSwitchOverlay({ target, exiting }: { target: Lang; exiting: boolean }) {
+  const copy = LANG_LOADING_COPY[target] ?? LANG_LOADING_COPY.en
+  return (
+    <div
+      dir={copy.dir}
+      className={cn(
+        'fixed inset-0 z-[100] flex items-center justify-center bg-black/80 p-4 backdrop-blur-md',
+        exiting ? 'oryvex-lang-overlay-exit' : 'oryvex-lang-overlay-enter'
+      )}
+      role="status"
+      aria-live="polite"
+    >
+      <div
+        className={cn(
+          'flex w-full max-w-xs flex-col items-center gap-3.5 rounded-2xl border border-border bg-card px-6 py-6 text-center shadow-2xl',
+          copy.fontClass,
+          exiting ? 'oryvex-modal-exit' : 'oryvex-modal-enter'
+        )}
+      >
+        <div className="relative flex size-14 items-center justify-center rounded-2xl border border-primary/35 bg-primary/12 text-brand">
+          <Globe className="size-6" />
+          <Loader2 className="absolute -inset-1 size-16 animate-spin text-primary/70" strokeWidth={1.5} />
+        </div>
+        <div className="space-y-1">
+          <div className="text-sm font-semibold text-foreground">{copy.title}</div>
+          <div className="text-xs text-muted-foreground">{copy.subtitle}</div>
+        </div>
       </div>
     </div>
   )

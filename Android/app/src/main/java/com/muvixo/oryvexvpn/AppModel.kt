@@ -1987,26 +1987,18 @@ class AppModel(context: Context) {
 
     // ---------- the log ----------
 
-    /** What sing-box and Xray wrote during the last connection. */
+    /** What sing-box, Xray, WARP, Tor and Fox wrote during the session (unlimited, no truncation). */
     fun readLog(): String {
-        val box = readTail(File(app.filesDir, OryvexVpnService.LOG_FILE))
-        val xray = readTail(File(app.filesDir, OryvexVpnService.XRAY_LOG_FILE), 32 * 1024)
-        val warp = readTail(File(app.filesDir, OryvexVpnService.WARP_LOG_FILE), 32 * 1024)
-        val fox = readTail(File(app.filesDir, FoxCore.LOG_FILE), 32 * 1024)
+        val box = readFullLog(File(app.filesDir, OryvexVpnService.LOG_FILE))
+        val xray = readFullLog(File(app.filesDir, OryvexVpnService.XRAY_LOG_FILE))
+        val warp = readFullLog(File(app.filesDir, OryvexVpnService.WARP_LOG_FILE))
+        val fox = readFullLog(File(app.filesDir, FoxCore.LOG_FILE))
         return listOf(warp, fox, box, xray).filter { it.isNotBlank() }.joinToString("\n")
     }
 
-    private fun readTail(file: File, max: Long = 64 * 1024): String {
+    private fun readFullLog(file: File): String {
         if (!file.exists()) return ""
-        return runCatching {
-            RandomAccessFile(file, "r").use { f ->
-                val start = (f.length() - max).coerceAtLeast(0)
-                f.seek(start)
-                val bytes = ByteArray((f.length() - start).toInt())
-                f.readFully(bytes)
-                String(bytes, Charsets.UTF_8).let { if (start > 0) it.substringAfter('\n') else it }
-            }
-        }.getOrDefault("")
+        return runCatching { file.readText(Charsets.UTF_8) }.getOrDefault("")
     }
 
     companion object {

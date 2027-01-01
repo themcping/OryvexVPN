@@ -18,7 +18,7 @@ class ErrorBoundary extends Component<{ children: ReactNode }, { error?: Error }
   render() {
     if (this.state.error) {
       return (
-        <div className="flex h-screen flex-col items-center justify-center gap-3 bg-[#0B0F17] p-8 text-center text-zinc-200">
+        <div className="flex h-screen flex-col items-center justify-center gap-3 bg-[#000000] p-8 text-center text-zinc-200">
           <h1 className="text-lg font-semibold text-white">OryvexVPN</h1>
           <p className="max-w-md text-xs text-zinc-400">{this.state.error.message}</p>
           <button

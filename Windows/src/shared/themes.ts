@@ -8,10 +8,10 @@ export interface OryvexThemePreset {
 }
 
 export const ORYVEX_DARK_SURFACE = {
-  canvas: '#0B0F17',
-  tile: '#111827',
-  tileHi: '#162033',
-  border: '#1E293B'
+  canvas: '#000000',
+  tile: '#0A0A0D',
+  tileHi: '#121217',
+  border: '#1F1F26'
 } as const
 
 export const ORYVEX_THEMES: OryvexThemePreset[] = [

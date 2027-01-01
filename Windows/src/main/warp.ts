@@ -498,6 +498,33 @@ export type AetherNoizeProfile = 'off' | 'light' | 'firewall' | 'balanced' | 'gf
 
 export type AetherIpStack = 'auto' | 'ipv4' | 'ipv6' | 'dual'
 
+const MASQUE_PORTS = new Set([443, 894, 8443, 2053, 2083, 2087, 2096])
+
+/**
+ * Checks whether a peer ("ip", "ip:port", or "[ipv6]:port") is protocol- and port-compatible with `method`.
+ * Prevents forcing WireGuard UDP endpoints (e.g. 188.114.98.160:8742) onto MASQUE HTTP/2 or HTTP/3 lanes.
+ */
+export function isPeerCompatibleWithMethod(peer: string, method: WarpMethod): boolean {
+  const trimmed = peer.trim()
+  if (!trimmed) return false
+  const colonCount = (trimmed.match(/:/g) ?? []).length
+  const isIpv6 = trimmed.startsWith('[') || colonCount > 1
+  if (isIpv6 && method !== 'h2-ipv6' && method !== 'h3' && method !== 'wireguard') return false
+  if (!isIpv6 && method === 'h2-ipv6') return false
+  let portStr = ''
+  if (trimmed.startsWith('[')) {
+    const idx = trimmed.indexOf(']:')
+    if (idx >= 0) portStr = trimmed.slice(idx + 2)
+  } else if (colonCount === 1) {
+    portStr = trimmed.slice(trimmed.indexOf(':') + 1)
+  }
+  const port = portStr ? Number(portStr) : NaN
+  if (Number.isInteger(port) && port > 0 && !MASQUE_PORTS.has(port) && method !== 'wireguard') {
+    return false
+  }
+  return true
+}
+
 export function warpArgs(method: WarpMethod, port: number, configFile: string, peer?: string, fresh = false, verifyGateway = false, psiphon?: PsiphonChain, sni = MASQUE_SNIS[0], handoff?: WarpHandoff | WarpProxyStart, upstreamPort?: number, scanMode?: AetherScanMode, noize?: AetherNoizeProfile, ech = false, ipStack: AetherIpStack = 'auto'): string[] {
   // The handshake moves to this line by QUIC connection migration, so only HTTP/3 over IPv4 can.
   const via = handoff && method === 'h3' ? handoff : undefined

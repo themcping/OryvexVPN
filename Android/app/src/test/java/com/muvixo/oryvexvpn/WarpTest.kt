@@ -241,4 +241,24 @@ class WarpTest {
         val kept = Subscription("s", "https://x", "X", usage = u)
         assertEquals(kept, Subscription.fromJson(kept.toJson()))
     }
+
+    @Test
+    fun peerCompatibilityPreventsWireGuardPortOnMasque() {
+        assertTrue(Warp.isPeerCompatible("188.114.98.160:8742", Warp.Method.WIREGUARD))
+        assertFalse(Warp.isPeerCompatible("188.114.98.160:8742", Warp.Method.H2))
+        assertFalse(Warp.isPeerCompatible("188.114.98.160:8742", Warp.Method.H2_FRAGMENT))
+        assertFalse(Warp.isPeerCompatible("188.114.98.160:8742", Warp.Method.H2_HIDDEN))
+        assertFalse(Warp.isPeerCompatible("188.114.98.160:8742", Warp.Method.H3))
+        assertTrue(Warp.isPeerCompatible("162.159.198.4:443", Warp.Method.H2_FRAGMENT))
+        assertTrue(Warp.isPeerCompatible("162.159.198.4:443", Warp.Method.H3))
+        assertTrue(Warp.isPeerCompatible("[2606:4700:d0::a29f:c001]:443", Warp.Method.H2_IPV6))
+        assertFalse(Warp.isPeerCompatible("162.159.198.4:443", Warp.Method.H2_IPV6))
+        assertFalse(Warp.isPeerCompatible("[2606:4700:d0::a29f:c001]:443", Warp.Method.H2))
+        assertEquals(Warp.Method.WIREGUARD, Warp.methodForLane("WIREGUARD"))
+        assertEquals(Warp.Method.WIREGUARD, Warp.methodForLane("wg_c6"))
+        assertEquals(Warp.Method.H2_FRAGMENT, Warp.methodForLane("h2v4"))
+        assertEquals(963, Warp.parseRttMs("[+] profile 'stun-c0' passed handshake + data-plane (rtt 963.006094ms)"))
+        assertEquals(2056, Warp.parseRttMs("[+] profile 'stun-c0' passed handshake + data-plane (rtt 2.056552551s)"))
+        assertEquals(788, Warp.parseRttMs("[+] wireguard exit: 104.28.214.165, IR via EVN, 788ms to cloudflare, warp on"))
+    }
 }

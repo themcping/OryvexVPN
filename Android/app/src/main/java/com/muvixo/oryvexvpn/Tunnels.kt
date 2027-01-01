@@ -47,7 +47,7 @@ class Tunnels(private val context: Context, private val log: File, private val a
 
     // ---------- one tunnel ----------
 
-    private fun runner() = WarpRunner(context, log).also {
+    private fun runner(silent: Boolean = false) = WarpRunner(context, log, silentProgress = silent).also {
         runners += it
         if (stopped) it.stop()
     }
@@ -64,8 +64,8 @@ class Tunnels(private val context: Context, private val log: File, private val a
             WayKind.Lantern -> free.openLantern(loc, o)
             WayKind.Proton -> free.openProton(loc, o)
             WayKind.Firefox -> FoxCore.get(context).let { core -> Opened(core.connect(loc, through) { halt() }) { core.disconnect() } }
-            WayKind.Psiphon -> runner().openPsiphon(loc, through, listOfNotNull(apart, inside?.id).joinToString("-").ifEmpty { null }, halt)
-            WayKind.Warp -> if (through != null) runner().openInside(through, halt) else runner().openApart(halt)
+            WayKind.Psiphon -> runner(silent = true).openPsiphon(loc, through, listOfNotNull(apart, inside?.id).joinToString("-").ifEmpty { null }, halt)
+            WayKind.Warp -> if (through != null) runner(silent = inside != null).openInside(through, halt) else runner(silent = inside != null).openApart(halt)
         }
         open += opened
         return opened

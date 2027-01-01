@@ -161,7 +161,7 @@ fun OryvexRouteMap(
             val h = size.height
 
             // Subtle lat/lon coordinate grid
-            val gridColor = Color(0xFF1E293B).copy(alpha = 0.42f)
+            val gridColor = Color(0xFF1F1F26).copy(alpha = 0.42f)
             val dashGrid = PathEffect.dashPathEffect(floatArrayOf(3f, 7f), 0f)
             for (i in 1..4) {
                 val y = h * (i / 5f)
@@ -318,7 +318,7 @@ fun OryvexRouteMap(
             Row(
                 Modifier
                     .clip(CircleShape)
-                    .background(Color(0xFF0B0F17).copy(alpha = 0.88f))
+                    .background(Color(0xFF000000).copy(alpha = 0.88f))
                     .border(1.dp, accent.copy(alpha = 0.45f), CircleShape)
                     .padding(horizontal = 8.dp, vertical = 3.dp),
                 verticalAlignment = Alignment.CenterVertically,
@@ -336,8 +336,8 @@ fun OryvexRouteMap(
                 Row(
                     Modifier
                         .clip(CircleShape)
-                        .background(Color(0xFF0B0F17).copy(alpha = 0.88f))
-                        .border(1.dp, Color(0xFF243247), CircleShape)
+                        .background(Color(0xFF000000).copy(alpha = 0.88f))
+                        .border(1.dp, Color(0xFF1F1F26), CircleShape)
                         .padding(horizontal = 8.dp, vertical = 3.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
@@ -358,7 +358,7 @@ fun OryvexRouteMap(
                     .align(Alignment.BottomStart)
                     .padding(horizontal = 10.dp, vertical = 8.dp)
                     .clip(RoundedCornerShape(10.dp))
-                    .background(Color(0xFF0B0F17).copy(alpha = 0.92f))
+                    .background(Color(0xFF000000).copy(alpha = 0.92f))
                     .border(1.dp, emerald.copy(alpha = 0.4f), RoundedCornerShape(10.dp))
                     .padding(horizontal = 8.dp, vertical = 4.dp),
                 verticalAlignment = Alignment.CenterVertically,

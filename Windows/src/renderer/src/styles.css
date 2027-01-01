@@ -88,36 +88,36 @@
   --oryvex-primary: #2563EB;
   --oryvex-hi: #60A5FA;
   --oryvex-deep: #1D4ED8;
-  --background: #0B0F17;
-  --foreground: #F1F5F9;
-  --card: #111827;
-  --card-foreground: #F1F5F9;
-  --popover: #162033;
-  --popover-foreground: #F1F5F9;
+  --background: #000000;
+  --foreground: #F5F5F7;
+  --card: #0A0A0D;
+  --card-foreground: #F5F5F7;
+  --popover: #121217;
+  --popover-foreground: #F5F5F7;
   --primary: var(--oryvex-primary);
   --primary-foreground: #FFFFFF;
   --brand: var(--oryvex-hi);
-  --secondary: #1E293B;
-  --secondary-foreground: #F1F5F9;
-  --muted: #162033;
-  --muted-foreground: #94A3B8;
-  --accent: #1E293B;
-  --accent-foreground: #F1F5F9;
+  --secondary: #17171D;
+  --secondary-foreground: #F5F5F7;
+  --muted: #121217;
+  --muted-foreground: #9898A6;
+  --accent: #18181F;
+  --accent-foreground: #F5F5F7;
   --destructive: #EF4444;
   --destructive-foreground: #FFFFFF;
   --success: #22C55E;
   --warning: #F59E0B;
   --info: #38BDF8;
-  --border: #1E293B;
-  --input: #334155;
+  --border: #1F1F26;
+  --input: #2A2A34;
   --ring: var(--oryvex-hi);
-  --sidebar: #080B12;
+  --sidebar: #000000;
   --sidebar-foreground: #F1F5F9;
   --sidebar-primary: var(--oryvex-primary);
   --sidebar-primary-foreground: #FFFFFF;
-  --sidebar-accent: #162033;
+  --sidebar-accent: #121217;
   --sidebar-accent-foreground: #F1F5F9;
-  --sidebar-border: #1E293B;
+  --sidebar-border: #1F1F26;
   --sidebar-ring: var(--oryvex-hi);
 }
 
@@ -265,13 +265,13 @@ html[lang='zh-CN'] * {
     background: transparent;
   }
   ::-webkit-scrollbar-thumb {
-    background: #1E293B;
+    background: #1F1F26;
     border-radius: 999px;
     border: 2px solid transparent;
     background-clip: content-box;
   }
   ::-webkit-scrollbar-thumb:hover {
-    background: #334155;
+    background: #2A2A34;
     background-clip: content-box;
   }
 }
@@ -458,15 +458,15 @@ html[lang='zh-CN'] * {
   font-family: 'Vazirmatn', 'Geist', system-ui, -apple-system, sans-serif;
 }
 
-/* OryvexVPN Matte Flat Dark Refinement */
+/* OryvexVPN Pure-Black + Accent Refinement */
 .bg-card {
-  background-color: #111827;
-  border-color: #1E293B;
-  transition: border-color 160ms ease, background-color 160ms ease;
+  background-color: var(--card);
+  border-color: var(--border);
+  transition: border-color 180ms ease, background-color 180ms ease, transform 180ms cubic-bezier(0.16, 1, 0.3, 1);
 }
 [data-slot="card"] {
-  background-color: #111827;
-  border: 1px solid #1E293B;
+  background-color: var(--card);
+  border: 1px solid var(--border);
 }
 
 /* Bottom-side SweetAlert smooth diagonal IN & OUT animations (RTL-aware) */
@@ -770,6 +770,61 @@ button, input, select, textarea {
   .oryvex-popover-exit,
   .oryvex-card-enter,
   .oryvex-card-exit {
+    animation: none !important;
+  }
+}
+
+/* Language Switcher Overlay smooth IN & OUT */
+@keyframes oryvex-lang-overlay-in {
+  from { opacity: 0; backdrop-filter: blur(0px); }
+  to { opacity: 1; backdrop-filter: blur(10px); }
+}
+@keyframes oryvex-lang-overlay-out {
+  from { opacity: 1; backdrop-filter: blur(10px); }
+  to { opacity: 0; backdrop-filter: blur(0px); }
+}
+.oryvex-lang-overlay-enter {
+  animation: oryvex-lang-overlay-in 220ms cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+.oryvex-lang-overlay-exit {
+  animation: oryvex-lang-overlay-out 200ms cubic-bezier(0.4, 0, 1, 1) both;
+  pointer-events: none;
+}
+
+/* Unified smooth IN & OUT micro-transitions for cards, buttons, and tabs */
+@keyframes oryvex-fade-in {
+  from { opacity: 0; transform: translate3d(0, 6px, 0); }
+  to { opacity: 1; transform: translate3d(0, 0, 0); }
+}
+@keyframes oryvex-fade-out {
+  from { opacity: 1; transform: translate3d(0, 0, 0); }
+  to { opacity: 0; transform: translate3d(0, -4px, 0); }
+}
+.oryvex-fade-enter {
+  animation: oryvex-fade-in 200ms cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+.oryvex-fade-exit {
+  animation: oryvex-fade-out 160ms cubic-bezier(0.4, 0, 1, 1) both;
+}
+
+/* Responsive desktop resize polish across narrow, medium, and compact windows */
+@media (max-width: 860px) {
+  .oryvex-nav-scroll {
+    padding-left: 12px !important;
+    padding-right: 12px !important;
+  }
+}
+@media (max-width: 640px) {
+  .oryvex-titlebar {
+    padding-left: 8px !important;
+    padding-right: 8px !important;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .oryvex-lang-overlay-enter,
+  .oryvex-lang-overlay-exit,
+  .oryvex-fade-enter,
+  .oryvex-fade-exit {
     animation: none !important;
   }
 }

@@ -92,6 +92,60 @@ object Warp {
         val takesGateway get() = this == H2 || this == H2_FRAGMENT || this == H2_HIDDEN || this == GOOL || this == MIM_H2
     }
 
+    /** Ports that Cloudflare MASQUE (HTTP/2 & HTTP/3) accepts. Non-MASQUE UDP ports (e.g. 2408, 8742) are WireGuard-only. */
+    private val MASQUE_PORTS = setOf(443, 894, 8443, 2053, 2083, 2087, 2096)
+    private val RTT_PATTERN = Regex("(?:rtt\s*=\s*|rtt\s+)([\d.]+)(ms|s)\b|\b(\d+)ms to cloudflare", RegexOption.IGNORE_CASE)
+
+    /** Resolves a cached lane name (e.g. "WIREGUARD", "wg_c6", "H2_FRAGMENT") to its Warp.Method, if known. */
+    fun methodForLane(lane: String?): Method? {
+        val norm = lane?.trim()?.lowercase()?.replace('-', '_') ?: return null
+        if (norm.isEmpty()) return null
+        return when (norm) {
+            "wg", "wg_c6", "wireguard" -> Method.WIREGUARD
+            "h2v4", "h2_fragment" -> Method.H2_FRAGMENT
+            "h2v6", "h2_ipv6" -> Method.H2_IPV6
+            "h2_hidden" -> Method.H2_HIDDEN
+            "h2", "xhope" -> Method.H2
+            "h3", "h3scout" -> Method.H3
+            "gool" -> Method.GOOL
+            "gool_h3" -> Method.GOOL_H3
+            "mim_h2" -> Method.MIM_H2
+            else -> Method.entries.firstOrNull { it.name.equals(norm, ignoreCase = true) }
+        }
+    }
+
+    /**
+     * Checks whether `peer` (ip or ip:port or [ipv6]:port) is protocol- and port-compatible with `method`.
+     * Prevents forcing WireGuard UDP endpoints (e.g. 188.114.98.160:8742) onto MASQUE HTTP/2 or HTTP/3 lanes.
+     */
+    fun isPeerCompatible(peer: String, method: Method): Boolean {
+        val trimmed = peer.trim()
+        if (trimmed.isEmpty()) return false
+        val isIpv6 = trimmed.startsWith("[") || (trimmed.count { it == ':' } > 1)
+        if (isIpv6 && method !in setOf(Method.H2_IPV6, Method.H3, Method.WIREGUARD)) return false
+        if (!isIpv6 && method == Method.H2_IPV6) return false
+        val port = when {
+            trimmed.startsWith("[") -> trimmed.substringAfter("]:", "").toIntOrNull()
+            trimmed.count { it == ':' } == 1 -> trimmed.substringAfter(':').toIntOrNull()
+            else -> null
+        }
+        if (port != null && port !in MASQUE_PORTS && method != Method.WIREGUARD) {
+            return false
+        }
+        return true
+    }
+
+    /** Parses real RTT in milliseconds from an Aether log line (e.g. "rtt 963.006094ms", "rtt 2.05s", "788ms to cloudflare"). */
+    fun parseRttMs(line: String): Int? {
+        val m = RTT_PATTERN.find(line) ?: return null
+        if (m.groupValues[3].isNotEmpty()) {
+            return m.groupValues[3].toIntOrNull()?.coerceAtLeast(1)
+        }
+        val raw = m.groupValues[1].toDoubleOrNull() ?: return null
+        val ms = if (m.groupValues[2].equals("s", ignoreCase = true)) raw * 1000.0 else raw
+        return ms.toInt().coerceAtLeast(1)
+    }
+
     /**
      * Cloudflare's addresses that carry WARP over HTTP/2 on port 443, checked one by one for Bridge
      * on Windows (WARP_GATEWAYS). Each tunnel gets one of its own: the firewall chokes an address

@@ -42,7 +42,7 @@ class EndpointCacheStore(private val file: File) {
         val now = System.currentTimeMillis()
         val all = readAll()
         val list = all.getOrPut(networkKey) { mutableListOf() }
-        val idx = list.indexOfFirst { it.endpoint == endpoint }
+        val idx = list.indexOfFirst { it.endpoint == endpoint && it.lane.equals(lane, ignoreCase = true) }
         if (idx >= 0) {
             val prev = list[idx]
             val blendedPing = if (pingMs > 0) ((prev.pingMs + pingMs) / 2).coerceAtLeast(1) else prev.pingMs
@@ -67,11 +67,11 @@ class EndpointCacheStore(private val file: File) {
     }
 
     @Synchronized
-    fun recordFailure(networkKey: String, endpoint: String) {
+    fun recordFailure(networkKey: String, endpoint: String, lane: String? = null) {
         val now = System.currentTimeMillis()
         val all = readAll()
         val list = all[networkKey] ?: return
-        val idx = list.indexOfFirst { it.endpoint == endpoint }
+        val idx = list.indexOfFirst { it.endpoint == endpoint && (lane == null || it.lane.equals(lane, ignoreCase = true)) }
         if (idx >= 0) {
             val prev = list[idx]
             val next = prev.copy(failures = prev.failures + 1, updatedAtMs = now)
@@ -155,6 +155,6 @@ class EndpointCacheStore(private val file: File) {
         private const val MAX_PER_NETWORK = 24
 
         fun forContext(context: Context): EndpointCacheStore =
-            EndpointCacheStore(File(File(context.filesDir, "warp"), "oryvex-endpoint-cache.json"))
+            EndpointCacheStore(File(File(context.filesDir, "warp"), "endpoint-cache.json"))
     }
 }
