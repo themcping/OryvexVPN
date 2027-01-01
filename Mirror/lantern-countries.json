@@ -1,27 +1,27 @@
 {
-  "updatedAt": "2027-01-01T19:09:48Z",
+  "updatedAt": "2027-01-01T21:51:59Z",
   "engine": "lantern",
   "totalServers": 6,
   "places": [
+    {
+      "code": "FR",
+      "country": "FR",
+      "name": "Marseille"
+    },
     {
       "code": "GB",
       "country": "GB",
       "name": "Cardiff"
     },
     {
-      "code": "NL",
-      "country": "NL",
-      "name": "Amsterdam"
-    },
-    {
-      "code": "SE",
-      "country": "SE",
-      "name": "Stockholm"
+      "code": "MX",
+      "country": "MX",
+      "name": "Monterrey"
     },
     {
       "code": "US",
       "country": "US",
-      "name": "Phoenix"
+      "name": "Ashburn"
     }
   ],
   "countries": [
@@ -33,17 +33,17 @@
       "servers": 3
     },
     {
-      "code": "NETHERLANDS",
-      "country": "NETHERLANDS",
-      "name": "Amsterdam",
-      "countryName": "NETHERLANDS",
+      "code": "FRANCE",
+      "country": "FRANCE",
+      "name": "Marseille",
+      "countryName": "FRANCE",
       "servers": 1
     },
     {
-      "code": "SWEDEN",
-      "country": "SWEDEN",
-      "name": "Stockholm",
-      "countryName": "SWEDEN",
+      "code": "MEXICO",
+      "country": "MEXICO",
+      "name": "Monterrey",
+      "countryName": "MEXICO",
       "servers": 1
     },
     {
