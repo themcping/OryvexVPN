@@ -107,22 +107,24 @@ jobs:
           ]
           check(len(bad_fonts_kt) == 0, f"Zero system fallback FontFamily overrides in Android Kotlin (found: {bad_fonts_kt})")
 
-          print("2. Checking Squircle Shield Connect Button (ZERO click effects) & IN/OUT Animations...")
+          print("2. Checking 60FPS Orbital Core Connect Button, Keep-Alive Navigation & IN/OUT Animations...")
           cb_win = re.sub(r'/\*.*?\*/|//.*', '', Path("Windows/src/renderer/src/components/ConnectButton.tsx").read_text(encoding="utf-8"), flags=re.S)
-          check("oryvex-beam-rect" in cb_win and "rounded-[52px]" in cb_win, "Windows ConnectButton uses Squircle Shield + perimeter beam")
-          check("active:scale" not in cb_win, "Windows ConnectButton has ZERO active:scale click effect")
+          check("oryvex-orbit-cw" in cb_win and "oryvex-core-btn" in cb_win and "oryvex-aura-breathe" in cb_win, "Windows ConnectButton uses 60FPS GPU-composited Orbital Core")
+          app_win = Path("Windows/src/renderer/src/App.tsx").read_text(encoding="utf-8")
+          check("mountedPages" in app_win, "Windows App.tsx uses Keep-Alive visited tab mounting for instant navigation")
 
-          for anim in ["oryvex-trace-perimeter", "oryvex-modal-in", "oryvex-modal-out", "oryvex-backdrop-in", "oryvex-backdrop-out", "oryvex-sweet-in-ltr", "oryvex-sweet-out-ltr", "oryvex-sweet-in-rtl", "oryvex-sweet-out-rtl", "oryvex-popover-in", "oryvex-popover-out"]:
+          for anim in ["oryvex-orbit-cw", "oryvex-orbit-ccw", "oryvex-aura-breathe", "oryvex-modal-in", "oryvex-modal-out", "oryvex-backdrop-in", "oryvex-backdrop-out", "oryvex-sweet-in-ltr", "oryvex-sweet-out-ltr", "oryvex-sweet-in-rtl", "oryvex-sweet-out-rtl", "oryvex-popover-in", "oryvex-popover-out"]:
               check(anim in css, f"Windows styles.css defines animation: {anim}")
 
           comp_kt = Path("Android/app/src/main/java/com/muvixo/oryvexvpn/ui/Components.kt").read_text(encoding="utf-8")
           ck_body = comp_kt[comp_kt.index("fun ConnectKey("):comp_kt.index("private fun KeyNote(")]
-          check("PathMeasure" in ck_body and "RoundedCornerShape" in ck_body, "Android ConnectKey uses Squircle Shield + PathMeasure perimeter beam")
-          check(".scale(" not in ck_body and "collectIsPressedAsState" not in ck_body, "Android ConnectKey has ZERO press scale click effect")
+          check("graphicsLayer" in ck_body and "sweepGradient" in ck_body and "CircleShape" in ck_body, "Android ConnectKey uses 60FPS GPU-composited Orbital Core")
+          check("pressScale" in ck_body, "Android ConnectKey uses smooth spring pressScale feedback")
 
           sa_kt = Path("Android/app/src/main/java/com/muvixo/oryvexvpn/ui/SweetAlertDialog.kt").read_text(encoding="utf-8")
           tg_kt = Path("Android/app/src/main/java/com/muvixo/oryvexvpn/ui/Telegram.kt").read_text(encoding="utf-8")
           main_kt = Path("Android/app/src/main/java/com/muvixo/oryvexvpn/MainActivity.kt").read_text(encoding="utf-8")
+          check("KeepAliveTab" in main_kt, "Android MainActivity uses KeepAliveTab for instant zero-teardown tab switching")
           check("AnimatedVisibility(" in sa_kt and "var displayed by remember" in sa_kt, "Android SweetAlertDialog plays full IN/OUT animations even on programmatic dismiss")
           check("AnimatedVisibility(" in tg_kt and "closeWithAnim(" in tg_kt, "Android TelegramInvite plays smooth IN/OUT animations")
           check("animateColorAsState(" in main_kt and "animateDpAsState(" in main_kt, "Android OryvexBottomBar animates tabs smoothly")
