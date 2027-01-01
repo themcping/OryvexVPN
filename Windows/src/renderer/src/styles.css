@@ -1,0 +1,727 @@
+@import "tailwindcss";
+@import "tw-animate-css";
+
+/* Self-hosted Geist + Vazirmatn fonts so Latin and Persian render crisply offline
+   AND Persian text renders in Vazirmatn even when English/Russian/Chinese is active. */
+@font-face {
+  font-family: 'Geist';
+  src: url('@assets/fonts/Geist-Variable.woff2') format('woff2');
+  font-weight: 100 900;
+  font-display: swap;
+}
+@font-face {
+  font-family: 'Geist Mono';
+  src: url('@assets/fonts/GeistMono-Variable.woff2') format('woff2');
+  font-weight: 100 900;
+  font-display: swap;
+}
+@font-face {
+  font-family: 'Vazirmatn';
+  src: url('@assets/fonts/Vazirmatn-Regular.woff2') format('woff2');
+  font-weight: 100 400;
+  font-display: swap;
+}
+@font-face {
+  font-family: 'Vazirmatn';
+  src: url('@assets/fonts/Vazirmatn-Medium.woff2') format('woff2');
+  font-weight: 500;
+  font-display: swap;
+}
+@font-face {
+  font-family: 'Vazirmatn';
+  src: url('@assets/fonts/Vazirmatn-SemiBold.woff2') format('woff2');
+  font-weight: 600;
+  font-display: swap;
+}
+@font-face {
+  font-family: 'Vazirmatn';
+  src: url('@assets/fonts/Vazirmatn-Bold.woff2') format('woff2');
+  font-weight: 700 900;
+  font-display: swap;
+}
+
+@custom-variant dark (&:is(.dark *));
+
+@theme inline {
+  --font-sans: var(--app-font-sans, 'Geist', 'Vazirmatn', system-ui, -apple-system, 'Segoe UI', sans-serif);
+  --font-mono: 'Geist Mono', 'Vazirmatn', ui-monospace, 'Cascadia Mono', Consolas, monospace;
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --color-card: var(--card);
+  --color-card-foreground: var(--card-foreground);
+  --color-popover: var(--popover);
+  --color-popover-foreground: var(--popover-foreground);
+  --color-primary: var(--primary);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-brand: var(--brand);
+  --color-secondary: var(--secondary);
+  --color-secondary-foreground: var(--secondary-foreground);
+  --color-muted: var(--muted);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-accent: var(--accent);
+  --color-accent-foreground: var(--accent-foreground);
+  --color-destructive: var(--destructive);
+  --color-destructive-foreground: var(--destructive-foreground);
+  --color-success: var(--success);
+  --color-warning: var(--warning);
+  --color-info: var(--info);
+  --color-border: var(--border);
+  --color-input: var(--input);
+  --color-ring: var(--ring);
+  --color-sidebar: var(--sidebar);
+  --color-sidebar-foreground: var(--sidebar-foreground);
+  --color-sidebar-primary: var(--sidebar-primary);
+  --color-sidebar-primary-foreground: var(--sidebar-primary-foreground);
+  --color-sidebar-accent: var(--sidebar-accent);
+  --color-sidebar-accent-foreground: var(--sidebar-accent-foreground);
+  --color-sidebar-border: var(--sidebar-border);
+  --color-sidebar-ring: var(--sidebar-ring);
+  --radius-sm: calc(var(--radius) - 4px);
+  --radius-md: calc(var(--radius) - 2px);
+  --radius-lg: var(--radius);
+  --radius-xl: calc(var(--radius) + 4px);
+}
+
+:root {
+  --radius: 0.625rem;
+  --app-font-sans: 'Geist', 'Vazirmatn', 'Microsoft YaHei UI', 'PingFang SC', 'Segoe UI Emoji', 'Apple Color Emoji', 'Noto Color Emoji', system-ui, -apple-system, sans-serif;
+  --oryvex-primary: #2563EB;
+  --oryvex-hi: #60A5FA;
+  --oryvex-deep: #1D4ED8;
+  --background: #0B0F17;
+  --foreground: #F1F5F9;
+  --card: #111827;
+  --card-foreground: #F1F5F9;
+  --popover: #162033;
+  --popover-foreground: #F1F5F9;
+  --primary: var(--oryvex-primary);
+  --primary-foreground: #FFFFFF;
+  --brand: var(--oryvex-hi);
+  --secondary: #1E293B;
+  --secondary-foreground: #F1F5F9;
+  --muted: #162033;
+  --muted-foreground: #94A3B8;
+  --accent: #1E293B;
+  --accent-foreground: #F1F5F9;
+  --destructive: #EF4444;
+  --destructive-foreground: #FFFFFF;
+  --success: #22C55E;
+  --warning: #F59E0B;
+  --info: #38BDF8;
+  --border: #1E293B;
+  --input: #334155;
+  --ring: var(--oryvex-hi);
+  --sidebar: #080B12;
+  --sidebar-foreground: #F1F5F9;
+  --sidebar-primary: var(--oryvex-primary);
+  --sidebar-primary-foreground: #FFFFFF;
+  --sidebar-accent: #162033;
+  --sidebar-accent-foreground: #F1F5F9;
+  --sidebar-border: #1E293B;
+  --sidebar-ring: var(--oryvex-hi);
+}
+
+html[lang='fa'] {
+  --app-font-sans: 'Vazirmatn', 'Geist', 'Segoe UI', 'Segoe UI Emoji', 'Apple Color Emoji', 'Noto Color Emoji', system-ui, -apple-system, sans-serif;
+  --font-mono: 'Vazirmatn', 'Geist Mono', ui-monospace, 'Cascadia Mono', Consolas, monospace;
+  letter-spacing: 0;
+}
+html[lang='fa'] input,
+html[lang='fa'] button,
+html[lang='fa'] select,
+html[lang='fa'] textarea {
+  font-family: 'Vazirmatn', 'Geist', system-ui, sans-serif;
+  font-variant-numeric: tabular-nums;
+}
+html[lang='fa'] .font-mono,
+html[lang='fa'] code,
+html[lang='fa'] pre {
+  font-family: 'Vazirmatn', 'Geist Mono', ui-monospace, monospace;
+  font-variant-numeric: tabular-nums;
+}
+html[lang='fa'] [dir='ltr'].font-mono,
+html[lang='fa'] [dir='ltr'] .font-mono {
+  font-family: 'Geist Mono', 'Vazirmatn', ui-monospace, monospace;
+}
+html[lang='fa'] *:not([dir='ltr']),
+html[lang='fa'] .tracking-tight,
+html[lang='fa'] .tracking-wide,
+html[lang='fa'] .tracking-wider,
+html[lang='fa'] h1,
+html[lang='fa'] h2,
+html[lang='fa'] h3,
+html[lang='fa'] header,
+html[lang='fa'] nav {
+  letter-spacing: 0 !important;
+  font-feature-settings: normal;
+}
+
+html[lang='ru'] {
+  --app-font-sans: 'Segoe UI', 'Roboto', 'Noto Sans', 'Geist', 'Segoe UI Emoji', system-ui, -apple-system, sans-serif;
+  --font-mono: 'Cascadia Mono', 'Consolas', 'Geist Mono', ui-monospace, monospace;
+}
+html[lang='ru'],
+html[lang='ru'] body,
+html[lang='ru'] header,
+html[lang='ru'] nav,
+html[lang='ru'] h1,
+html[lang='ru'] h2,
+html[lang='ru'] h3,
+html[lang='ru'] button,
+html[lang='ru'] input,
+html[lang='ru'] select,
+html[lang='ru'] textarea {
+  font-family: var(--app-font-sans);
+  font-feature-settings: normal;
+}
+
+html[lang='zh'],
+html[lang='zh-CN'] {
+  --app-font-sans: 'Microsoft YaHei UI', 'PingFang SC', 'Noto Sans SC', 'Geist', 'Segoe UI Emoji', system-ui, -apple-system, sans-serif;
+  --font-mono: 'Cascadia Mono', 'Microsoft YaHei UI', 'Geist Mono', ui-monospace, monospace;
+}
+html[lang='zh'],
+html[lang='zh-CN'],
+html[lang='zh'] body,
+html[lang='zh-CN'] body,
+html[lang='zh'] header,
+html[lang='zh-CN'] header,
+html[lang='zh'] nav,
+html[lang='zh-CN'] nav,
+html[lang='zh'] h1,
+html[lang='zh-CN'] h1,
+html[lang='zh'] h2,
+html[lang='zh-CN'] h2,
+html[lang='zh'] h3,
+html[lang='zh-CN'] h3,
+html[lang='zh'] button,
+html[lang='zh-CN'] button,
+html[lang='zh'] input,
+html[lang='zh-CN'] input,
+html[lang='zh'] select,
+html[lang='zh-CN'] select,
+html[lang='zh'] textarea,
+html[lang='zh-CN'] textarea {
+  font-family: var(--app-font-sans);
+  font-feature-settings: normal;
+}
+html[lang='zh'] *,
+html[lang='zh-CN'] * {
+  letter-spacing: 0 !important;
+}
+
+/* Native language preview fonts (always render each language name in its own script typeface) */
+.oryvex-lang-en {
+  font-family: 'Geist', 'Segoe UI', system-ui, sans-serif !important;
+  letter-spacing: 0 !important;
+}
+.oryvex-lang-fa {
+  font-family: 'Vazirmatn', system-ui, sans-serif !important;
+  letter-spacing: 0 !important;
+}
+.oryvex-lang-ru {
+  font-family: 'Segoe UI', 'Roboto', 'Noto Sans', system-ui, sans-serif !important;
+  letter-spacing: 0 !important;
+}
+.oryvex-lang-zh {
+  font-family: 'Microsoft YaHei UI', 'PingFang SC', 'Noto Sans SC', system-ui, sans-serif !important;
+  letter-spacing: 0 !important;
+}
+
+/* Clean hidden scrollbar for top pill navigation header */
+.oryvex-nav-scroll {
+  scrollbar-width: none;
+}
+.oryvex-nav-scroll::-webkit-scrollbar {
+  display: none;
+}
+
+@layer base {
+  * {
+    @apply border-border outline-ring/50;
+  }
+  html,
+  body,
+  #root {
+    height: 100%;
+    margin: 0;
+    background: var(--background);
+    color: var(--foreground);
+    font-family: var(--font-sans);
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+    font-feature-settings: 'cv02', 'cv03', 'cv04', 'cv11';
+    user-select: none;
+  }
+  ::selection {
+    background: color-mix(in srgb, var(--oryvex-primary) 35%, transparent);
+    color: #fff;
+  }
+  ::-webkit-scrollbar {
+    width: 8px;
+    height: 8px;
+  }
+  ::-webkit-scrollbar-track {
+    background: transparent;
+  }
+  ::-webkit-scrollbar-thumb {
+    background: #1E293B;
+    border-radius: 999px;
+    border: 2px solid transparent;
+    background-clip: content-box;
+  }
+  ::-webkit-scrollbar-thumb:hover {
+    background: #334155;
+    background-clip: content-box;
+  }
+}
+
+.tabular {
+  font-variant-numeric: tabular-nums;
+}
+
+/* Smooth IN & OUT keyframes for pages, custom modals, overlays, and toasts */
+@keyframes oryvex-page-in {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes oryvex-modal-in {
+  from {
+    opacity: 0;
+    transform: scale(0.94) translateY(10px);
+  }
+  to {
+    opacity: 1;
+    transform: scale(1) translateY(0);
+  }
+}
+
+@keyframes oryvex-modal-out {
+  from {
+    opacity: 1;
+    transform: scale(1) translateY(0);
+  }
+  to {
+    opacity: 0;
+    transform: scale(0.94) translateY(8px);
+  }
+}
+
+@keyframes oryvex-backdrop-in {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+@keyframes oryvex-backdrop-out {
+  from {
+    opacity: 1;
+  }
+  to {
+    opacity: 0;
+  }
+}
+
+.animate-page-in {
+  animation: oryvex-page-in 210ms cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+.oryvex-modal-enter {
+  animation: oryvex-modal-in 210ms cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+.oryvex-modal-exit {
+  animation: oryvex-modal-out 170ms cubic-bezier(0.4, 0, 1, 1) both;
+}
+
+.oryvex-backdrop-enter {
+  animation: oryvex-backdrop-in 190ms ease-out both;
+}
+
+.oryvex-backdrop-exit {
+  animation: oryvex-backdrop-out 160ms ease-in both;
+}
+
+/* Custom Radix Dialog smooth IN & OUT */
+[data-slot='dialog-overlay'][data-state='open'] {
+  animation: oryvex-backdrop-in 190ms ease-out both;
+}
+[data-slot='dialog-overlay'][data-state='closed'] {
+  animation: oryvex-backdrop-out 160ms ease-in both;
+}
+[data-slot='dialog-content'][data-state='open'] {
+  animation: oryvex-modal-in 210ms cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+[data-slot='dialog-content'][data-state='closed'] {
+  animation: oryvex-modal-out 160ms cubic-bezier(0.4, 0, 1, 1) both;
+}
+
+/* Sonner pill toast smooth IN & OUT */
+[data-sonner-toaster] [data-sonner-toast] {
+  font-family: var(--font-sans) !important;
+  transition: transform 240ms cubic-bezier(0.16, 1, 0.3, 1), opacity 200ms ease !important;
+}
+
+
+/* Ensure Persian/Arabic text inside English/RU/ZH UI never gets broken connected letters */
+[dir='auto'],
+[dir='rtl'] {
+  letter-spacing: 0 !important;
+  font-feature-settings: normal;
+}
+
+/* Smooth IN & OUT collapsible drawers (connections, subscriptions, server details, accordions, alerts) */
+.oryvex-collapse {
+  display: grid;
+  grid-template-rows: 0fr;
+  opacity: 0;
+  transition: grid-template-rows 210ms cubic-bezier(0.4, 0, 1, 1), opacity 175ms ease-in;
+}
+.oryvex-collapse[data-open='true'] {
+  grid-template-rows: 1fr;
+  opacity: 1;
+  transition: grid-template-rows 260ms cubic-bezier(0.16, 1, 0.3, 1), opacity 220ms ease-out;
+}
+.oryvex-collapse-inner {
+  overflow: hidden;
+  min-height: 0;
+  transform: translateY(-6px);
+  transition: transform 210ms cubic-bezier(0.4, 0, 1, 1);
+}
+.oryvex-collapse[data-open='true'] > .oryvex-collapse-inner {
+  transform: translateY(0);
+  transition: transform 260ms cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+@keyframes oryvex-collapsible-down {
+  from {
+    height: 0;
+    opacity: 0;
+    transform: translateY(-4px);
+  }
+  to {
+    height: var(--radix-collapsible-content-height);
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes oryvex-collapsible-up {
+  from {
+    height: var(--radix-collapsible-content-height);
+    opacity: 1;
+    transform: translateY(0);
+  }
+  to {
+    height: 0;
+    opacity: 0;
+    transform: translateY(-4px);
+  }
+}
+
+[data-radix-collapsible-content],
+[data-slot='collapsible-content'] {
+  overflow: hidden;
+}
+[data-radix-collapsible-content][data-state='open'],
+[data-slot='collapsible-content'][data-state='open'] {
+  animation: oryvex-collapsible-down 230ms cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+[data-radix-collapsible-content][data-state='closed'],
+[data-slot='collapsible-content'][data-state='closed'] {
+  animation: oryvex-collapsible-up 185ms cubic-bezier(0.4, 0, 1, 1) both;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .animate-page-in,
+  .oryvex-modal-enter,
+  .oryvex-modal-exit,
+  .oryvex-backdrop-enter,
+  .oryvex-backdrop-exit {
+    animation: none !important;
+  }
+}
+
+/* Ensure Persian RTL always renders Vazirmatn first across every control & dialog */
+[dir="rtl"], [lang="fa"] {
+  --app-font-sans: 'Vazirmatn', 'Geist', system-ui, -apple-system, sans-serif;
+  font-family: 'Vazirmatn', 'Geist', system-ui, -apple-system, sans-serif;
+}
+
+/* OryvexVPN Matte Flat Dark Refinement */
+.bg-card {
+  background-color: #111827;
+  border-color: #1E293B;
+  transition: border-color 160ms ease, background-color 160ms ease;
+}
+[data-slot="card"] {
+  background-color: #111827;
+  border: 1px solid #1E293B;
+  box-shadow: none;
+}
+
+/* Bottom-side SweetAlert smooth diagonal IN & OUT animations (RTL-aware) */
+@keyframes oryvex-sweet-in-ltr {
+  from { opacity: 0; transform: translate3d(28px, 18px, 0) scale(0.95); }
+  to { opacity: 1; transform: translate3d(0, 0, 0) scale(1); }
+}
+
+@keyframes oryvex-sweet-out-ltr {
+  from { opacity: 1; transform: translate3d(0, 0, 0) scale(1); }
+  to { opacity: 0; transform: translate3d(28px, 18px, 0) scale(0.95); }
+}
+
+@keyframes oryvex-sweet-in-rtl {
+  from { opacity: 0; transform: translate3d(-28px, 18px, 0) scale(0.95); }
+  to { opacity: 1; transform: translate3d(0, 0, 0) scale(1); }
+}
+
+@keyframes oryvex-sweet-out-rtl {
+  from { opacity: 1; transform: translate3d(0, 0, 0) scale(1); }
+  to { opacity: 0; transform: translate3d(-28px, 18px, 0) scale(0.95); }
+}
+
+.oryvex-sweet-enter {
+  animation: oryvex-sweet-in-ltr 240ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.oryvex-sweet-exit {
+  animation: oryvex-sweet-out-ltr 185ms cubic-bezier(0.4, 0, 1, 1) both;
+}
+
+[dir='rtl'] .oryvex-sweet-enter {
+  animation: oryvex-sweet-in-rtl 240ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+[dir='rtl'] .oryvex-sweet-exit {
+  animation: oryvex-sweet-out-rtl 185ms cubic-bezier(0.4, 0, 1, 1) both;
+}
+
+/* Enforce Vazirmatn across ALL elements (including mono, numbers, timers, inputs, SVG text, Radix portals, toasts) in Persian */
+html[lang="fa"],
+html[lang="fa"] body,
+html[lang="fa"] *,
+html[lang="fa"] svg text,
+html[lang="fa"] svg tspan,
+[dir="rtl"] *,
+[lang="fa"] *,
+[dir="rtl"] .font-mono,
+[lang="fa"] .font-mono,
+[dir="rtl"] code,
+[lang="fa"] code,
+[dir="rtl"] pre,
+[lang="fa"] pre,
+html[lang="fa"] [data-sonner-toaster] *,
+html[lang="fa"] [role="dialog"] *,
+html[lang="fa"] [data-radix-popper-content-wrapper] * {
+  font-family: 'Vazirmatn', 'Geist', system-ui, -apple-system, sans-serif !important;
+  font-variant-numeric: tabular-nums;
+}
+
+/* Responsive safeguards for narrow or compact desktop windows */
+@media (max-width: 760px) {
+  .oryvex-sweet-enter,
+  .oryvex-sweet-exit {
+    max-width: calc(100vw - 24px);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .oryvex-sweet-enter,
+  .oryvex-sweet-exit {
+    animation-duration: 1ms !important;
+  }
+}
+
+/* Flagship Squircle Shield connecting perimeter beam */
+@keyframes oryvex-trace-perimeter {
+  from {
+    stroke-dashoffset: 610;
+  }
+  to {
+    stroke-dashoffset: 0;
+  }
+}
+
+.oryvex-beam-rect {
+  fill: none;
+  stroke: var(--brand);
+  stroke-width: 2.6;
+  stroke-linecap: round;
+  stroke-dasharray: 120 490;
+  animation: oryvex-trace-perimeter 1.45s linear infinite;
+}
+
+/* Smooth IN & OUT animations for Radix dropdowns, selects, popovers, and tooltips */
+@keyframes oryvex-popover-in {
+  from {
+    opacity: 0;
+    transform: translate3d(0, 4px, 0) scale(0.96);
+  }
+  to {
+    opacity: 1;
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+}
+
+@keyframes oryvex-popover-out {
+  from {
+    opacity: 1;
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+  to {
+    opacity: 0;
+    transform: translate3d(0, 3px, 0) scale(0.96);
+  }
+}
+
+[data-slot='dropdown-menu-content'][data-state='open'],
+[data-slot='select-content'][data-state='open'],
+[data-slot='tooltip-content'][data-state='open'],
+[data-slot='popover-content'][data-state='open'],
+[data-slot='context-menu-content'][data-state='open'] {
+  animation: oryvex-popover-in 180ms cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+[data-slot='dropdown-menu-content'][data-state='closed'],
+[data-slot='select-content'][data-state='closed'],
+[data-slot='tooltip-content'][data-state='closed'],
+[data-slot='popover-content'][data-state='closed'],
+[data-slot='context-menu-content'][data-state='closed'] {
+  animation: oryvex-popover-out 140ms cubic-bezier(0.4, 0, 1, 1) both;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .oryvex-beam-rect,
+  .oryvex-savebar-enter,
+  .oryvex-savebar-exit,
+  [data-slot='dialog-overlay'],
+  [data-slot='dialog-content'],
+  [data-slot='dropdown-menu-content'],
+  [data-slot='select-content'],
+  [data-slot='tooltip-content'],
+  [data-slot='popover-content'] {
+    animation: none !important;
+  }
+  .oryvex-collapse,
+  .oryvex-collapse-inner {
+    transition: none !important;
+  }
+}
+
+/* Floating Settings Save Bar smooth IN & OUT */
+@keyframes oryvex-savebar-in {
+  from {
+    opacity: 0;
+    transform: translateY(18px) scale(0.96);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+@keyframes oryvex-savebar-out {
+  from {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+  to {
+    opacity: 0;
+    transform: translateY(14px) scale(0.96);
+  }
+}
+
+.oryvex-savebar-enter {
+  animation: oryvex-savebar-in 210ms cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+.oryvex-savebar-exit {
+  animation: oryvex-savebar-out 170ms cubic-bezier(0.4, 0, 1, 1) both;
+}
+
+/* Guarantee bundled Geist / Vazirmatn fonts on all form controls & dialogs */
+button, input, select, textarea {
+  font-family: inherit;
+}
+
+/* OryvexVPN RTL & High-DPI anti-clipping polish (100%–200% Windows scaling) */
+[dir="rtl"] body,
+[dir="rtl"] button,
+[dir="rtl"] span {
+  line-height: 1.55;
+}
+.oryvex-metric-value {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  font-variant-numeric: tabular-nums;
+}
+
+/* SweetAlert badge spring pop, ripple ring & SVG stroke draw */
+@keyframes oryvex-sweet-icon-pop {
+  0% {
+    opacity: 0;
+    transform: scale(0.68);
+  }
+  62% {
+    opacity: 1;
+    transform: scale(1.07);
+  }
+  100% {
+    opacity: 1;
+    transform: scale(1);
+  }
+}
+
+@keyframes oryvex-sweet-ring {
+  0% {
+    opacity: 0.55;
+    transform: scale(0.92);
+  }
+  100% {
+    opacity: 0;
+    transform: scale(1.38);
+  }
+}
+
+@keyframes oryvex-sweet-draw {
+  from {
+    stroke-dasharray: 48;
+    stroke-dashoffset: 48;
+  }
+  to {
+    stroke-dasharray: 48;
+    stroke-dashoffset: 0;
+  }
+}
+
+.oryvex-sweet-icon-pop {
+  animation: oryvex-sweet-icon-pop 340ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.oryvex-sweet-ring {
+  animation: oryvex-sweet-ring 720ms cubic-bezier(0.16, 1, 0.3, 1) 80ms both;
+}
+
+.oryvex-sweet-draw {
+  stroke-dasharray: 48;
+  stroke-dashoffset: 48;
+  animation: oryvex-sweet-draw 340ms cubic-bezier(0.22, 1, 0.36, 1) 120ms forwards;
+}
+
+.oryvex-sweet-draw-delayed {
+  stroke-dasharray: 48;
+  stroke-dashoffset: 48;
+  animation: oryvex-sweet-draw 280ms cubic-bezier(0.22, 1, 0.36, 1) 200ms forwards;
+}

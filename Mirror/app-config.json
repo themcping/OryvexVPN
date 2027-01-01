@@ -1,0 +1,47 @@
+{
+  "schemaVersion": 1,
+  "telegram": {
+    "channelUrl": "https://t.me/oryvexprojects",
+    "handle": "@oryvexprojects",
+    "displayHost": "t.me/oryvexprojects"
+  },
+  "updates": {
+    "githubRepo": "TheMcPing/OryvexVPN",
+    "releasesApiUrl": "https://api.github.com/repos/TheMcPing/OryvexVPN/releases/latest",
+    "releasesListApiUrl": "https://api.github.com/repos/TheMcPing/OryvexVPN/releases?per_page=5",
+    "releasesPageUrl": "https://github.com/TheMcPing/OryvexVPN/releases",
+    "customManifestUrl": ""
+  },
+  "diagnostics": {
+    "defaultTestUrl": "https://www.gstatic.com/generate_204",
+    "fallbackTestUrls": [
+      "https://cp.cloudflare.com/generate_204",
+      "https://connectivitycheck.gstatic.com/generate_204",
+      "https://www.google.com/generate_204"
+    ],
+    "realConnectivityUrls": [
+      "https://www.gstatic.com/generate_204",
+      "https://cp.cloudflare.com/generate_204"
+    ]
+  },
+  "discord": {
+    "configFile": "discord-rpc.json",
+    "clientId": "1583062078174789664",
+    "buttons": [
+      {
+        "label": "Get OryvexVPN",
+        "url": "https://github.com/TheMcPing/OryvexVPN"
+      },
+      {
+        "label": "Telegram Channel",
+        "url": "https://t.me/oryvexprojects"
+      }
+    ]
+  },
+  "links": {
+    "repoUrl": "https://github.com/TheMcPing/OryvexVPN",
+    "issuesUrl": "https://github.com/TheMcPing/OryvexVPN/issues",
+    "mirrorBaseUrl": "https://raw.githubusercontent.com/TheMcPing/OryvexVPN/main/Mirror",
+    "mirrorCdnUrl": "https://cdn.jsdelivr.net/gh/TheMcPing/OryvexVPN@main/Mirror"
+  }
+}

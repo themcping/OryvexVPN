@@ -1,0 +1,1001 @@
+{
+  "updatedAt": "2026-12-30T23:30:08Z",
+  "engine": "psiphon",
+  "schemaVersion": 2,
+  "totalRegions": 52,
+  "totalServers": 52,
+  "regions": [
+    "AL",
+    "AU",
+    "AT",
+    "BE",
+    "BR",
+    "BG",
+    "CA",
+    "CL",
+    "CO",
+    "HR",
+    "CZ",
+    "DK",
+    "EE",
+    "FI",
+    "FR",
+    "DE",
+    "GR",
+    "HK",
+    "HU",
+    "IN",
+    "ID",
+    "IE",
+    "IL",
+    "IT",
+    "JP",
+    "LV",
+    "LT",
+    "MY",
+    "MX",
+    "MD",
+    "NL",
+    "NZ",
+    "NO",
+    "PE",
+    "PH",
+    "PL",
+    "PT",
+    "RO",
+    "RS",
+    "SG",
+    "SK",
+    "ZA",
+    "KR",
+    "ES",
+    "SE",
+    "CH",
+    "TW",
+    "TH",
+    "TR",
+    "UA",
+    "GB",
+    "US"
+  ],
+  "places": [
+    {
+      "code": "AL",
+      "country": "AL",
+      "name": "Albania",
+      "nameFa": "آلبانی",
+      "region": "Europe",
+      "flag": "🇦🇱",
+      "servers": 1
+    },
+    {
+      "code": "AU",
+      "country": "AU",
+      "name": "Australia",
+      "nameFa": "استرالیا",
+      "region": "Asia-Pacific",
+      "flag": "🇦🇺",
+      "servers": 1
+    },
+    {
+      "code": "AT",
+      "country": "AT",
+      "name": "Austria",
+      "nameFa": "اتریش",
+      "region": "Europe",
+      "flag": "🇦🇹",
+      "servers": 1
+    },
+    {
+      "code": "BE",
+      "country": "BE",
+      "name": "Belgium",
+      "nameFa": "بلژیک",
+      "region": "Europe",
+      "flag": "🇧🇪",
+      "servers": 1
+    },
+    {
+      "code": "BR",
+      "country": "BR",
+      "name": "Brazil",
+      "nameFa": "برزیل",
+      "region": "Americas",
+      "flag": "🇧🇷",
+      "servers": 1
+    },
+    {
+      "code": "BG",
+      "country": "BG",
+      "name": "Bulgaria",
+      "nameFa": "بلغارستان",
+      "region": "Europe",
+      "flag": "🇧🇬",
+      "servers": 1
+    },
+    {
+      "code": "CA",
+      "country": "CA",
+      "name": "Canada",
+      "nameFa": "کانادا",
+      "region": "Americas",
+      "flag": "🇨🇦",
+      "servers": 1
+    },
+    {
+      "code": "CL",
+      "country": "CL",
+      "name": "Chile",
+      "nameFa": "شیلی",
+      "region": "Americas",
+      "flag": "🇨🇱",
+      "servers": 1
+    },
+    {
+      "code": "CO",
+      "country": "CO",
+      "name": "Colombia",
+      "nameFa": "کلمبیا",
+      "region": "Americas",
+      "flag": "🇨🇴",
+      "servers": 1
+    },
+    {
+      "code": "HR",
+      "country": "HR",
+      "name": "Croatia",
+      "nameFa": "کرواسی",
+      "region": "Europe",
+      "flag": "🇭🇷",
+      "servers": 1
+    },
+    {
+      "code": "CZ",
+      "country": "CZ",
+      "name": "Czechia",
+      "nameFa": "جمهوری چک",
+      "region": "Europe",
+      "flag": "🇨🇿",
+      "servers": 1
+    },
+    {
+      "code": "DK",
+      "country": "DK",
+      "name": "Denmark",
+      "nameFa": "دانمارک",
+      "region": "Europe",
+      "flag": "🇩🇰",
+      "servers": 1
+    },
+    {
+      "code": "EE",
+      "country": "EE",
+      "name": "Estonia",
+      "nameFa": "استونی",
+      "region": "Europe",
+      "flag": "🇪🇪",
+      "servers": 1
+    },
+    {
+      "code": "FI",
+      "country": "FI",
+      "name": "Finland",
+      "nameFa": "فنلاند",
+      "region": "Europe",
+      "flag": "🇫🇮",
+      "servers": 1
+    },
+    {
+      "code": "FR",
+      "country": "FR",
+      "name": "France",
+      "nameFa": "فرانسه",
+      "region": "Europe",
+      "flag": "🇫🇷",
+      "servers": 1
+    },
+    {
+      "code": "DE",
+      "country": "DE",
+      "name": "Germany",
+      "nameFa": "آلمان",
+      "region": "Europe",
+      "flag": "🇩🇪",
+      "servers": 1
+    },
+    {
+      "code": "GR",
+      "country": "GR",
+      "name": "Greece",
+      "nameFa": "یونان",
+      "region": "Europe",
+      "flag": "🇬🇷",
+      "servers": 1
+    },
+    {
+      "code": "HK",
+      "country": "HK",
+      "name": "Hong Kong",
+      "nameFa": "هنگ‌کنگ",
+      "region": "Asia-Pacific",
+      "flag": "🇭🇰",
+      "servers": 1
+    },
+    {
+      "code": "HU",
+      "country": "HU",
+      "name": "Hungary",
+      "nameFa": "مجارستان",
+      "region": "Europe",
+      "flag": "🇭🇺",
+      "servers": 1
+    },
+    {
+      "code": "IN",
+      "country": "IN",
+      "name": "India",
+      "nameFa": "هند",
+      "region": "Asia-Pacific",
+      "flag": "🇮🇳",
+      "servers": 1
+    },
+    {
+      "code": "ID",
+      "country": "ID",
+      "name": "Indonesia",
+      "nameFa": "اندونزی",
+      "region": "Asia-Pacific",
+      "flag": "🇮🇩",
+      "servers": 1
+    },
+    {
+      "code": "IE",
+      "country": "IE",
+      "name": "Ireland",
+      "nameFa": "ایرلند",
+      "region": "Europe",
+      "flag": "🇮🇪",
+      "servers": 1
+    },
+    {
+      "code": "IL",
+      "country": "IL",
+      "name": "Israel",
+      "nameFa": "اسرائیل",
+      "region": "Middle East & Africa",
+      "flag": "🇮🇱",
+      "servers": 1
+    },
+    {
+      "code": "IT",
+      "country": "IT",
+      "name": "Italy",
+      "nameFa": "ایتالیا",
+      "region": "Europe",
+      "flag": "🇮🇹",
+      "servers": 1
+    },
+    {
+      "code": "JP",
+      "country": "JP",
+      "name": "Japan",
+      "nameFa": "ژاپن",
+      "region": "Asia-Pacific",
+      "flag": "🇯🇵",
+      "servers": 1
+    },
+    {
+      "code": "LV",
+      "country": "LV",
+      "name": "Latvia",
+      "nameFa": "لتونی",
+      "region": "Europe",
+      "flag": "🇱🇻",
+      "servers": 1
+    },
+    {
+      "code": "LT",
+      "country": "LT",
+      "name": "Lithuania",
+      "nameFa": "لیتوانی",
+      "region": "Europe",
+      "flag": "🇱🇹",
+      "servers": 1
+    },
+    {
+      "code": "MY",
+      "country": "MY",
+      "name": "Malaysia",
+      "nameFa": "مالزی",
+      "region": "Asia-Pacific",
+      "flag": "🇲🇾",
+      "servers": 1
+    },
+    {
+      "code": "MX",
+      "country": "MX",
+      "name": "Mexico",
+      "nameFa": "مکزیک",
+      "region": "Americas",
+      "flag": "🇲🇽",
+      "servers": 1
+    },
+    {
+      "code": "MD",
+      "country": "MD",
+      "name": "Moldova",
+      "nameFa": "مولداوی",
+      "region": "Europe",
+      "flag": "🇲🇩",
+      "servers": 1
+    },
+    {
+      "code": "NL",
+      "country": "NL",
+      "name": "Netherlands",
+      "nameFa": "هلند",
+      "region": "Europe",
+      "flag": "🇳🇱",
+      "servers": 1
+    },
+    {
+      "code": "NZ",
+      "country": "NZ",
+      "name": "New Zealand",
+      "nameFa": "نیوزیلند",
+      "region": "Asia-Pacific",
+      "flag": "🇳🇿",
+      "servers": 1
+    },
+    {
+      "code": "NO",
+      "country": "NO",
+      "name": "Norway",
+      "nameFa": "نروژ",
+      "region": "Europe",
+      "flag": "🇳🇴",
+      "servers": 1
+    },
+    {
+      "code": "PE",
+      "country": "PE",
+      "name": "Peru",
+      "nameFa": "پرو",
+      "region": "Americas",
+      "flag": "🇵🇪",
+      "servers": 1
+    },
+    {
+      "code": "PH",
+      "country": "PH",
+      "name": "Philippines",
+      "nameFa": "فیلیپین",
+      "region": "Asia-Pacific",
+      "flag": "🇵🇭",
+      "servers": 1
+    },
+    {
+      "code": "PL",
+      "country": "PL",
+      "name": "Poland",
+      "nameFa": "لهستان",
+      "region": "Europe",
+      "flag": "🇵🇱",
+      "servers": 1
+    },
+    {
+      "code": "PT",
+      "country": "PT",
+      "name": "Portugal",
+      "nameFa": "پرتغال",
+      "region": "Europe",
+      "flag": "🇵🇹",
+      "servers": 1
+    },
+    {
+      "code": "RO",
+      "country": "RO",
+      "name": "Romania",
+      "nameFa": "رومانی",
+      "region": "Europe",
+      "flag": "🇷🇴",
+      "servers": 1
+    },
+    {
+      "code": "RS",
+      "country": "RS",
+      "name": "Serbia",
+      "nameFa": "صربستان",
+      "region": "Europe",
+      "flag": "🇷🇸",
+      "servers": 1
+    },
+    {
+      "code": "SG",
+      "country": "SG",
+      "name": "Singapore",
+      "nameFa": "سنگاپور",
+      "region": "Asia-Pacific",
+      "flag": "🇸🇬",
+      "servers": 1
+    },
+    {
+      "code": "SK",
+      "country": "SK",
+      "name": "Slovakia",
+      "nameFa": "اسلواکی",
+      "region": "Europe",
+      "flag": "🇸🇰",
+      "servers": 1
+    },
+    {
+      "code": "ZA",
+      "country": "ZA",
+      "name": "South Africa",
+      "nameFa": "آفریقای جنوبی",
+      "region": "Middle East & Africa",
+      "flag": "🇿🇦",
+      "servers": 1
+    },
+    {
+      "code": "KR",
+      "country": "KR",
+      "name": "South Korea",
+      "nameFa": "کره جنوبی",
+      "region": "Asia-Pacific",
+      "flag": "🇰🇷",
+      "servers": 1
+    },
+    {
+      "code": "ES",
+      "country": "ES",
+      "name": "Spain",
+      "nameFa": "اسپانیا",
+      "region": "Europe",
+      "flag": "🇪🇸",
+      "servers": 1
+    },
+    {
+      "code": "SE",
+      "country": "SE",
+      "name": "Sweden",
+      "nameFa": "سوئد",
+      "region": "Europe",
+      "flag": "🇸🇪",
+      "servers": 1
+    },
+    {
+      "code": "CH",
+      "country": "CH",
+      "name": "Switzerland",
+      "nameFa": "سوئیس",
+      "region": "Europe",
+      "flag": "🇨🇭",
+      "servers": 1
+    },
+    {
+      "code": "TW",
+      "country": "TW",
+      "name": "Taiwan",
+      "nameFa": "تایوان",
+      "region": "Asia-Pacific",
+      "flag": "🇹🇼",
+      "servers": 1
+    },
+    {
+      "code": "TH",
+      "country": "TH",
+      "name": "Thailand",
+      "nameFa": "تایلند",
+      "region": "Asia-Pacific",
+      "flag": "🇹🇭",
+      "servers": 1
+    },
+    {
+      "code": "TR",
+      "country": "TR",
+      "name": "Turkey",
+      "nameFa": "ترکیه",
+      "region": "Middle East & Africa",
+      "flag": "🇹🇷",
+      "servers": 1
+    },
+    {
+      "code": "UA",
+      "country": "UA",
+      "name": "Ukraine",
+      "nameFa": "اوکراین",
+      "region": "Europe",
+      "flag": "🇺🇦",
+      "servers": 1
+    },
+    {
+      "code": "GB",
+      "country": "GB",
+      "name": "United Kingdom",
+      "nameFa": "بریتانیا",
+      "region": "Europe",
+      "flag": "🇬🇧",
+      "servers": 1
+    },
+    {
+      "code": "US",
+      "country": "US",
+      "name": "United States",
+      "nameFa": "ایالات متحده",
+      "region": "Americas",
+      "flag": "🇺🇸",
+      "servers": 1
+    }
+  ],
+  "countries": [
+    {
+      "code": "AL",
+      "country": "AL",
+      "name": "Albania",
+      "nameFa": "آلبانی",
+      "region": "Europe",
+      "flag": "🇦🇱",
+      "servers": 1
+    },
+    {
+      "code": "AU",
+      "country": "AU",
+      "name": "Australia",
+      "nameFa": "استرالیا",
+      "region": "Asia-Pacific",
+      "flag": "🇦🇺",
+      "servers": 1
+    },
+    {
+      "code": "AT",
+      "country": "AT",
+      "name": "Austria",
+      "nameFa": "اتریش",
+      "region": "Europe",
+      "flag": "🇦🇹",
+      "servers": 1
+    },
+    {
+      "code": "BE",
+      "country": "BE",
+      "name": "Belgium",
+      "nameFa": "بلژیک",
+      "region": "Europe",
+      "flag": "🇧🇪",
+      "servers": 1
+    },
+    {
+      "code": "BR",
+      "country": "BR",
+      "name": "Brazil",
+      "nameFa": "برزیل",
+      "region": "Americas",
+      "flag": "🇧🇷",
+      "servers": 1
+    },
+    {
+      "code": "BG",
+      "country": "BG",
+      "name": "Bulgaria",
+      "nameFa": "بلغارستان",
+      "region": "Europe",
+      "flag": "🇧🇬",
+      "servers": 1
+    },
+    {
+      "code": "CA",
+      "country": "CA",
+      "name": "Canada",
+      "nameFa": "کانادا",
+      "region": "Americas",
+      "flag": "🇨🇦",
+      "servers": 1
+    },
+    {
+      "code": "CL",
+      "country": "CL",
+      "name": "Chile",
+      "nameFa": "شیلی",
+      "region": "Americas",
+      "flag": "🇨🇱",
+      "servers": 1
+    },
+    {
+      "code": "CO",
+      "country": "CO",
+      "name": "Colombia",
+      "nameFa": "کلمبیا",
+      "region": "Americas",
+      "flag": "🇨🇴",
+      "servers": 1
+    },
+    {
+      "code": "HR",
+      "country": "HR",
+      "name": "Croatia",
+      "nameFa": "کرواسی",
+      "region": "Europe",
+      "flag": "🇭🇷",
+      "servers": 1
+    },
+    {
+      "code": "CZ",
+      "country": "CZ",
+      "name": "Czechia",
+      "nameFa": "جمهوری چک",
+      "region": "Europe",
+      "flag": "🇨🇿",
+      "servers": 1
+    },
+    {
+      "code": "DK",
+      "country": "DK",
+      "name": "Denmark",
+      "nameFa": "دانمارک",
+      "region": "Europe",
+      "flag": "🇩🇰",
+      "servers": 1
+    },
+    {
+      "code": "EE",
+      "country": "EE",
+      "name": "Estonia",
+      "nameFa": "استونی",
+      "region": "Europe",
+      "flag": "🇪🇪",
+      "servers": 1
+    },
+    {
+      "code": "FI",
+      "country": "FI",
+      "name": "Finland",
+      "nameFa": "فنلاند",
+      "region": "Europe",
+      "flag": "🇫🇮",
+      "servers": 1
+    },
+    {
+      "code": "FR",
+      "country": "FR",
+      "name": "France",
+      "nameFa": "فرانسه",
+      "region": "Europe",
+      "flag": "🇫🇷",
+      "servers": 1
+    },
+    {
+      "code": "DE",
+      "country": "DE",
+      "name": "Germany",
+      "nameFa": "آلمان",
+      "region": "Europe",
+      "flag": "🇩🇪",
+      "servers": 1
+    },
+    {
+      "code": "GR",
+      "country": "GR",
+      "name": "Greece",
+      "nameFa": "یونان",
+      "region": "Europe",
+      "flag": "🇬🇷",
+      "servers": 1
+    },
+    {
+      "code": "HK",
+      "country": "HK",
+      "name": "Hong Kong",
+      "nameFa": "هنگ‌کنگ",
+      "region": "Asia-Pacific",
+      "flag": "🇭🇰",
+      "servers": 1
+    },
+    {
+      "code": "HU",
+      "country": "HU",
+      "name": "Hungary",
+      "nameFa": "مجارستان",
+      "region": "Europe",
+      "flag": "🇭🇺",
+      "servers": 1
+    },
+    {
+      "code": "IN",
+      "country": "IN",
+      "name": "India",
+      "nameFa": "هند",
+      "region": "Asia-Pacific",
+      "flag": "🇮🇳",
+      "servers": 1
+    },
+    {
+      "code": "ID",
+      "country": "ID",
+      "name": "Indonesia",
+      "nameFa": "اندونزی",
+      "region": "Asia-Pacific",
+      "flag": "🇮🇩",
+      "servers": 1
+    },
+    {
+      "code": "IE",
+      "country": "IE",
+      "name": "Ireland",
+      "nameFa": "ایرلند",
+      "region": "Europe",
+      "flag": "🇮🇪",
+      "servers": 1
+    },
+    {
+      "code": "IL",
+      "country": "IL",
+      "name": "Israel",
+      "nameFa": "اسرائیل",
+      "region": "Middle East & Africa",
+      "flag": "🇮🇱",
+      "servers": 1
+    },
+    {
+      "code": "IT",
+      "country": "IT",
+      "name": "Italy",
+      "nameFa": "ایتالیا",
+      "region": "Europe",
+      "flag": "🇮🇹",
+      "servers": 1
+    },
+    {
+      "code": "JP",
+      "country": "JP",
+      "name": "Japan",
+      "nameFa": "ژاپن",
+      "region": "Asia-Pacific",
+      "flag": "🇯🇵",
+      "servers": 1
+    },
+    {
+      "code": "LV",
+      "country": "LV",
+      "name": "Latvia",
+      "nameFa": "لتونی",
+      "region": "Europe",
+      "flag": "🇱🇻",
+      "servers": 1
+    },
+    {
+      "code": "LT",
+      "country": "LT",
+      "name": "Lithuania",
+      "nameFa": "لیتوانی",
+      "region": "Europe",
+      "flag": "🇱🇹",
+      "servers": 1
+    },
+    {
+      "code": "MY",
+      "country": "MY",
+      "name": "Malaysia",
+      "nameFa": "مالزی",
+      "region": "Asia-Pacific",
+      "flag": "🇲🇾",
+      "servers": 1
+    },
+    {
+      "code": "MX",
+      "country": "MX",
+      "name": "Mexico",
+      "nameFa": "مکزیک",
+      "region": "Americas",
+      "flag": "🇲🇽",
+      "servers": 1
+    },
+    {
+      "code": "MD",
+      "country": "MD",
+      "name": "Moldova",
+      "nameFa": "مولداوی",
+      "region": "Europe",
+      "flag": "🇲🇩",
+      "servers": 1
+    },
+    {
+      "code": "NL",
+      "country": "NL",
+      "name": "Netherlands",
+      "nameFa": "هلند",
+      "region": "Europe",
+      "flag": "🇳🇱",
+      "servers": 1
+    },
+    {
+      "code": "NZ",
+      "country": "NZ",
+      "name": "New Zealand",
+      "nameFa": "نیوزیلند",
+      "region": "Asia-Pacific",
+      "flag": "🇳🇿",
+      "servers": 1
+    },
+    {
+      "code": "NO",
+      "country": "NO",
+      "name": "Norway",
+      "nameFa": "نروژ",
+      "region": "Europe",
+      "flag": "🇳🇴",
+      "servers": 1
+    },
+    {
+      "code": "PE",
+      "country": "PE",
+      "name": "Peru",
+      "nameFa": "پرو",
+      "region": "Americas",
+      "flag": "🇵🇪",
+      "servers": 1
+    },
+    {
+      "code": "PH",
+      "country": "PH",
+      "name": "Philippines",
+      "nameFa": "فیلیپین",
+      "region": "Asia-Pacific",
+      "flag": "🇵🇭",
+      "servers": 1
+    },
+    {
+      "code": "PL",
+      "country": "PL",
+      "name": "Poland",
+      "nameFa": "لهستان",
+      "region": "Europe",
+      "flag": "🇵🇱",
+      "servers": 1
+    },
+    {
+      "code": "PT",
+      "country": "PT",
+      "name": "Portugal",
+      "nameFa": "پرتغال",
+      "region": "Europe",
+      "flag": "🇵🇹",
+      "servers": 1
+    },
+    {
+      "code": "RO",
+      "country": "RO",
+      "name": "Romania",
+      "nameFa": "رومانی",
+      "region": "Europe",
+      "flag": "🇷🇴",
+      "servers": 1
+    },
+    {
+      "code": "RS",
+      "country": "RS",
+      "name": "Serbia",
+      "nameFa": "صربستان",
+      "region": "Europe",
+      "flag": "🇷🇸",
+      "servers": 1
+    },
+    {
+      "code": "SG",
+      "country": "SG",
+      "name": "Singapore",
+      "nameFa": "سنگاپور",
+      "region": "Asia-Pacific",
+      "flag": "🇸🇬",
+      "servers": 1
+    },
+    {
+      "code": "SK",
+      "country": "SK",
+      "name": "Slovakia",
+      "nameFa": "اسلواکی",
+      "region": "Europe",
+      "flag": "🇸🇰",
+      "servers": 1
+    },
+    {
+      "code": "ZA",
+      "country": "ZA",
+      "name": "South Africa",
+      "nameFa": "آفریقای جنوبی",
+      "region": "Middle East & Africa",
+      "flag": "🇿🇦",
+      "servers": 1
+    },
+    {
+      "code": "KR",
+      "country": "KR",
+      "name": "South Korea",
+      "nameFa": "کره جنوبی",
+      "region": "Asia-Pacific",
+      "flag": "🇰🇷",
+      "servers": 1
+    },
+    {
+      "code": "ES",
+      "country": "ES",
+      "name": "Spain",
+      "nameFa": "اسپانیا",
+      "region": "Europe",
+      "flag": "🇪🇸",
+      "servers": 1
+    },
+    {
+      "code": "SE",
+      "country": "SE",
+      "name": "Sweden",
+      "nameFa": "سوئد",
+      "region": "Europe",
+      "flag": "🇸🇪",
+      "servers": 1
+    },
+    {
+      "code": "CH",
+      "country": "CH",
+      "name": "Switzerland",
+      "nameFa": "سوئیس",
+      "region": "Europe",
+      "flag": "🇨🇭",
+      "servers": 1
+    },
+    {
+      "code": "TW",
+      "country": "TW",
+      "name": "Taiwan",
+      "nameFa": "تایوان",
+      "region": "Asia-Pacific",
+      "flag": "🇹🇼",
+      "servers": 1
+    },
+    {
+      "code": "TH",
+      "country": "TH",
+      "name": "Thailand",
+      "nameFa": "تایلند",
+      "region": "Asia-Pacific",
+      "flag": "🇹🇭",
+      "servers": 1
+    },
+    {
+      "code": "TR",
+      "country": "TR",
+      "name": "Turkey",
+      "nameFa": "ترکیه",
+      "region": "Middle East & Africa",
+      "flag": "🇹🇷",
+      "servers": 1
+    },
+    {
+      "code": "UA",
+      "country": "UA",
+      "name": "Ukraine",
+      "nameFa": "اوکراین",
+      "region": "Europe",
+      "flag": "🇺🇦",
+      "servers": 1
+    },
+    {
+      "code": "GB",
+      "country": "GB",
+      "name": "United Kingdom",
+      "nameFa": "بریتانیا",
+      "region": "Europe",
+      "flag": "🇬🇧",
+      "servers": 1
+    },
+    {
+      "code": "US",
+      "country": "US",
+      "name": "United States",
+      "nameFa": "ایالات متحده",
+      "region": "Americas",
+      "flag": "🇺🇸",
+      "servers": 1
+    }
+  ]
+}
