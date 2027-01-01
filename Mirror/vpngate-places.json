@@ -1,8 +1,23 @@
 {
-  "updatedAt": "2027-01-01T01:30:59Z",
+  "updatedAt": "2027-01-01T04:16:39Z",
   "engine": "vpngate",
-  "serverCount": 98,
+  "serverCount": 97,
   "places": [
+    {
+      "code": "CA",
+      "country": "CA",
+      "name": "Canada"
+    },
+    {
+      "code": "FI",
+      "country": "FI",
+      "name": "Finland"
+    },
+    {
+      "code": "HU",
+      "country": "HU",
+      "name": "Hungary"
+    },
     {
       "code": "IR",
       "country": "IR",
@@ -19,24 +34,24 @@
       "name": "Korea Republic of"
     },
     {
+      "code": "MM",
+      "country": "MM",
+      "name": "Myanmar"
+    },
+    {
       "code": "RO",
       "country": "RO",
       "name": "Romania"
     },
     {
+      "code": "RU",
+      "country": "RU",
+      "name": "Russian Federation"
+    },
+    {
       "code": "TH",
       "country": "TH",
       "name": "Thailand"
-    },
-    {
-      "code": "UA",
-      "country": "UA",
-      "name": "Ukraine"
-    },
-    {
-      "code": "US",
-      "country": "US",
-      "name": "United States"
     },
     {
       "code": "VN",
