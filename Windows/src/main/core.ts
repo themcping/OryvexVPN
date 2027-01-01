@@ -624,7 +624,7 @@ export class Core extends EventEmitter {
     return xrayWithServerIp(outbound, r.ip)
   }
 
-  private xrayLine = (line: string) => {
+  private xrayLine(line: string): void {
     const level: LogLine['level'] = /\[(Error)\]|Failed/.test(line) ? 'error' : /\[Warning\]/.test(line) ? 'warn' : 'info'
     this.log(`[xray] ${line}`, level)
   }
@@ -637,7 +637,7 @@ export class Core extends EventEmitter {
     const withRelays = await Promise.all(entries.map(async (e) => (needsRelay(e.outbound) ? { ...e, relayPort: await freePort() } : e)))
     writeFileSync(file, JSON.stringify(buildXrayConfig(withRelays, 'warning', bindInterface), null, 2))
     const child = spawn(exe, ['run', '-c', file], { windowsHide: true })
-    const feed = (chunk: Buffer) => chunk.toString().split(/\r?\n/).filter((l) => l.trim()).forEach(this.xrayLine)
+    const feed = (chunk: Buffer) => chunk.toString().split(/\r?\n/).filter((l) => l.trim()).forEach((l) => this.xrayLine(l))
     child.stdout?.on('data', feed)
     child.stderr?.on('data', feed)
     let exited = false
@@ -4374,7 +4374,7 @@ export class Core extends EventEmitter {
   /** Whether sing-box's line for each connection is shown in the log: only with the Debug log level (see coreLine). */
   private showConnections = false
 
-  private coreLine = (line: string, isErr: boolean) => {
+  private coreLine(line: string, isErr: boolean): void {
     const level: LogLine['level'] = /\b(ERROR|FATAL)\b/.test(line) ? 'error' : /\bWARN\b/.test(line) ? 'warn' : isErr ? 'warn' : 'info'
     // sing-box prints ANSI colors; strip them for the UI.
     const text = line.replace(/\x1b\[[0-9;]*m/g, '')
@@ -4687,7 +4687,7 @@ export class Core extends EventEmitter {
       let kept = ready
       let child: ChildProcess
       try {
-        child = await timed('sing-box', launch(this.paths.singBox, configFile, this.paths.dataDir, api, this.coreLine))
+        child = await timed('sing-box', launch(this.paths.singBox, configFile, this.paths.dataDir, api, (line, isErr) => this.coreLine(line, isErr)))
       } catch (e) {
         // Cancelled meanwhile: stop() is why sing-box went away, so don't start it again.
         this.checkCancelled(gen)
@@ -4695,7 +4695,7 @@ export class Core extends EventEmitter {
         this.log(`sing-box did not start with the other servers ready (${e instanceof Error ? e.message : e}); starting with this one only, so switching servers will reconnect`, 'warn')
         kept = []
         writeFileSync(configFile, JSON.stringify(configWith([]), null, 2))
-        child = await timed('sing-box again', launch(this.paths.singBox, configFile, this.paths.dataDir, api, this.coreLine))
+        child = await timed('sing-box again', launch(this.paths.singBox, configFile, this.paths.dataDir, api, (line, isErr) => this.coreLine(line, isErr)))
       }
       // Disconnected while sing-box was starting: stop() couldn't see this process yet.
       if (this.status.state !== 'starting' || gen !== this.startGen) {
