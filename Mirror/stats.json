@@ -1,16 +1,16 @@
 {
-  "updatedAt": "2027-01-01T13:23:10.639Z",
-  "collected": 48067,
+  "updatedAt": "2027-01-01T16:10:23.611Z",
+  "collected": 47581,
   "tested": 1500,
   "kept": 300,
-  "cloudflare": 34,
-  "cloudflareFound": 4290,
-  "vless": 114,
+  "cloudflare": 37,
+  "cloudflareFound": 4257,
+  "vless": 97,
   "trojan": 0,
-  "vmess": 111,
-  "shadowsocks": 74,
+  "vmess": 112,
+  "shadowsocks": 90,
   "hysteria2": 1,
   "tuic": 0,
   "channelsAnswered": 48,
-  "seconds": 209
+  "seconds": 280
 }

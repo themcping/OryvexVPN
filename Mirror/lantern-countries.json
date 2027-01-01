@@ -1,7 +1,7 @@
 {
-  "updatedAt": "2027-01-01T13:17:32Z",
+  "updatedAt": "2027-01-01T16:03:13Z",
   "engine": "lantern",
-  "totalServers": 6,
+  "totalServers": 10,
   "places": [
     {
       "code": "CA",
@@ -14,14 +14,14 @@
       "name": "Frankfurt"
     },
     {
-      "code": "GB",
-      "country": "GB",
-      "name": "Cardiff"
+      "code": "FR",
+      "country": "FR",
+      "name": "Marseille"
     },
     {
-      "code": "MX",
-      "country": "MX",
-      "name": "Monterrey"
+      "code": "IT",
+      "country": "IT",
+      "name": "Milan"
     },
     {
       "code": "NL",
@@ -29,12 +29,33 @@
       "name": "Amsterdam"
     },
     {
-      "code": "SE",
-      "country": "SE",
-      "name": "Stockholm"
+      "code": "US",
+      "country": "US",
+      "name": "Phoenix"
     }
   ],
   "countries": [
+    {
+      "code": "GERMANY",
+      "country": "GERMANY",
+      "name": "Frankfurt",
+      "countryName": "GERMANY",
+      "servers": 3
+    },
+    {
+      "code": "NETHERLANDS",
+      "country": "NETHERLANDS",
+      "name": "Amsterdam",
+      "countryName": "NETHERLANDS",
+      "servers": 2
+    },
+    {
+      "code": "U.S.A.",
+      "country": "U.S.A.",
+      "name": "Phoenix",
+      "countryName": "U.S.A.",
+      "servers": 2
+    },
     {
       "code": "CANADA",
       "country": "CANADA",
@@ -43,38 +64,17 @@
       "servers": 1
     },
     {
-      "code": "GERMANY",
-      "country": "GERMANY",
-      "name": "Frankfurt",
-      "countryName": "GERMANY",
+      "code": "FRANCE",
+      "country": "FRANCE",
+      "name": "Marseille",
+      "countryName": "FRANCE",
       "servers": 1
     },
     {
-      "code": "MEXICO",
-      "country": "MEXICO",
-      "name": "Monterrey",
-      "countryName": "MEXICO",
-      "servers": 1
-    },
-    {
-      "code": "NETHERLANDS",
-      "country": "NETHERLANDS",
-      "name": "Amsterdam",
-      "countryName": "NETHERLANDS",
-      "servers": 1
-    },
-    {
-      "code": "SWEDEN",
-      "country": "SWEDEN",
-      "name": "Stockholm",
-      "countryName": "SWEDEN",
-      "servers": 1
-    },
-    {
-      "code": "UNITED KINGDOM",
-      "country": "UNITED KINGDOM",
-      "name": "Cardiff",
-      "countryName": "UNITED KINGDOM",
+      "code": "ITALY",
+      "country": "ITALY",
+      "name": "Milan",
+      "countryName": "ITALY",
       "servers": 1
     }
   ]
