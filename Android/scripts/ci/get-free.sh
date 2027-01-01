@@ -76,14 +76,16 @@ rm -rf "$tmp"
 ls -l "$jni"/*/lib{free,hello,tor,lyrebird}.so
 
 # Build OryvexVPN Go cores (oryvex-pt & oryvex-direct) for Android ABIs (pure-source repo: built only in CI)
-for abi_spec in "arm64-v8a:arm64:" "armeabi-v7a:arm:7"; do
+repo_root=$(cd "$root/.." && pwd)
+for abi_spec in "arm64-v8a:arm64:" "armeabi-v7a:arm:7" "x86_64:amd64:"; do
   IFS=: read -r ABI GOARCH GOARM <<< "$abi_spec"
-  OUT_DIR="$APP_DIR/src/main/jniLibs/$ABI"
+  OUT_DIR="$jni/$ABI"
   mkdir -p "$OUT_DIR"
-  if [ -d "$ROOT_DIR/Core/oryvex-pt" ]; then
-    (cd "$ROOT_DIR/Core/oryvex-pt" && CGO_ENABLED=0 GOOS=linux GOARCH="$GOARCH" GOARM="$GOARM" go build -trimpath -ldflags="-s -w" -o "$OUT_DIR/liboryvex_pt.so" .)
+  if [ -d "$repo_root/Core/oryvex-pt" ]; then
+    (cd "$repo_root/Core/oryvex-pt" && CGO_ENABLED=0 GOOS=linux GOARCH="$GOARCH" GOARM="$GOARM" "$go" build -trimpath -buildvcs=false -ldflags "-s -w -buildid=" -o "$OUT_DIR/liboryvex_pt.so" .)
   fi
-  if [ -d "$ROOT_DIR/Core/oryvex-direct" ]; then
-    (cd "$ROOT_DIR/Core/oryvex-direct" && CGO_ENABLED=0 GOOS=linux GOARCH="$GOARCH" GOARM="$GOARM" go build -trimpath -ldflags="-s -w" -o "$OUT_DIR/liboryvex_direct.so" .)
+  if [ -d "$repo_root/Core/oryvex-direct" ]; then
+    (cd "$repo_root/Core/oryvex-direct" && CGO_ENABLED=0 GOOS=linux GOARCH="$GOARCH" GOARM="$GOARM" "$go" build -trimpath -buildvcs=false -ldflags "-s -w -buildid=" -o "$OUT_DIR/liboryvex_direct.so" .)
   fi
 done
+ls -l "$jni"/*/lib{oryvex_pt,oryvex_direct}.so
