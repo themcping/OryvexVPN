@@ -4,10 +4,10 @@
 
 <div align="center">
   <br />
-  <a href="https://github.com/TheMcPing/OryvexVPN/releases"><img src=".github/readme/badge-download.png" alt="Download Latest Release" height="44" /></a>&nbsp;&nbsp;
-  <a href="#download"><img src=".github/readme/badge-platforms.png" alt="Platforms: Android &amp; Windows" height="44" /></a>&nbsp;&nbsp;
-  <a href="LICENSE"><img src=".github/readme/badge-license.png" alt="License: GPL-3.0" height="44" /></a>&nbsp;&nbsp;
-  <a href="https://t.me/oryvexprojects"><img src=".github/readme/badge-telegram.png" alt="Telegram @oryvexprojects" height="44" /></a>
+  <a href="https://github.com/TheMcPing/OryvexVPN/releases"><img src=".github/readme/badge-download.png" alt="Download Latest Release" height="56" /></a>&nbsp;&nbsp;
+  <a href="#download"><img src=".github/readme/badge-platforms.png" alt="Platforms: Android &amp; Windows" height="56" /></a>&nbsp;&nbsp;
+  <a href="LICENSE"><img src=".github/readme/badge-license.png" alt="License: GPL-3.0" height="56" /></a>&nbsp;&nbsp;
+  <a href="https://t.me/oryvexprojects"><img src=".github/readme/badge-telegram.png" alt="Telegram @oryvexprojects" height="56" /></a>
   <br /><br />
   <b>English</b> · <a href="README.fa.md">فارسی (Persian)</a>
 </div>
