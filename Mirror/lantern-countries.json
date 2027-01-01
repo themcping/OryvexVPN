@@ -1,7 +1,7 @@
 {
-  "updatedAt": "2026-12-30T23:30:08Z",
+  "updatedAt": "2027-01-01T10:06:05Z",
   "engine": "lantern",
-  "totalServers": 7,
+  "totalServers": 6,
   "places": [
     {
       "code": "CA",
@@ -26,17 +26,10 @@
     {
       "code": "US",
       "country": "US",
-      "name": "Phoenix"
+      "name": "Newark"
     }
   ],
   "countries": [
-    {
-      "code": "GERMANY",
-      "country": "GERMANY",
-      "name": "Frankfurt",
-      "countryName": "GERMANY",
-      "servers": 2
-    },
     {
       "code": "U.S.A.",
       "country": "U.S.A.",
@@ -56,6 +49,13 @@
       "country": "FRANCE",
       "name": "Marseille",
       "countryName": "FRANCE",
+      "servers": 1
+    },
+    {
+      "code": "GERMANY",
+      "country": "GERMANY",
+      "name": "Frankfurt",
+      "countryName": "GERMANY",
       "servers": 1
     },
     {

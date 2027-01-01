@@ -1,597 +1,408 @@
 {
-  "updatedAt": "2027-01-01T06:36:03Z",
+  "updatedAt": "2027-01-01T10:06:18Z",
   "engine": "tor",
   "schemaVersion": 1,
-  "source": "baseline-fallback",
-  "totalCountries": 73,
-  "totalExits": 73,
+  "source": "onionoo.torproject.org",
+  "totalCountries": 52,
+  "totalExits": 3069,
   "codes": [
-    "DE",
-    "NL",
     "US",
-    "FR",
+    "NL",
+    "DE",
     "SE",
-    "CH",
     "AT",
-    "GB",
-    "PL",
-    "RO",
-    "FI",
-    "CA",
-    "LU",
+    "FR",
     "NO",
-    "CZ",
-    "ES",
-    "IT",
-    "BE",
+    "RO",
+    "CH",
+    "PL",
+    "SG",
+    "FI",
     "DK",
-    "IE",
+    "BA",
+    "IS",
+    "UA",
+    "CZ",
+    "IT",
+    "HK",
     "BG",
     "HU",
-    "LT",
-    "LV",
-    "EE",
-    "SK",
-    "SI",
-    "HR",
-    "RS",
-    "MD",
-    "UA",
-    "PT",
-    "GR",
-    "IS",
-    "CY",
-    "MT",
-    "AL",
-    "BA",
-    "MK",
-    "ME",
-    "JP",
-    "SG",
-    "HK",
-    "TW",
-    "KR",
-    "AU",
-    "NZ",
-    "IN",
-    "ID",
-    "MY",
-    "TH",
-    "VN",
-    "PH",
-    "BR",
-    "MX",
-    "AR",
-    "CL",
-    "CO",
-    "PE",
-    "PA",
-    "CR",
-    "UY",
+    "GB",
     "ZA",
-    "IL",
+    "ID",
+    "CA",
+    "LT",
+    "MD",
+    "RS",
+    "MY",
+    "CL",
+    "HR",
+    "VN",
+    "ES",
+    "AU",
+    "VG",
+    "MX",
+    "PE",
+    "SI",
+    "CR",
+    "NZ",
+    "TW",
+    "JP",
+    "SC",
     "AE",
+    "BE",
+    "EE",
     "TR",
-    "GE",
-    "AM",
-    "KZ",
-    "NG",
-    "KE",
-    "EG",
-    "MA"
+    "KR",
+    "IL",
+    "CY",
+    "AZ",
+    "IN"
   ],
   "places": [
     {
-      "code": "DE",
-      "country": "DE",
-      "name": "Germany",
-      "flag": "🇩🇪",
-      "exits": 1,
-      "bandwidth": 0
+      "code": "US",
+      "country": "US",
+      "name": "United States of America",
+      "flag": "🇺🇸",
+      "exits": 1219,
+      "bandwidth": 11193238572
     },
     {
       "code": "NL",
       "country": "NL",
       "name": "Netherlands",
       "flag": "🇳🇱",
-      "exits": 1,
-      "bandwidth": 0
+      "exits": 670,
+      "bandwidth": 18558364847
     },
     {
-      "code": "US",
-      "country": "US",
-      "name": "United States",
-      "flag": "🇺🇸",
-      "exits": 1,
-      "bandwidth": 0
-    },
-    {
-      "code": "FR",
-      "country": "FR",
-      "name": "France",
-      "flag": "🇫🇷",
-      "exits": 1,
-      "bandwidth": 0
+      "code": "DE",
+      "country": "DE",
+      "name": "Germany",
+      "flag": "🇩🇪",
+      "exits": 381,
+      "bandwidth": 11521558218
     },
     {
       "code": "SE",
       "country": "SE",
       "name": "Sweden",
       "flag": "🇸🇪",
-      "exits": 1,
-      "bandwidth": 0
-    },
-    {
-      "code": "CH",
-      "country": "CH",
-      "name": "Switzerland",
-      "flag": "🇨🇭",
-      "exits": 1,
-      "bandwidth": 0
+      "exits": 193,
+      "bandwidth": 3528881341
     },
     {
       "code": "AT",
       "country": "AT",
       "name": "Austria",
       "flag": "🇦🇹",
-      "exits": 1,
-      "bandwidth": 0
+      "exits": 123,
+      "bandwidth": 3703458332
     },
     {
-      "code": "GB",
-      "country": "GB",
-      "name": "United Kingdom",
-      "flag": "🇬🇧",
-      "exits": 1,
-      "bandwidth": 0
-    },
-    {
-      "code": "PL",
-      "country": "PL",
-      "name": "Poland",
-      "flag": "🇵🇱",
-      "exits": 1,
-      "bandwidth": 0
-    },
-    {
-      "code": "RO",
-      "country": "RO",
-      "name": "Romania",
-      "flag": "🇷🇴",
-      "exits": 1,
-      "bandwidth": 0
-    },
-    {
-      "code": "FI",
-      "country": "FI",
-      "name": "Finland",
-      "flag": "🇫🇮",
-      "exits": 1,
-      "bandwidth": 0
-    },
-    {
-      "code": "CA",
-      "country": "CA",
-      "name": "Canada",
-      "flag": "🇨🇦",
-      "exits": 1,
-      "bandwidth": 0
-    },
-    {
-      "code": "LU",
-      "country": "LU",
-      "name": "Luxembourg",
-      "flag": "🇱🇺",
-      "exits": 1,
-      "bandwidth": 0
+      "code": "FR",
+      "country": "FR",
+      "name": "France",
+      "flag": "🇫🇷",
+      "exits": 66,
+      "bandwidth": 1515464405
     },
     {
       "code": "NO",
       "country": "NO",
       "name": "Norway",
       "flag": "🇳🇴",
-      "exits": 1,
-      "bandwidth": 0
+      "exits": 46,
+      "bandwidth": 1044200287
     },
     {
-      "code": "CZ",
-      "country": "CZ",
-      "name": "Czechia",
-      "flag": "🇨🇿",
-      "exits": 1,
-      "bandwidth": 0
+      "code": "RO",
+      "country": "RO",
+      "name": "Romania",
+      "flag": "🇷🇴",
+      "exits": 43,
+      "bandwidth": 637032247
     },
     {
-      "code": "ES",
-      "country": "ES",
-      "name": "Spain",
-      "flag": "🇪🇸",
-      "exits": 1,
-      "bandwidth": 0
+      "code": "CH",
+      "country": "CH",
+      "name": "Switzerland",
+      "flag": "🇨🇭",
+      "exits": 40,
+      "bandwidth": 1063406066
     },
     {
-      "code": "IT",
-      "country": "IT",
-      "name": "Italy",
-      "flag": "🇮🇹",
-      "exits": 1,
-      "bandwidth": 0
-    },
-    {
-      "code": "BE",
-      "country": "BE",
-      "name": "Belgium",
-      "flag": "🇧🇪",
-      "exits": 1,
-      "bandwidth": 0
-    },
-    {
-      "code": "DK",
-      "country": "DK",
-      "name": "Denmark",
-      "flag": "🇩🇰",
-      "exits": 1,
-      "bandwidth": 0
-    },
-    {
-      "code": "IE",
-      "country": "IE",
-      "name": "Ireland",
-      "flag": "🇮🇪",
-      "exits": 1,
-      "bandwidth": 0
-    },
-    {
-      "code": "BG",
-      "country": "BG",
-      "name": "Bulgaria",
-      "flag": "🇧🇬",
-      "exits": 1,
-      "bandwidth": 0
-    },
-    {
-      "code": "HU",
-      "country": "HU",
-      "name": "Hungary",
-      "flag": "🇭🇺",
-      "exits": 1,
-      "bandwidth": 0
-    },
-    {
-      "code": "LT",
-      "country": "LT",
-      "name": "Lithuania",
-      "flag": "🇱🇹",
-      "exits": 1,
-      "bandwidth": 0
-    },
-    {
-      "code": "LV",
-      "country": "LV",
-      "name": "Latvia",
-      "flag": "🇱🇻",
-      "exits": 1,
-      "bandwidth": 0
-    },
-    {
-      "code": "EE",
-      "country": "EE",
-      "name": "Estonia",
-      "flag": "🇪🇪",
-      "exits": 1,
-      "bandwidth": 0
-    },
-    {
-      "code": "SK",
-      "country": "SK",
-      "name": "Slovakia",
-      "flag": "🇸🇰",
-      "exits": 1,
-      "bandwidth": 0
-    },
-    {
-      "code": "SI",
-      "country": "SI",
-      "name": "Slovenia",
-      "flag": "🇸🇮",
-      "exits": 1,
-      "bandwidth": 0
-    },
-    {
-      "code": "HR",
-      "country": "HR",
-      "name": "Croatia",
-      "flag": "🇭🇷",
-      "exits": 1,
-      "bandwidth": 0
-    },
-    {
-      "code": "RS",
-      "country": "RS",
-      "name": "Serbia",
-      "flag": "🇷🇸",
-      "exits": 1,
-      "bandwidth": 0
-    },
-    {
-      "code": "MD",
-      "country": "MD",
-      "name": "Moldova",
-      "flag": "🇲🇩",
-      "exits": 1,
-      "bandwidth": 0
-    },
-    {
-      "code": "UA",
-      "country": "UA",
-      "name": "Ukraine",
-      "flag": "🇺🇦",
-      "exits": 1,
-      "bandwidth": 0
-    },
-    {
-      "code": "PT",
-      "country": "PT",
-      "name": "Portugal",
-      "flag": "🇵🇹",
-      "exits": 1,
-      "bandwidth": 0
-    },
-    {
-      "code": "GR",
-      "country": "GR",
-      "name": "Greece",
-      "flag": "🇬🇷",
-      "exits": 1,
-      "bandwidth": 0
-    },
-    {
-      "code": "IS",
-      "country": "IS",
-      "name": "Iceland",
-      "flag": "🇮🇸",
-      "exits": 1,
-      "bandwidth": 0
-    },
-    {
-      "code": "CY",
-      "country": "CY",
-      "name": "Cyprus",
-      "flag": "🇨🇾",
-      "exits": 1,
-      "bandwidth": 0
-    },
-    {
-      "code": "MT",
-      "country": "MT",
-      "name": "Malta",
-      "flag": "🇲🇹",
-      "exits": 1,
-      "bandwidth": 0
-    },
-    {
-      "code": "AL",
-      "country": "AL",
-      "name": "Albania",
-      "flag": "🇦🇱",
-      "exits": 1,
-      "bandwidth": 0
-    },
-    {
-      "code": "BA",
-      "country": "BA",
-      "name": "Bosnia and Herzegovina",
-      "flag": "🇧🇦",
-      "exits": 1,
-      "bandwidth": 0
-    },
-    {
-      "code": "MK",
-      "country": "MK",
-      "name": "North Macedonia",
-      "flag": "🇲🇰",
-      "exits": 1,
-      "bandwidth": 0
-    },
-    {
-      "code": "ME",
-      "country": "ME",
-      "name": "Montenegro",
-      "flag": "🇲🇪",
-      "exits": 1,
-      "bandwidth": 0
-    },
-    {
-      "code": "JP",
-      "country": "JP",
-      "name": "Japan",
-      "flag": "🇯🇵",
-      "exits": 1,
-      "bandwidth": 0
+      "code": "PL",
+      "country": "PL",
+      "name": "Poland",
+      "flag": "🇵🇱",
+      "exits": 33,
+      "bandwidth": 237074025
     },
     {
       "code": "SG",
       "country": "SG",
       "name": "Singapore",
       "flag": "🇸🇬",
-      "exits": 1,
-      "bandwidth": 0
+      "exits": 27,
+      "bandwidth": 150417041
+    },
+    {
+      "code": "FI",
+      "country": "FI",
+      "name": "Finland",
+      "flag": "🇫🇮",
+      "exits": 18,
+      "bandwidth": 242914646
+    },
+    {
+      "code": "DK",
+      "country": "DK",
+      "name": "Denmark",
+      "flag": "🇩🇰",
+      "exits": 17,
+      "bandwidth": 687385747
+    },
+    {
+      "code": "BA",
+      "country": "BA",
+      "name": "Bosnia and Herzegovina",
+      "flag": "🇧🇦",
+      "exits": 15,
+      "bandwidth": 165126619
+    },
+    {
+      "code": "IS",
+      "country": "IS",
+      "name": "Iceland",
+      "flag": "🇮🇸",
+      "exits": 14,
+      "bandwidth": 180975412
+    },
+    {
+      "code": "UA",
+      "country": "UA",
+      "name": "Ukraine",
+      "flag": "🇺🇦",
+      "exits": 13,
+      "bandwidth": 190444386
+    },
+    {
+      "code": "CZ",
+      "country": "CZ",
+      "name": "Czechia",
+      "flag": "🇨🇿",
+      "exits": 13,
+      "bandwidth": 110696055
+    },
+    {
+      "code": "IT",
+      "country": "IT",
+      "name": "Italy",
+      "flag": "🇮🇹",
+      "exits": 12,
+      "bandwidth": 284858735
     },
     {
       "code": "HK",
       "country": "HK",
       "name": "Hong Kong",
       "flag": "🇭🇰",
-      "exits": 1,
-      "bandwidth": 0
+      "exits": 12,
+      "bandwidth": 156139319
     },
     {
-      "code": "TW",
-      "country": "TW",
-      "name": "Taiwan",
-      "flag": "🇹🇼",
-      "exits": 1,
-      "bandwidth": 0
+      "code": "BG",
+      "country": "BG",
+      "name": "Bulgaria",
+      "flag": "🇧🇬",
+      "exits": 12,
+      "bandwidth": 126613252
     },
     {
-      "code": "KR",
-      "country": "KR",
-      "name": "South Korea",
-      "flag": "🇰🇷",
-      "exits": 1,
-      "bandwidth": 0
+      "code": "HU",
+      "country": "HU",
+      "name": "Hungary",
+      "flag": "🇭🇺",
+      "exits": 10,
+      "bandwidth": 154380757
     },
     {
-      "code": "AU",
-      "country": "AU",
-      "name": "Australia",
-      "flag": "🇦🇺",
-      "exits": 1,
-      "bandwidth": 0
-    },
-    {
-      "code": "NZ",
-      "country": "NZ",
-      "name": "New Zealand",
-      "flag": "🇳🇿",
-      "exits": 1,
-      "bandwidth": 0
-    },
-    {
-      "code": "IN",
-      "country": "IN",
-      "name": "India",
-      "flag": "🇮🇳",
-      "exits": 1,
-      "bandwidth": 0
-    },
-    {
-      "code": "ID",
-      "country": "ID",
-      "name": "Indonesia",
-      "flag": "🇮🇩",
-      "exits": 1,
-      "bandwidth": 0
-    },
-    {
-      "code": "MY",
-      "country": "MY",
-      "name": "Malaysia",
-      "flag": "🇲🇾",
-      "exits": 1,
-      "bandwidth": 0
-    },
-    {
-      "code": "TH",
-      "country": "TH",
-      "name": "Thailand",
-      "flag": "🇹🇭",
-      "exits": 1,
-      "bandwidth": 0
-    },
-    {
-      "code": "VN",
-      "country": "VN",
-      "name": "Vietnam",
-      "flag": "🇻🇳",
-      "exits": 1,
-      "bandwidth": 0
-    },
-    {
-      "code": "PH",
-      "country": "PH",
-      "name": "Philippines",
-      "flag": "🇵🇭",
-      "exits": 1,
-      "bandwidth": 0
-    },
-    {
-      "code": "BR",
-      "country": "BR",
-      "name": "Brazil",
-      "flag": "🇧🇷",
-      "exits": 1,
-      "bandwidth": 0
-    },
-    {
-      "code": "MX",
-      "country": "MX",
-      "name": "Mexico",
-      "flag": "🇲🇽",
-      "exits": 1,
-      "bandwidth": 0
-    },
-    {
-      "code": "AR",
-      "country": "AR",
-      "name": "Argentina",
-      "flag": "🇦🇷",
-      "exits": 1,
-      "bandwidth": 0
-    },
-    {
-      "code": "CL",
-      "country": "CL",
-      "name": "Chile",
-      "flag": "🇨🇱",
-      "exits": 1,
-      "bandwidth": 0
-    },
-    {
-      "code": "CO",
-      "country": "CO",
-      "name": "Colombia",
-      "flag": "🇨🇴",
-      "exits": 1,
-      "bandwidth": 0
-    },
-    {
-      "code": "PE",
-      "country": "PE",
-      "name": "Peru",
-      "flag": "🇵🇪",
-      "exits": 1,
-      "bandwidth": 0
-    },
-    {
-      "code": "PA",
-      "country": "PA",
-      "name": "Panama",
-      "flag": "🇵🇦",
-      "exits": 1,
-      "bandwidth": 0
-    },
-    {
-      "code": "CR",
-      "country": "CR",
-      "name": "Costa Rica",
-      "flag": "🇨🇷",
-      "exits": 1,
-      "bandwidth": 0
-    },
-    {
-      "code": "UY",
-      "country": "UY",
-      "name": "Uruguay",
-      "flag": "🇺🇾",
-      "exits": 1,
-      "bandwidth": 0
+      "code": "GB",
+      "country": "GB",
+      "name": "United Kingdom of Great Britain and Northern Ireland",
+      "flag": "🇬🇧",
+      "exits": 10,
+      "bandwidth": 128232066
     },
     {
       "code": "ZA",
       "country": "ZA",
       "name": "South Africa",
       "flag": "🇿🇦",
-      "exits": 1,
-      "bandwidth": 0
+      "exits": 10,
+      "bandwidth": 103823450
     },
     {
-      "code": "IL",
-      "country": "IL",
-      "name": "Israel",
-      "flag": "🇮🇱",
+      "code": "ID",
+      "country": "ID",
+      "name": "Indonesia",
+      "flag": "🇮🇩",
+      "exits": 7,
+      "bandwidth": 45166076
+    },
+    {
+      "code": "CA",
+      "country": "CA",
+      "name": "Canada",
+      "flag": "🇨🇦",
+      "exits": 6,
+      "bandwidth": 91997111
+    },
+    {
+      "code": "LT",
+      "country": "LT",
+      "name": "Lithuania",
+      "flag": "🇱🇹",
+      "exits": 5,
+      "bandwidth": 137425842
+    },
+    {
+      "code": "MD",
+      "country": "MD",
+      "name": "Moldova, Republic of",
+      "flag": "🇲🇩",
+      "exits": 5,
+      "bandwidth": 78206576
+    },
+    {
+      "code": "RS",
+      "country": "RS",
+      "name": "Serbia",
+      "flag": "🇷🇸",
+      "exits": 4,
+      "bandwidth": 90931596
+    },
+    {
+      "code": "MY",
+      "country": "MY",
+      "name": "Malaysia",
+      "flag": "🇲🇾",
+      "exits": 4,
+      "bandwidth": 19136568
+    },
+    {
+      "code": "CL",
+      "country": "CL",
+      "name": "Chile",
+      "flag": "🇨🇱",
+      "exits": 3,
+      "bandwidth": 32548838
+    },
+    {
+      "code": "HR",
+      "country": "HR",
+      "name": "Croatia",
+      "flag": "🇭🇷",
+      "exits": 3,
+      "bandwidth": 29152198
+    },
+    {
+      "code": "VN",
+      "country": "VN",
+      "name": "Viet Nam",
+      "flag": "🇻🇳",
+      "exits": 3,
+      "bandwidth": 12536417
+    },
+    {
+      "code": "ES",
+      "country": "ES",
+      "name": "Spain",
+      "flag": "🇪🇸",
+      "exits": 3,
+      "bandwidth": 7539284
+    },
+    {
+      "code": "AU",
+      "country": "AU",
+      "name": "Australia",
+      "flag": "🇦🇺",
+      "exits": 3,
+      "bandwidth": 1606656
+    },
+    {
+      "code": "VG",
+      "country": "VG",
+      "name": "Virgin Islands, British",
+      "flag": "🇻🇬",
+      "exits": 2,
+      "bandwidth": 56617984
+    },
+    {
+      "code": "MX",
+      "country": "MX",
+      "name": "Mexico",
+      "flag": "🇲🇽",
+      "exits": 2,
+      "bandwidth": 29382089
+    },
+    {
+      "code": "PE",
+      "country": "PE",
+      "name": "Peru",
+      "flag": "🇵🇪",
+      "exits": 2,
+      "bandwidth": 15713815
+    },
+    {
+      "code": "SI",
+      "country": "SI",
+      "name": "Slovenia",
+      "flag": "🇸🇮",
+      "exits": 2,
+      "bandwidth": 15325403
+    },
+    {
+      "code": "CR",
+      "country": "CR",
+      "name": "Costa Rica",
+      "flag": "🇨🇷",
+      "exits": 2,
+      "bandwidth": 14689987
+    },
+    {
+      "code": "NZ",
+      "country": "NZ",
+      "name": "New Zealand",
+      "flag": "🇳🇿",
+      "exits": 2,
+      "bandwidth": 11965367
+    },
+    {
+      "code": "TW",
+      "country": "TW",
+      "name": "Taiwan",
+      "flag": "🇹🇼",
+      "exits": 2,
+      "bandwidth": 10409385
+    },
+    {
+      "code": "JP",
+      "country": "JP",
+      "name": "Japan",
+      "flag": "🇯🇵",
+      "exits": 2,
+      "bandwidth": 8755677
+    },
+    {
+      "code": "SC",
+      "country": "SC",
+      "name": "Seychelles",
+      "flag": "🇸🇨",
       "exits": 1,
-      "bandwidth": 0
+      "bandwidth": 120121005
     },
     {
       "code": "AE",
@@ -599,7 +410,23 @@
       "name": "United Arab Emirates",
       "flag": "🇦🇪",
       "exits": 1,
-      "bandwidth": 0
+      "bandwidth": 33458176
+    },
+    {
+      "code": "BE",
+      "country": "BE",
+      "name": "Belgium",
+      "flag": "🇧🇪",
+      "exits": 1,
+      "bandwidth": 17253886
+    },
+    {
+      "code": "EE",
+      "country": "EE",
+      "name": "Estonia",
+      "flag": "🇪🇪",
+      "exits": 1,
+      "bandwidth": 15942817
     },
     {
       "code": "TR",
@@ -607,577 +434,393 @@
       "name": "Turkey",
       "flag": "🇹🇷",
       "exits": 1,
-      "bandwidth": 0
+      "bandwidth": 9515854
     },
     {
-      "code": "GE",
-      "country": "GE",
-      "name": "Georgia",
-      "flag": "🇬🇪",
+      "code": "KR",
+      "country": "KR",
+      "name": "Korea, Republic of",
+      "flag": "🇰🇷",
       "exits": 1,
-      "bandwidth": 0
+      "bandwidth": 8561976
     },
     {
-      "code": "AM",
-      "country": "AM",
-      "name": "Armenia",
-      "flag": "🇦🇲",
+      "code": "IL",
+      "country": "IL",
+      "name": "Israel",
+      "flag": "🇮🇱",
       "exits": 1,
-      "bandwidth": 0
+      "bandwidth": 7797407
     },
     {
-      "code": "KZ",
-      "country": "KZ",
-      "name": "Kazakhstan",
-      "flag": "🇰🇿",
+      "code": "CY",
+      "country": "CY",
+      "name": "Cyprus",
+      "flag": "🇨🇾",
       "exits": 1,
-      "bandwidth": 0
+      "bandwidth": 1605186
     },
     {
-      "code": "NG",
-      "country": "NG",
-      "name": "Nigeria",
-      "flag": "🇳🇬",
+      "code": "AZ",
+      "country": "AZ",
+      "name": "Azerbaijan",
+      "flag": "🇦🇿",
       "exits": 1,
-      "bandwidth": 0
+      "bandwidth": 1173470
     },
     {
-      "code": "KE",
-      "country": "KE",
-      "name": "Kenya",
-      "flag": "🇰🇪",
+      "code": "IN",
+      "country": "IN",
+      "name": "India",
+      "flag": "🇮🇳",
       "exits": 1,
-      "bandwidth": 0
-    },
-    {
-      "code": "EG",
-      "country": "EG",
-      "name": "Egypt",
-      "flag": "🇪🇬",
-      "exits": 1,
-      "bandwidth": 0
-    },
-    {
-      "code": "MA",
-      "country": "MA",
-      "name": "Morocco",
-      "flag": "🇲🇦",
-      "exits": 1,
-      "bandwidth": 0
+      "bandwidth": 1061888
     }
   ],
   "countries": [
     {
-      "code": "DE",
-      "country": "DE",
-      "name": "Germany",
-      "flag": "🇩🇪",
-      "exits": 1,
-      "bandwidth": 0
+      "code": "US",
+      "country": "US",
+      "name": "United States of America",
+      "flag": "🇺🇸",
+      "exits": 1219,
+      "bandwidth": 11193238572
     },
     {
       "code": "NL",
       "country": "NL",
       "name": "Netherlands",
       "flag": "🇳🇱",
-      "exits": 1,
-      "bandwidth": 0
+      "exits": 670,
+      "bandwidth": 18558364847
     },
     {
-      "code": "US",
-      "country": "US",
-      "name": "United States",
-      "flag": "🇺🇸",
-      "exits": 1,
-      "bandwidth": 0
-    },
-    {
-      "code": "FR",
-      "country": "FR",
-      "name": "France",
-      "flag": "🇫🇷",
-      "exits": 1,
-      "bandwidth": 0
+      "code": "DE",
+      "country": "DE",
+      "name": "Germany",
+      "flag": "🇩🇪",
+      "exits": 381,
+      "bandwidth": 11521558218
     },
     {
       "code": "SE",
       "country": "SE",
       "name": "Sweden",
       "flag": "🇸🇪",
-      "exits": 1,
-      "bandwidth": 0
-    },
-    {
-      "code": "CH",
-      "country": "CH",
-      "name": "Switzerland",
-      "flag": "🇨🇭",
-      "exits": 1,
-      "bandwidth": 0
+      "exits": 193,
+      "bandwidth": 3528881341
     },
     {
       "code": "AT",
       "country": "AT",
       "name": "Austria",
       "flag": "🇦🇹",
-      "exits": 1,
-      "bandwidth": 0
+      "exits": 123,
+      "bandwidth": 3703458332
     },
     {
-      "code": "GB",
-      "country": "GB",
-      "name": "United Kingdom",
-      "flag": "🇬🇧",
-      "exits": 1,
-      "bandwidth": 0
-    },
-    {
-      "code": "PL",
-      "country": "PL",
-      "name": "Poland",
-      "flag": "🇵🇱",
-      "exits": 1,
-      "bandwidth": 0
-    },
-    {
-      "code": "RO",
-      "country": "RO",
-      "name": "Romania",
-      "flag": "🇷🇴",
-      "exits": 1,
-      "bandwidth": 0
-    },
-    {
-      "code": "FI",
-      "country": "FI",
-      "name": "Finland",
-      "flag": "🇫🇮",
-      "exits": 1,
-      "bandwidth": 0
-    },
-    {
-      "code": "CA",
-      "country": "CA",
-      "name": "Canada",
-      "flag": "🇨🇦",
-      "exits": 1,
-      "bandwidth": 0
-    },
-    {
-      "code": "LU",
-      "country": "LU",
-      "name": "Luxembourg",
-      "flag": "🇱🇺",
-      "exits": 1,
-      "bandwidth": 0
+      "code": "FR",
+      "country": "FR",
+      "name": "France",
+      "flag": "🇫🇷",
+      "exits": 66,
+      "bandwidth": 1515464405
     },
     {
       "code": "NO",
       "country": "NO",
       "name": "Norway",
       "flag": "🇳🇴",
-      "exits": 1,
-      "bandwidth": 0
+      "exits": 46,
+      "bandwidth": 1044200287
     },
     {
-      "code": "CZ",
-      "country": "CZ",
-      "name": "Czechia",
-      "flag": "🇨🇿",
-      "exits": 1,
-      "bandwidth": 0
+      "code": "RO",
+      "country": "RO",
+      "name": "Romania",
+      "flag": "🇷🇴",
+      "exits": 43,
+      "bandwidth": 637032247
     },
     {
-      "code": "ES",
-      "country": "ES",
-      "name": "Spain",
-      "flag": "🇪🇸",
-      "exits": 1,
-      "bandwidth": 0
+      "code": "CH",
+      "country": "CH",
+      "name": "Switzerland",
+      "flag": "🇨🇭",
+      "exits": 40,
+      "bandwidth": 1063406066
     },
     {
-      "code": "IT",
-      "country": "IT",
-      "name": "Italy",
-      "flag": "🇮🇹",
-      "exits": 1,
-      "bandwidth": 0
-    },
-    {
-      "code": "BE",
-      "country": "BE",
-      "name": "Belgium",
-      "flag": "🇧🇪",
-      "exits": 1,
-      "bandwidth": 0
-    },
-    {
-      "code": "DK",
-      "country": "DK",
-      "name": "Denmark",
-      "flag": "🇩🇰",
-      "exits": 1,
-      "bandwidth": 0
-    },
-    {
-      "code": "IE",
-      "country": "IE",
-      "name": "Ireland",
-      "flag": "🇮🇪",
-      "exits": 1,
-      "bandwidth": 0
-    },
-    {
-      "code": "BG",
-      "country": "BG",
-      "name": "Bulgaria",
-      "flag": "🇧🇬",
-      "exits": 1,
-      "bandwidth": 0
-    },
-    {
-      "code": "HU",
-      "country": "HU",
-      "name": "Hungary",
-      "flag": "🇭🇺",
-      "exits": 1,
-      "bandwidth": 0
-    },
-    {
-      "code": "LT",
-      "country": "LT",
-      "name": "Lithuania",
-      "flag": "🇱🇹",
-      "exits": 1,
-      "bandwidth": 0
-    },
-    {
-      "code": "LV",
-      "country": "LV",
-      "name": "Latvia",
-      "flag": "🇱🇻",
-      "exits": 1,
-      "bandwidth": 0
-    },
-    {
-      "code": "EE",
-      "country": "EE",
-      "name": "Estonia",
-      "flag": "🇪🇪",
-      "exits": 1,
-      "bandwidth": 0
-    },
-    {
-      "code": "SK",
-      "country": "SK",
-      "name": "Slovakia",
-      "flag": "🇸🇰",
-      "exits": 1,
-      "bandwidth": 0
-    },
-    {
-      "code": "SI",
-      "country": "SI",
-      "name": "Slovenia",
-      "flag": "🇸🇮",
-      "exits": 1,
-      "bandwidth": 0
-    },
-    {
-      "code": "HR",
-      "country": "HR",
-      "name": "Croatia",
-      "flag": "🇭🇷",
-      "exits": 1,
-      "bandwidth": 0
-    },
-    {
-      "code": "RS",
-      "country": "RS",
-      "name": "Serbia",
-      "flag": "🇷🇸",
-      "exits": 1,
-      "bandwidth": 0
-    },
-    {
-      "code": "MD",
-      "country": "MD",
-      "name": "Moldova",
-      "flag": "🇲🇩",
-      "exits": 1,
-      "bandwidth": 0
-    },
-    {
-      "code": "UA",
-      "country": "UA",
-      "name": "Ukraine",
-      "flag": "🇺🇦",
-      "exits": 1,
-      "bandwidth": 0
-    },
-    {
-      "code": "PT",
-      "country": "PT",
-      "name": "Portugal",
-      "flag": "🇵🇹",
-      "exits": 1,
-      "bandwidth": 0
-    },
-    {
-      "code": "GR",
-      "country": "GR",
-      "name": "Greece",
-      "flag": "🇬🇷",
-      "exits": 1,
-      "bandwidth": 0
-    },
-    {
-      "code": "IS",
-      "country": "IS",
-      "name": "Iceland",
-      "flag": "🇮🇸",
-      "exits": 1,
-      "bandwidth": 0
-    },
-    {
-      "code": "CY",
-      "country": "CY",
-      "name": "Cyprus",
-      "flag": "🇨🇾",
-      "exits": 1,
-      "bandwidth": 0
-    },
-    {
-      "code": "MT",
-      "country": "MT",
-      "name": "Malta",
-      "flag": "🇲🇹",
-      "exits": 1,
-      "bandwidth": 0
-    },
-    {
-      "code": "AL",
-      "country": "AL",
-      "name": "Albania",
-      "flag": "🇦🇱",
-      "exits": 1,
-      "bandwidth": 0
-    },
-    {
-      "code": "BA",
-      "country": "BA",
-      "name": "Bosnia and Herzegovina",
-      "flag": "🇧🇦",
-      "exits": 1,
-      "bandwidth": 0
-    },
-    {
-      "code": "MK",
-      "country": "MK",
-      "name": "North Macedonia",
-      "flag": "🇲🇰",
-      "exits": 1,
-      "bandwidth": 0
-    },
-    {
-      "code": "ME",
-      "country": "ME",
-      "name": "Montenegro",
-      "flag": "🇲🇪",
-      "exits": 1,
-      "bandwidth": 0
-    },
-    {
-      "code": "JP",
-      "country": "JP",
-      "name": "Japan",
-      "flag": "🇯🇵",
-      "exits": 1,
-      "bandwidth": 0
+      "code": "PL",
+      "country": "PL",
+      "name": "Poland",
+      "flag": "🇵🇱",
+      "exits": 33,
+      "bandwidth": 237074025
     },
     {
       "code": "SG",
       "country": "SG",
       "name": "Singapore",
       "flag": "🇸🇬",
-      "exits": 1,
-      "bandwidth": 0
+      "exits": 27,
+      "bandwidth": 150417041
+    },
+    {
+      "code": "FI",
+      "country": "FI",
+      "name": "Finland",
+      "flag": "🇫🇮",
+      "exits": 18,
+      "bandwidth": 242914646
+    },
+    {
+      "code": "DK",
+      "country": "DK",
+      "name": "Denmark",
+      "flag": "🇩🇰",
+      "exits": 17,
+      "bandwidth": 687385747
+    },
+    {
+      "code": "BA",
+      "country": "BA",
+      "name": "Bosnia and Herzegovina",
+      "flag": "🇧🇦",
+      "exits": 15,
+      "bandwidth": 165126619
+    },
+    {
+      "code": "IS",
+      "country": "IS",
+      "name": "Iceland",
+      "flag": "🇮🇸",
+      "exits": 14,
+      "bandwidth": 180975412
+    },
+    {
+      "code": "UA",
+      "country": "UA",
+      "name": "Ukraine",
+      "flag": "🇺🇦",
+      "exits": 13,
+      "bandwidth": 190444386
+    },
+    {
+      "code": "CZ",
+      "country": "CZ",
+      "name": "Czechia",
+      "flag": "🇨🇿",
+      "exits": 13,
+      "bandwidth": 110696055
+    },
+    {
+      "code": "IT",
+      "country": "IT",
+      "name": "Italy",
+      "flag": "🇮🇹",
+      "exits": 12,
+      "bandwidth": 284858735
     },
     {
       "code": "HK",
       "country": "HK",
       "name": "Hong Kong",
       "flag": "🇭🇰",
-      "exits": 1,
-      "bandwidth": 0
+      "exits": 12,
+      "bandwidth": 156139319
     },
     {
-      "code": "TW",
-      "country": "TW",
-      "name": "Taiwan",
-      "flag": "🇹🇼",
-      "exits": 1,
-      "bandwidth": 0
+      "code": "BG",
+      "country": "BG",
+      "name": "Bulgaria",
+      "flag": "🇧🇬",
+      "exits": 12,
+      "bandwidth": 126613252
     },
     {
-      "code": "KR",
-      "country": "KR",
-      "name": "South Korea",
-      "flag": "🇰🇷",
-      "exits": 1,
-      "bandwidth": 0
+      "code": "HU",
+      "country": "HU",
+      "name": "Hungary",
+      "flag": "🇭🇺",
+      "exits": 10,
+      "bandwidth": 154380757
     },
     {
-      "code": "AU",
-      "country": "AU",
-      "name": "Australia",
-      "flag": "🇦🇺",
-      "exits": 1,
-      "bandwidth": 0
-    },
-    {
-      "code": "NZ",
-      "country": "NZ",
-      "name": "New Zealand",
-      "flag": "🇳🇿",
-      "exits": 1,
-      "bandwidth": 0
-    },
-    {
-      "code": "IN",
-      "country": "IN",
-      "name": "India",
-      "flag": "🇮🇳",
-      "exits": 1,
-      "bandwidth": 0
-    },
-    {
-      "code": "ID",
-      "country": "ID",
-      "name": "Indonesia",
-      "flag": "🇮🇩",
-      "exits": 1,
-      "bandwidth": 0
-    },
-    {
-      "code": "MY",
-      "country": "MY",
-      "name": "Malaysia",
-      "flag": "🇲🇾",
-      "exits": 1,
-      "bandwidth": 0
-    },
-    {
-      "code": "TH",
-      "country": "TH",
-      "name": "Thailand",
-      "flag": "🇹🇭",
-      "exits": 1,
-      "bandwidth": 0
-    },
-    {
-      "code": "VN",
-      "country": "VN",
-      "name": "Vietnam",
-      "flag": "🇻🇳",
-      "exits": 1,
-      "bandwidth": 0
-    },
-    {
-      "code": "PH",
-      "country": "PH",
-      "name": "Philippines",
-      "flag": "🇵🇭",
-      "exits": 1,
-      "bandwidth": 0
-    },
-    {
-      "code": "BR",
-      "country": "BR",
-      "name": "Brazil",
-      "flag": "🇧🇷",
-      "exits": 1,
-      "bandwidth": 0
-    },
-    {
-      "code": "MX",
-      "country": "MX",
-      "name": "Mexico",
-      "flag": "🇲🇽",
-      "exits": 1,
-      "bandwidth": 0
-    },
-    {
-      "code": "AR",
-      "country": "AR",
-      "name": "Argentina",
-      "flag": "🇦🇷",
-      "exits": 1,
-      "bandwidth": 0
-    },
-    {
-      "code": "CL",
-      "country": "CL",
-      "name": "Chile",
-      "flag": "🇨🇱",
-      "exits": 1,
-      "bandwidth": 0
-    },
-    {
-      "code": "CO",
-      "country": "CO",
-      "name": "Colombia",
-      "flag": "🇨🇴",
-      "exits": 1,
-      "bandwidth": 0
-    },
-    {
-      "code": "PE",
-      "country": "PE",
-      "name": "Peru",
-      "flag": "🇵🇪",
-      "exits": 1,
-      "bandwidth": 0
-    },
-    {
-      "code": "PA",
-      "country": "PA",
-      "name": "Panama",
-      "flag": "🇵🇦",
-      "exits": 1,
-      "bandwidth": 0
-    },
-    {
-      "code": "CR",
-      "country": "CR",
-      "name": "Costa Rica",
-      "flag": "🇨🇷",
-      "exits": 1,
-      "bandwidth": 0
-    },
-    {
-      "code": "UY",
-      "country": "UY",
-      "name": "Uruguay",
-      "flag": "🇺🇾",
-      "exits": 1,
-      "bandwidth": 0
+      "code": "GB",
+      "country": "GB",
+      "name": "United Kingdom of Great Britain and Northern Ireland",
+      "flag": "🇬🇧",
+      "exits": 10,
+      "bandwidth": 128232066
     },
     {
       "code": "ZA",
       "country": "ZA",
       "name": "South Africa",
       "flag": "🇿🇦",
-      "exits": 1,
-      "bandwidth": 0
+      "exits": 10,
+      "bandwidth": 103823450
     },
     {
-      "code": "IL",
-      "country": "IL",
-      "name": "Israel",
-      "flag": "🇮🇱",
+      "code": "ID",
+      "country": "ID",
+      "name": "Indonesia",
+      "flag": "🇮🇩",
+      "exits": 7,
+      "bandwidth": 45166076
+    },
+    {
+      "code": "CA",
+      "country": "CA",
+      "name": "Canada",
+      "flag": "🇨🇦",
+      "exits": 6,
+      "bandwidth": 91997111
+    },
+    {
+      "code": "LT",
+      "country": "LT",
+      "name": "Lithuania",
+      "flag": "🇱🇹",
+      "exits": 5,
+      "bandwidth": 137425842
+    },
+    {
+      "code": "MD",
+      "country": "MD",
+      "name": "Moldova, Republic of",
+      "flag": "🇲🇩",
+      "exits": 5,
+      "bandwidth": 78206576
+    },
+    {
+      "code": "RS",
+      "country": "RS",
+      "name": "Serbia",
+      "flag": "🇷🇸",
+      "exits": 4,
+      "bandwidth": 90931596
+    },
+    {
+      "code": "MY",
+      "country": "MY",
+      "name": "Malaysia",
+      "flag": "🇲🇾",
+      "exits": 4,
+      "bandwidth": 19136568
+    },
+    {
+      "code": "CL",
+      "country": "CL",
+      "name": "Chile",
+      "flag": "🇨🇱",
+      "exits": 3,
+      "bandwidth": 32548838
+    },
+    {
+      "code": "HR",
+      "country": "HR",
+      "name": "Croatia",
+      "flag": "🇭🇷",
+      "exits": 3,
+      "bandwidth": 29152198
+    },
+    {
+      "code": "VN",
+      "country": "VN",
+      "name": "Viet Nam",
+      "flag": "🇻🇳",
+      "exits": 3,
+      "bandwidth": 12536417
+    },
+    {
+      "code": "ES",
+      "country": "ES",
+      "name": "Spain",
+      "flag": "🇪🇸",
+      "exits": 3,
+      "bandwidth": 7539284
+    },
+    {
+      "code": "AU",
+      "country": "AU",
+      "name": "Australia",
+      "flag": "🇦🇺",
+      "exits": 3,
+      "bandwidth": 1606656
+    },
+    {
+      "code": "VG",
+      "country": "VG",
+      "name": "Virgin Islands, British",
+      "flag": "🇻🇬",
+      "exits": 2,
+      "bandwidth": 56617984
+    },
+    {
+      "code": "MX",
+      "country": "MX",
+      "name": "Mexico",
+      "flag": "🇲🇽",
+      "exits": 2,
+      "bandwidth": 29382089
+    },
+    {
+      "code": "PE",
+      "country": "PE",
+      "name": "Peru",
+      "flag": "🇵🇪",
+      "exits": 2,
+      "bandwidth": 15713815
+    },
+    {
+      "code": "SI",
+      "country": "SI",
+      "name": "Slovenia",
+      "flag": "🇸🇮",
+      "exits": 2,
+      "bandwidth": 15325403
+    },
+    {
+      "code": "CR",
+      "country": "CR",
+      "name": "Costa Rica",
+      "flag": "🇨🇷",
+      "exits": 2,
+      "bandwidth": 14689987
+    },
+    {
+      "code": "NZ",
+      "country": "NZ",
+      "name": "New Zealand",
+      "flag": "🇳🇿",
+      "exits": 2,
+      "bandwidth": 11965367
+    },
+    {
+      "code": "TW",
+      "country": "TW",
+      "name": "Taiwan",
+      "flag": "🇹🇼",
+      "exits": 2,
+      "bandwidth": 10409385
+    },
+    {
+      "code": "JP",
+      "country": "JP",
+      "name": "Japan",
+      "flag": "🇯🇵",
+      "exits": 2,
+      "bandwidth": 8755677
+    },
+    {
+      "code": "SC",
+      "country": "SC",
+      "name": "Seychelles",
+      "flag": "🇸🇨",
       "exits": 1,
-      "bandwidth": 0
+      "bandwidth": 120121005
     },
     {
       "code": "AE",
@@ -1185,7 +828,23 @@
       "name": "United Arab Emirates",
       "flag": "🇦🇪",
       "exits": 1,
-      "bandwidth": 0
+      "bandwidth": 33458176
+    },
+    {
+      "code": "BE",
+      "country": "BE",
+      "name": "Belgium",
+      "flag": "🇧🇪",
+      "exits": 1,
+      "bandwidth": 17253886
+    },
+    {
+      "code": "EE",
+      "country": "EE",
+      "name": "Estonia",
+      "flag": "🇪🇪",
+      "exits": 1,
+      "bandwidth": 15942817
     },
     {
       "code": "TR",
@@ -1193,63 +852,47 @@
       "name": "Turkey",
       "flag": "🇹🇷",
       "exits": 1,
-      "bandwidth": 0
+      "bandwidth": 9515854
     },
     {
-      "code": "GE",
-      "country": "GE",
-      "name": "Georgia",
-      "flag": "🇬🇪",
+      "code": "KR",
+      "country": "KR",
+      "name": "Korea, Republic of",
+      "flag": "🇰🇷",
       "exits": 1,
-      "bandwidth": 0
+      "bandwidth": 8561976
     },
     {
-      "code": "AM",
-      "country": "AM",
-      "name": "Armenia",
-      "flag": "🇦🇲",
+      "code": "IL",
+      "country": "IL",
+      "name": "Israel",
+      "flag": "🇮🇱",
       "exits": 1,
-      "bandwidth": 0
+      "bandwidth": 7797407
     },
     {
-      "code": "KZ",
-      "country": "KZ",
-      "name": "Kazakhstan",
-      "flag": "🇰🇿",
+      "code": "CY",
+      "country": "CY",
+      "name": "Cyprus",
+      "flag": "🇨🇾",
       "exits": 1,
-      "bandwidth": 0
+      "bandwidth": 1605186
     },
     {
-      "code": "NG",
-      "country": "NG",
-      "name": "Nigeria",
-      "flag": "🇳🇬",
+      "code": "AZ",
+      "country": "AZ",
+      "name": "Azerbaijan",
+      "flag": "🇦🇿",
       "exits": 1,
-      "bandwidth": 0
+      "bandwidth": 1173470
     },
     {
-      "code": "KE",
-      "country": "KE",
-      "name": "Kenya",
-      "flag": "🇰🇪",
+      "code": "IN",
+      "country": "IN",
+      "name": "India",
+      "flag": "🇮🇳",
       "exits": 1,
-      "bandwidth": 0
-    },
-    {
-      "code": "EG",
-      "country": "EG",
-      "name": "Egypt",
-      "flag": "🇪🇬",
-      "exits": 1,
-      "bandwidth": 0
-    },
-    {
-      "code": "MA",
-      "country": "MA",
-      "name": "Morocco",
-      "flag": "🇲🇦",
-      "exits": 1,
-      "bandwidth": 0
+      "bandwidth": 1061888
     }
   ]
 }
