@@ -1,0 +1,38 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 320" width="1200" height="320" role="img" aria-label="OryvexVPN Cross-Platform Anti-Censorship VPN">
+  <defs>
+    <linearGradient id="bg" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#090D16"/>
+      <stop offset="55%" stop-color="#0E172A"/>
+      <stop offset="100%" stop-color="#0B1324"/>
+    </linearGradient>
+    <linearGradient id="accent" x1="0%" y1="0%" x2="100%" y2="0%">
+      <stop offset="0%" stop-color="#3B82F6"/>
+      <stop offset="50%" stop-color="#06B6D4"/>
+      <stop offset="100%" stop-color="#22C55E"/>
+    </linearGradient>
+    <radialGradient id="glow" cx="82%" cy="35%" r="48%">
+      <stop offset="0%" stop-color="#3B82F6" stop-opacity="0.28"/>
+      <stop offset="100%" stop-color="#3B82F6" stop-opacity="0"/>
+    </radialGradient>
+  </defs>
+  <rect width="1200" height="320" rx="22" fill="url(#bg)" stroke="#1E293B" stroke-width="1.5"/>
+  <rect width="1200" height="320" rx="22" fill="url(#glow)"/>
+  <rect x="64" y="54" width="64" height="64" rx="16" fill="#1D4ED8"/>
+  <circle cx="96" cy="86" r="18" fill="none" stroke="#FFFFFF" stroke-width="5.5" stroke-dasharray="84 26"/>
+  <circle cx="108" cy="74" r="4.5" fill="#38BDF8"/>
+  <text x="148" y="88" font-family="Inter, Segoe UI, system-ui, sans-serif" font-size="42" font-weight="800" fill="#F8FAFC" letter-spacing="-0.5">OryvexVPN</text>
+  <text x="148" y="116" font-family="Inter, Segoe UI, system-ui, sans-serif" font-size="16" font-weight="500" fill="#94A3B8">Resilient Multi-Engine Anti-Censorship VPN for Android &amp; Windows</text>
+  <text x="64" y="176" font-family="Inter, Segoe UI, system-ui, sans-serif" font-size="22" font-weight="600" fill="#E2E8F0">5-Method OryvexVPN Direct  •  Wave-Racing Tor  •  Xray &amp; Free Ways</text>
+  <text x="64" y="208" font-family="Inter, Segoe UI, system-ui, sans-serif" font-size="15" fill="#94A3B8">Zero-block endpoint caching, TLS ClientHello fragmentation, AMP-cache Snowflake, and full 1:1 Android &amp; Windows parity.</text>
+  <g transform="translate(64,238)">
+    <rect x="0" y="0" width="154" height="34" rx="17" fill="#111C33" stroke="#2563EB" stroke-opacity="0.6"/>
+    <text x="77" y="22" text-anchor="middle" font-family="Inter, Segoe UI, sans-serif" font-size="13" font-weight="600" fill="#93C5FD">Android Compose</text>
+    <rect x="168" y="0" width="176" height="34" rx="17" fill="#111C33" stroke="#06B6D4" stroke-opacity="0.6"/>
+    <text x="256" y="22" text-anchor="middle" font-family="Inter, Segoe UI, sans-serif" font-size="13" font-weight="600" fill="#67E8F9">Windows Electron</text>
+    <rect x="358" y="0" width="186" height="34" rx="17" fill="#111C33" stroke="#22C55E" stroke-opacity="0.6"/>
+    <text x="451" y="22" text-anchor="middle" font-family="Inter, Segoe UI, sans-serif" font-size="13" font-weight="600" fill="#86EFAC">OryvexVPN Direct 5x</text>
+    <rect x="558" y="0" width="166" height="34" rx="17" fill="#111C33" stroke="#A855F7" stroke-opacity="0.6"/>
+    <text x="641" y="22" text-anchor="middle" font-family="Inter, Segoe UI, sans-serif" font-size="13" font-weight="600" fill="#D8B4FE">Smart Tor Waves</text>
+  </g>
+  <rect x="64" y="294" width="1072" height="4" rx="2" fill="url(#accent)" opacity="0.85"/>
+</svg>

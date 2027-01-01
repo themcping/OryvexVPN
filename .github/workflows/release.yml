@@ -1,0 +1,500 @@
+name: Release OryvexVPN (Windows + Install-Safe Android APK)
+
+on:
+  push:
+    tags:
+      - 'v*'
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: 'Release tag (e.g. v1.0.9)'
+        required: true
+        default: 'v1.0.9'
+        type: string
+      target:
+        description: 'Build target (all, android, or windows)'
+        required: true
+        default: 'all'
+        type: choice
+        options:
+          - all
+          - android
+          - windows
+      prerelease:
+        description: 'Mark as Pre-release'
+        required: false
+        default: false
+        type: boolean
+      draft:
+        description: 'Create GitHub Release as a Draft'
+        required: false
+        default: false
+        type: boolean
+      skip_tests:
+        description: 'Skip unit tests (emergency hotfix only)'
+        required: false
+        default: false
+        type: boolean
+
+permissions:
+  contents: write
+
+concurrency:
+  group: oryvex-release-${{ github.ref }}
+  cancel-in-progress: false
+
+env:
+  SING_BOX_VERSION: 1.14.4
+  RADIANCE_COMMIT: 2a209d3
+  TEST_UUID: b831381d-6324-4d53-ad4f-8cda48b30811
+
+jobs:
+  libbox:
+    name: Build Android sing-box library (libbox.aar)
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    if: startsWith(github.ref, 'refs/tags/v') || (github.event_name == 'workflow_dispatch' && inputs.target != 'windows')
+    steps:
+      - name: Reuse libbox.aar if already built
+        id: cached
+        uses: actions/cache@v4
+        with:
+          path: Android/libbox.aar
+          key: libbox-${{ env.SING_BOX_VERSION }}-arm64-arm-amd64-lean-v1
+      - name: Checkout sing-box
+        if: steps.cached.outputs.cache-hit != 'true'
+        uses: actions/checkout@v5
+        with:
+          repository: SagerNet/sing-box
+          ref: v${{ env.SING_BOX_VERSION }}
+          path: sing-box
+      - name: Set up Go
+        if: steps.cached.outputs.cache-hit != 'true'
+        uses: actions/setup-go@v5
+        with:
+          go-version: '1.26.x'
+          cache: false
+      - name: Set up Android NDK
+        if: steps.cached.outputs.cache-hit != 'true'
+        id: ndk
+        uses: nttld/setup-ndk@v1
+        with:
+          ndk-version: r28
+      - name: Set up Java 17
+        if: steps.cached.outputs.cache-hit != 'true'
+        uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: 17
+      - name: Build libbox.aar
+        if: steps.cached.outputs.cache-hit != 'true'
+        working-directory: sing-box
+        env:
+          ANDROID_NDK_HOME: ${{ steps.ndk.outputs.ndk-path }}
+        run: |
+          make lib_install
+          export PATH="$PATH:$(go env GOPATH)/bin"
+          gomobile bind -v -o libbox.aar \
+            -target android/arm64,android/arm,android/amd64 -androidapi 24 \
+            -javapkg=io.nekohasekai -libname=box -trimpath -buildvcs=false \
+            -ldflags "-X github.com/sagernet/sing-box/constant.Version=$SING_BOX_VERSION -X runtime.godebugDefault=multipathtcp=0,tlssha1=1 -checklinkname=0 -s -w -buildid=" \
+            -tags with_gvisor,with_quic,with_wireguard,with_utls,with_clash_api,badlinkname,tfogo_checklinkname0 \
+            ./experimental/libbox
+          mkdir -p ../Android
+          mv libbox.aar ../Android/libbox.aar
+      - name: Save libbox.aar for downstream job
+        uses: actions/cache/save@v4
+        with:
+          path: Android/libbox.aar
+          key: run-${{ github.run_id }}-${{ github.run_attempt }}-libbox
+
+  lantern:
+    name: Build Android Lantern core (liblantern.so)
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    if: startsWith(github.ref, 'refs/tags/v') || (github.event_name == 'workflow_dispatch' && inputs.target != 'windows')
+    steps:
+      - uses: actions/checkout@v5
+      - name: Reuse Lantern build if cached
+        id: cached
+        uses: actions/cache@v4
+        with:
+          path: Android/lantern-out
+          key: lantern-${{ env.RADIANCE_COMMIT }}-${{ hashFiles('Core/lantern/*.go', 'Core/lantern/radiance/*', 'Android/scripts/ci/get-lantern.sh') }}-v1
+      - name: Set up Go
+        if: steps.cached.outputs.cache-hit != 'true'
+        uses: actions/setup-go@v5
+        with:
+          go-version: '1.26.x'
+          cache: false
+      - name: Set up Android NDK
+        if: steps.cached.outputs.cache-hit != 'true'
+        id: ndk
+        uses: nttld/setup-ndk@v1
+        with:
+          ndk-version: r28
+      - name: Build Lantern core for all Android ABIs
+        if: steps.cached.outputs.cache-hit != 'true'
+        working-directory: Android
+        env:
+          ANDROID_NDK_HOME: ${{ steps.ndk.outputs.ndk-path }}
+        run: bash scripts/ci/get-lantern.sh
+      - name: Save Lantern output for downstream job
+        uses: actions/cache/save@v4
+        with:
+          path: Android/lantern-out
+          key: run-${{ github.run_id }}-${{ github.run_attempt }}-lantern
+
+  android:
+    name: Build & Verify Android APK (Install-Safe)
+    runs-on: ubuntu-latest
+    needs: [libbox, lantern]
+    if: startsWith(github.ref, 'refs/tags/v') || (github.event_name == 'workflow_dispatch' && inputs.target != 'windows')
+    defaults:
+      run:
+        working-directory: Android
+    steps:
+      - uses: actions/checkout@v5
+
+      - name: Compute versionName & monotonic versionCode
+        env:
+          RAW_TAG: ${{ inputs.tag || github.ref_name }}
+          RUN_NUM: ${{ github.run_number }}
+        run: |
+          APP_VER="${RAW_TAG#v}"
+          BASE_VER="${APP_VER%%-*}"
+          IFS='.' read -r MAJ MIN PAT <<< "$BASE_VER"
+          MAJ=${MAJ:-1}; MIN=${MIN:-0}; PAT=${PAT:-0}
+          VER_CODE=$((10#$MAJ * 100000 + 10#$MIN * 1000 + 10#$PAT * 10 + (RUN_NUM % 10)))
+          echo "ORYVEX_VERSION=$APP_VER" >> "$GITHUB_ENV"
+          echo "ORYVEX_VERSION_CODE=$VER_CODE" >> "$GITHUB_ENV"
+          echo "Android version: versionName=$APP_VER, versionCode=$VER_CODE (tag=$RAW_TAG)"
+
+      - name: Restore libbox.aar
+        uses: actions/cache/restore@v4
+        with:
+          path: Android/libbox.aar
+          key: run-${{ github.run_id }}-${{ github.run_attempt }}-libbox
+          fail-on-cache-miss: true
+
+      - name: Place libbox.aar into Android/app/libs
+        run: mkdir -p app/libs && mv libbox.aar app/libs/
+
+      - name: Download routing rule-sets (IR, RU, CN)
+        run: |
+          mkdir -p app/src/main/assets/rules app/build/rules
+          for name in geoip-ir.srs geosite-ir.srs; do
+            curl -fsSL -o "app/src/main/assets/rules/$name" "https://raw.githubusercontent.com/Chocolate4U/Iran-sing-box-rules/rule-set/$name"
+          done
+          for name in geosite-category-ru geosite-cn; do
+            curl -fsSL -o "app/src/main/assets/rules/$name.srs" "https://raw.githubusercontent.com/SagerNet/sing-geosite/rule-set/$name.srs"
+          done
+          for name in geoip-ru geoip-cn; do
+            curl -fsSL -o "app/src/main/assets/rules/$name.srs" "https://raw.githubusercontent.com/SagerNet/sing-geoip/rule-set/$name.srs"
+          done
+          cp app/src/main/assets/rules/*.srs app/build/rules/
+
+      - name: Fetch Xray, Aether, Psiphon, Firefox VPN cores
+        run: |
+          bash scripts/ci/get-xray.sh
+          bash scripts/ci/get-aether.sh
+          bash scripts/ci/get-fox.sh
+
+      - name: Set up Go & build native free/hello/proton + Tor
+        uses: actions/setup-go@v5
+        with:
+          go-version: '1.26.x'
+          cache: false
+      - name: Build Go free-network cores
+        run: bash scripts/ci/get-free.sh
+      - name: Pre-bootstrap Tor bridges & geoip bundle (Android)
+        run: |
+          mkdir -p app/src/main/assets/tor
+          curl -fsSL --max-time 25 -o app/src/main/assets/tor/geoip "https://gitlab.torproject.org/tpo/core/tor/-/raw/main/src/config/geoip" || true
+          if [ -s ../Mirror/tor-bridges.txt ]; then
+            cp ../Mirror/tor-bridges.txt app/src/main/assets/tor/bridges-prebuilt.txt
+          else
+            curl -fsSL --max-time 25 -o app/src/main/assets/tor/bridges-prebuilt.txt "https://raw.githubusercontent.com/${{ github.repository }}/main/Mirror/tor-bridges.txt" || true
+          fi
+          if [ -s ../Mirror/tor-countries.json ]; then
+            cp ../Mirror/tor-countries.json app/src/main/assets/tor/tor-countries.json
+          else
+            curl -fsSL --max-time 25 -o app/src/main/assets/tor/tor-countries.json "https://raw.githubusercontent.com/${{ github.repository }}/main/Mirror/tor-countries.json" || true
+          fi
+          ls -lh app/src/main/assets/tor/ || true
+
+      - name: Restore & place Lantern core
+        uses: actions/cache/restore@v4
+        with:
+          path: Android/lantern-out
+          key: run-${{ github.run_id }}-${{ github.run_attempt }}-lantern
+          fail-on-cache-miss: true
+      - name: Copy Lantern libraries
+        run: |
+          mkdir -p app/src/main/assets/licenses
+          for abi in arm64-v8a armeabi-v7a x86_64; do
+            install -m 755 "lantern-out/$abi/liblantern.so" "app/src/main/jniLibs/$abi/liblantern.so"
+          done
+          cp lantern-out/LICENSE-GPL-3.0.txt app/src/main/assets/licenses/LICENSE-GPL-3.0-lantern.txt
+          cp lantern-out/LANTERN-SOURCE.txt app/src/main/assets/licenses/
+
+      - name: Set up Java 17
+        uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: 17
+
+      - name: Set up Gradle 9.7.0
+        uses: gradle/actions/setup-gradle@v5
+        with:
+          gradle-version: 9.7.0
+
+      - name: Cache Robolectric Maven SDK jars
+        uses: actions/cache@v4
+        with:
+          path: ~/.m2/repository/org/robolectric
+          key: robolectric-m2-v1-${{ hashFiles('Android/app/build.gradle.kts') }}
+          restore-keys: robolectric-m2-v1-
+
+      - name: Run Android unit tests
+        if: ${{ github.event_name != 'workflow_dispatch' || inputs.skip_tests != true }}
+        run: |
+          gradle --no-daemon -Drobolectric.dependency.repo.url=https://maven-central.storage-download.googleapis.com/maven2 :app:testDebugUnitTest || \
+            gradle --no-daemon :app:testDebugUnitTest --rerun-tasks
+
+      - name: Decode & validate Android Release Keystore
+        env:
+          KEYSTORE_B64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          KEYSTORE_PASS: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          KEY_PASS: ${{ secrets.ANDROID_KEY_PASSWORD }}
+        run: |
+          if [ -z "$KEYSTORE_B64" ] || [ -z "$KEYSTORE_PASS" ] || [ -z "$KEY_ALIAS" ]; then
+            echo "::error::Missing ANDROID_KEYSTORE_BASE64, ANDROID_KEYSTORE_PASSWORD, or ANDROID_KEY_ALIAS secret."
+            exit 1
+          fi
+          KS_PATH="$RUNNER_TEMP/oryvex-release.keystore"
+          echo "$KEYSTORE_B64" | tr -d '\r\n ' | base64 -d > "$KS_PATH"
+          keytool -list -keystore "$KS_PATH" -storepass "$KEYSTORE_PASS" -alias "$KEY_ALIAS" >/dev/null
+          echo "ORYVEX_KEYSTORE=$KS_PATH" >> "$GITHUB_ENV"
+          echo "[OK] Keystore validated for alias: $KEY_ALIAS"
+
+      - name: Assemble Natively-Signed Release APKs (Gradle AGP)
+        env:
+          ORYVEX_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          ORYVEX_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          ORYVEX_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+        run: gradle --no-daemon :app:assembleRelease
+
+      - name: Strict Installability Verification (aapt2 + zipalign + apksigner)
+        env:
+          EXPECTED_SHA256: ${{ secrets.ANDROID_EXPECTED_CERT_SHA256 }}
+        run: |
+          set -euo pipefail
+          BUILD_TOOLS=$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -n 1)
+          mkdir -p app/build/outputs/apk/verified
+          shopt -s nullglob
+          APKS=(app/build/outputs/apk/release/*.apk)
+          if [ ${#APKS[@]} -eq 0 ]; then
+            echo "::error::No release APKs produced!"
+            exit 1
+          fi
+          for apk in "${APKS[@]}"; do
+            fname=$(basename "$apk")
+            if [[ "$fname" == *unsigned* ]]; then
+              echo "::error::Gradle produced an UNSIGNED APK ($fname)! Keystore config failed."
+              exit 1
+            fi
+            abi=$(echo "$fname" | sed -E 's/^app-(.+)-release\.apk$/\1/')
+            out="app/build/outputs/apk/verified/OryvexVPN-${ORYVEX_VERSION}-${abi}.apk"
+            cp "$apk" "$out"
+
+            echo "=== Verifying $out ==="
+            BADGING=$("$BUILD_TOOLS/aapt2" dump badging "$out")
+            echo "$BADGING" | grep -E "^(package:|sdkVersion:|targetSdkVersion:|native-code:)"
+            echo "$BADGING" | grep -q "name='com.muvixo.oryvexvpn'" || { echo "::error::Wrong applicationId!"; exit 1; }
+
+            "$BUILD_TOOLS/zipalign" -c -v 4 "$out" | tail -n 3
+
+            "$BUILD_TOOLS/apksigner" verify --verbose --print-certs "$out" | tee cert.txt
+            grep -q "^Verifies$" cert.txt
+            grep -q "Verified using v2 scheme (APK Signature Scheme v2): true" cert.txt
+            grep -q "Verified using v3 scheme (APK Signature Scheme v3): true" cert.txt
+            if [ -n "$EXPECTED_SHA256" ]; then
+              grep -i "$EXPECTED_SHA256" cert.txt || { echo "::error::Cert SHA-256 mismatch!"; exit 1; }
+            fi
+          done
+          rm -f "$ORYVEX_KEYSTORE" cert.txt
+          (cd app/build/outputs/apk/verified && sha256sum *.apk > SHA256SUMS-android.txt && cat SHA256SUMS-android.txt)
+
+      - name: Upload Verified Installable Android APKs
+        uses: actions/upload-artifact@v4
+        with:
+          name: oryvex-android-apks
+          path: |
+            Android/app/build/outputs/apk/verified/*.apk
+            Android/app/build/outputs/apk/verified/SHA256SUMS-android.txt
+          retention-days: 14
+
+      - name: Print JUnit failures if any
+        if: failure()
+        run: find app/build/test-results -name '*.xml' -exec grep -l '<failure' {} + | xargs -r cat
+
+  windows:
+    name: Test and Build Windows x64 Installer
+    runs-on: windows-latest
+    if: startsWith(github.ref, 'refs/tags/v') || (github.event_name == 'workflow_dispatch' && inputs.target != 'android')
+    defaults:
+      run:
+        working-directory: Windows
+        shell: pwsh
+    steps:
+      - uses: actions/checkout@v5
+      - name: Set up Node.js 22
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: Windows/package-lock.json
+      - name: Set up Go 1.26
+        uses: actions/setup-go@v5
+        with:
+          go-version: '1.26.x'
+          cache: false
+      - name: Install Node dependencies
+        run: npm ci
+      - name: Sync Windows app version with release tag
+        env:
+          RAW_TAG: ${{ inputs.tag || github.ref_name }}
+        run: |
+          $appVer = $env:RAW_TAG -replace '^v', ''
+          $pkgPath = "package.json"
+          $pkg = Get-Content $pkgPath -Raw | ConvertFrom-Json
+          $pkg.version = $appVer
+          $pkg | ConvertTo-Json -Depth 100 | Set-Content -Encoding utf8 $pkgPath
+          Write-Host "Synced Windows package.json version to $appVer (tag=$($env:RAW_TAG))"
+      - name: TypeScript typecheck
+        run: npm run typecheck
+      - name: Run Go unit tests (free, hello, oryvex-direct, oryvex-pt, perapp)
+        if: ${{ github.event_name != 'workflow_dispatch' || inputs.skip_tests != true }}
+        run: |
+          foreach ($mod in @("../Core/free", "../Core/hello", "../Core/oryvex-direct", "../Core/oryvex-pt", "native/perapp")) {
+            Write-Host "Testing $mod..."
+            Push-Location $mod
+            go test ./...
+            Pop-Location
+          }
+      - name: Cache fetched Windows cores and rules
+        id: core-cache
+        uses: actions/cache@v4
+        with:
+          path: |
+            Windows/resources/core
+            Windows/resources/xray
+            Windows/resources/aether
+            Windows/resources/fox
+            Windows/resources/rules
+            Windows/resources/perapp
+            Windows/resources/hello
+            Windows/resources/free
+            Windows/resources/tor
+            Windows/resources/lantern
+            Windows/resources/proton
+            Windows/resources/ownways
+          key: win-cores-${{ hashFiles('Windows/scripts/fetch-core.mjs', 'Windows/native/**/*.go', 'Core/**/*.go', 'Core/lantern/radiance/*') }}-v1
+      - name: Fetch and build native cores (fetch-core)
+        if: steps.core-cache.outputs.cache-hit != 'true'
+        run: npm run fetch-core
+      - name: Pre-bootstrap Tor bridges & geoip bundle (Windows)
+        run: |
+          New-Item -ItemType Directory -Force -Path resources/tor | Out-Null
+          try { Invoke-WebRequest -Uri "https://gitlab.torproject.org/tpo/core/tor/-/raw/main/src/config/geoip" -OutFile "resources/tor/geoip" -TimeoutSec 25 } catch { Write-Host "geoip fetch skipped" }
+          if (Test-Path "../Mirror/tor-bridges.txt") {
+            Copy-Item "../Mirror/tor-bridges.txt" "resources/tor/bridges-prebuilt.txt" -Force
+          } else {
+            try { Invoke-WebRequest -Uri "https://raw.githubusercontent.com/${{ github.repository }}/main/Mirror/tor-bridges.txt" -OutFile "resources/tor/bridges-prebuilt.txt" -TimeoutSec 25 } catch { Write-Host "bridges fetch skipped" }
+          }
+          if (Test-Path "../Mirror/tor-countries.json") {
+            Copy-Item "../Mirror/tor-countries.json" "resources/tor/tor-countries.json" -Force
+          } else {
+            try { Invoke-WebRequest -Uri "https://raw.githubusercontent.com/${{ github.repository }}/main/Mirror/tor-countries.json" -OutFile "resources/tor/tor-countries.json" -TimeoutSec 25 } catch { Write-Host "tor countries fetch skipped" }
+          }
+      - name: Verify all required runtime resources exist
+        run: node scripts/check-resources.mjs
+      - name: Build Electron app and Windows Setup installer
+        run: npm run dist
+      - name: Generate SHA-256 checksums for Windows outputs
+        run: |
+          Push-Location dist
+          Get-ChildItem -File -Include *.exe, latest.yml | ForEach-Object {
+            $h = (Get-FileHash $_.FullName -Algorithm SHA256).Hash.ToLower()
+            "$h  $($_.Name)"
+          } | Out-File -Encoding ascii SHA256SUMS-windows.txt
+          Get-Content SHA256SUMS-windows.txt
+          Pop-Location
+      - name: Upload Windows installer artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: oryvex-windows-x64
+          path: |
+            Windows/dist/*.exe
+            Windows/dist/latest.yml
+            Windows/dist/SHA256SUMS-windows.txt
+          retention-days: 14
+
+  publish:
+    name: Publish Unified GitHub Release
+    runs-on: ubuntu-latest
+    needs: [android, windows]
+    if: ${{ always() && !contains(needs.*.result, 'failure') && !contains(needs.*.result, 'cancelled') }}
+    steps:
+      - name: Download Android APKs (if built)
+        if: needs.android.result == 'success'
+        uses: actions/download-artifact@v4
+        with:
+          name: oryvex-android-apks
+          path: release-assets/android
+      - name: Download Windows Installers (if built)
+        if: needs.windows.result == 'success'
+        uses: actions/download-artifact@v4
+        with:
+          name: oryvex-windows-x64
+          path: release-assets/windows
+      - name: Flatten release assets and build unified SHA256SUMS.txt
+        run: |
+          mkdir -p release-final
+          if [ -d release-assets/android ]; then
+            find release-assets/android -type f -name '*.apk' -exec cp {} release-final/ \;
+          fi
+          if [ -d release-assets/windows ]; then
+            find release-assets/windows -type f \( \( -name '*.exe' ! -name '*Update*' \) -o -name 'latest.yml' \) -exec cp {} release-final/ \;
+          fi
+          if [ -z "$(ls -A release-final)" ]; then
+            echo "::error::No release artifacts found in release-final!"
+            exit 1
+          fi
+          (cd release-final && sha256sum * > SHA256SUMS.txt && cat SHA256SUMS.txt)
+      - name: Create or Update GitHub Release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          TAG_NAME: ${{ inputs.tag || github.ref_name }}
+          IS_PRERELEASE: ${{ inputs.prerelease || false }}
+          IS_DRAFT: ${{ inputs.draft || false }}
+          TARGET_SHA: ${{ github.sha }}
+        run: |
+          if [[ "$TAG_NAME" != v* ]]; then
+            TAG_NAME="v$TAG_NAME"
+          fi
+          FLAGS=(--repo "$GH_REPO" --target "$TARGET_SHA" --title "OryvexVPN $TAG_NAME (Windows & Android)" --generate-notes)
+          if [ "$IS_PRERELEASE" = "true" ]; then
+            FLAGS+=(--prerelease)
+          fi
+          if [ "$IS_DRAFT" = "true" ]; then
+            FLAGS+=(--draft)
+          fi
+          if gh release view "$TAG_NAME" --repo "$GH_REPO" >/dev/null 2>&1; then
+            gh release upload "$TAG_NAME" release-final/* --repo "$GH_REPO" --clobber
+          else
+            gh release create "$TAG_NAME" "${FLAGS[@]}" release-final/*
+          fi

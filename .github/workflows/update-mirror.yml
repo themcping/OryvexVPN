@@ -1,0 +1,355 @@
+name: Update OryvexVPN Mirror (Unified All-in-One)
+
+on:
+  schedule:
+    # Runs every 3 hours to keep configs, WARP starters, SNI list, and live feeds fresh
+    - cron: '17 */3 * * *'
+  workflow_dispatch:
+    inputs:
+      update_sni:
+        description: 'Update verified Cloudflare WARP SNI list (Mirror/sni.txt)'
+        required: false
+        default: true
+        type: boolean
+      update_configs:
+        description: 'Update clean public configs & WARP starter accounts'
+        required: false
+        default: true
+        type: boolean
+      update_live_feeds:
+        description: 'Probe live Lantern, VeePN, 1VPN, VPN Gate & sync Mirror/'
+        required: false
+        default: true
+        type: boolean
+      update_tor_bridges:
+        description: 'Refresh live Tor bridges (WebTunnel, obfs4, Snowflake) in Mirror/'
+        required: false
+        default: true
+        type: boolean
+      skip_tor_probe:
+        description: 'Skip live HTTPS reachability probes for WebTunnel Tor bridges'
+        required: false
+        default: false
+        type: boolean
+      purge_cdn:
+        description: 'Purge jsDelivr CDN cache after pushing Mirror/'
+        required: false
+        default: true
+        type: boolean
+
+permissions:
+  contents: write
+
+concurrency:
+  group: update-oryvex-mirror-unified
+  cancel-in-progress: false
+
+env:
+  RADIANCE_COMMIT: 2a209d3
+  RADIANCE_TAGS: novpn,with_gvisor,with_quic,with_dhcp,with_wireguard,with_utls,with_acme
+
+jobs:
+  update-sni:
+    name: 1. Verify SNI List
+    if: ${{ github.event_name != 'workflow_dispatch' || inputs.update_sni == true }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          fetch-depth: 1
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Check candidate SNI hostnames
+        run: node Scripts/sni/check.mjs
+
+      - name: Verify non-empty Mirror/sni.txt
+        run: |
+          if [ ! -s Mirror/sni.txt ] || [ "$(wc -l < Mirror/sni.txt)" -lt 10 ]; then
+            echo "::warning::Mirror/sni.txt has fewer than 10 hosts; skipping SNI overwrite"
+            rm -f Mirror/sni.txt
+          else
+            echo "Verified Mirror/sni.txt with $(wc -l < Mirror/sni.txt) hosts"
+          fi
+
+      - name: Upload Mirror/sni.txt artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: mirror-sni
+          path: Mirror/sni.txt
+          if-no-files-found: ignore
+
+  update-configs-warp:
+    name: 2. Collect Public Configs & WARP Starters
+    if: ${{ github.event_name != 'workflow_dispatch' || inputs.update_configs == true }}
+    runs-on: windows-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          fetch-depth: 1
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Download cores (sing-box & Xray) with SHA-256 verification
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          New-Item -ItemType Directory -Force cores | Out-Null
+          $tmp = Join-Path $env:RUNNER_TEMP 'cores'
+          New-Item -ItemType Directory -Force $tmp | Out-Null
+          $files = @(
+            @{ url = 'https://github.com/SagerNet/sing-box/releases/download/v1.14.4/sing-box-1.14.4-windows-amd64.zip'; sha = '99185d75d314a07dbba4a130c8ad986cbeb629a07927975636b341ca61f991df'; exe = 'sing-box.exe' },
+            @{ url = 'https://github.com/XTLS/Xray-core/releases/download/v26.10.21/Xray-windows-64.zip'; sha = 'fc58c39ee2f2717b4c54d28d374362389e5319b20ae44aea76ea45a5243ec827'; exe = 'xray.exe' }
+          )
+          foreach ($f in $files) {
+            $zip = Join-Path $tmp $f.exe.Replace('.exe', '.zip')
+            Invoke-WebRequest -Uri $f.url -OutFile $zip
+            if ((Get-FileHash $zip -Algorithm SHA256).Hash.ToLower() -ne $f.sha) { throw "Wrong hash: $($f.url)" }
+            $dir = Join-Path $tmp $f.exe.Replace('.exe', '')
+            Expand-Archive $zip -DestinationPath $dir -Force
+            Copy-Item (Get-ChildItem $dir -Recurse -Filter $f.exe | Select-Object -First 1).FullName cores
+          }
+
+      - name: Download Aether v2.5.0 (for WARP starter accounts) with SHA-256 verification
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $url = 'https://github.com/CluvexStudio/Aether/releases/download/v2.5.0/aether-windows-x86_64.zip'
+          $zip = Join-Path $env:RUNNER_TEMP 'aether.zip'
+          Invoke-WebRequest -Uri $url -OutFile $zip
+          $raw = (Invoke-WebRequest -Uri "$url.sha256").Content
+          $text = if ($raw -is [byte[]]) { [System.Text.Encoding]::UTF8.GetString($raw) } else { [string]$raw }
+          $expected = ($text.Trim() -split '\s+')[0].ToLower()
+          if ((Get-FileHash $zip -Algorithm SHA256).Hash.ToLower() -ne $expected) { throw "Wrong hash: Aether (expected $expected)" }
+          $dir = Join-Path $env:RUNNER_TEMP 'aether'
+          Expand-Archive $zip -DestinationPath $dir -Force
+          Copy-Item (Get-ChildItem $dir -Recurse -Filter aether.exe | Select-Object -First 1).FullName cores
+
+      - name: Make WARP starter accounts
+        continue-on-error: true
+        run: node Scripts/configs/warp-accounts.cjs --aether cores/aether.exe --count 60 --out Mirror
+
+      - name: Collect and test public configs
+        continue-on-error: true
+        run: node Scripts/configs/collect.cjs --channels Scripts/configs/channels.txt --cores cores --out Mirror
+
+      - name: Upload configs & WARP artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: mirror-configs
+          path: |
+            Mirror/clean.txt
+            Mirror/cloudflare.txt
+            Mirror/warp.txt
+            Mirror/stats.json
+          if-no-files-found: warn
+
+  update-live-feeds:
+    name: 3. Refresh Live Mirror Feeds, Tor Bridges & Locations
+    if: ${{ github.event_name != 'workflow_dispatch' || inputs.update_live_feeds == true || inputs.update_tor_bridges == true }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          fetch-depth: 1
+
+      - name: Set up Python 3.11
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+
+      - name: Set up Node.js (for Lantern radiance patch)
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Set up Go
+        uses: actions/setup-go@v5
+        with:
+          go-version: '1.26.x'
+          cache: false
+
+      - name: Cache Linux Mirror helper binaries (oryvex-lantern & oryvex-free)
+        id: helper-cache
+        uses: actions/cache@v4
+        with:
+          path: .mirror-bin
+          key: mirror-helpers-${{ env.RADIANCE_COMMIT }}-${{ hashFiles('Core/lantern/**', 'Core/free/*.go') }}-v5
+
+      - name: Build missing Linux helper binaries
+        if: ${{ github.event_name != 'workflow_dispatch' || inputs.update_live_feeds == true }}
+        run: |
+          set -e
+          mkdir -p .mirror-bin
+          if [ ! -x .mirror-bin/oryvex-free ]; then
+            echo "Building oryvex-free..."
+            (cd Core/free && CGO_ENABLED=0 GOOS=linux GOARCH=amd64 go build -trimpath -buildvcs=false -ldflags "-s -w -buildid=" -o ../../.mirror-bin/oryvex-free .)
+            chmod +x .mirror-bin/oryvex-free
+          fi
+          if [ ! -x .mirror-bin/oryvex-lantern ]; then
+            echo "Building oryvex-lantern (radiance ${RADIANCE_COMMIT})..."
+            rm -rf /tmp/radiance
+            git clone -q https://github.com/getlantern/radiance.git /tmp/radiance
+            git -C /tmp/radiance checkout -q --force "${RADIANCE_COMMIT}"
+            node Core/lantern/radiance/apply.mjs /tmp/radiance
+            mkdir -p /tmp/radiance/cmd/oryvex-lantern
+            cp Core/lantern/*.go /tmp/radiance/cmd/oryvex-lantern/
+            (cd /tmp/radiance && CGO_ENABLED=1 GOOS=linux GOARCH=amd64 go build -tags "${RADIANCE_TAGS}" -trimpath -buildvcs=false -ldflags "-s -w -buildid=" -o "$GITHUB_WORKSPACE/.mirror-bin/oryvex-lantern" ./cmd/oryvex-lantern)
+            chmod +x .mirror-bin/oryvex-lantern
+          fi
+          ls -lh .mirror-bin/
+
+      - name: Probe live Lantern & Free VPN locations
+        if: ${{ github.event_name != 'workflow_dispatch' || inputs.update_live_feeds == true }}
+        run: |
+          mkdir -p /tmp/lantern-sync /tmp/free-sync
+          if [ -x ./.mirror-bin/oryvex-lantern ]; then
+            echo "Probing live Lantern servers & countries..."
+            timeout 110s ./.mirror-bin/oryvex-lantern --list --data /tmp/lantern-sync --timeout 95s > /tmp/lantern-sync/stdout.log 2>&1 || true
+            grep -E "^ORYVEX-LANTERN (PLACES|SERVERS) " /tmp/lantern-sync/stdout.log | head -c 500 || {
+              echo "::warning::No ORYVEX-LANTERN PLACES/SERVERS output; tailing log:"
+              tail -n 30 /tmp/lantern-sync/stdout.log || true
+            }
+            echo ""
+          else
+            echo "::warning::oryvex-lantern binary missing!"
+          fi
+          for kind in veepn onevpn vpngate; do
+            echo "Probing $kind..."
+            timeout 45s ./.mirror-bin/oryvex-free "$kind" --locations --dir /tmp/free-sync > "/tmp/free-sync/${kind}.log" 2>&1 || true
+            tail -n 3 "/tmp/free-sync/${kind}.log" || true
+          done
+
+      - name: Run Mirror sync script
+        env:
+          LANTERN_SYNC_DIR: /tmp/lantern-sync
+          FREE_SYNC_DIR: /tmp/free-sync
+          DO_LIVE: ${{ github.event_name != 'workflow_dispatch' || inputs.update_live_feeds == true }}
+          DO_TOR: ${{ github.event_name != 'workflow_dispatch' || inputs.update_tor_bridges == true }}
+          SKIP_TOR_PROBE: ${{ github.event_name == 'workflow_dispatch' && inputs.skip_tor_probe == true }}
+        run: |
+          ARGS=()
+          if [ "$SKIP_TOR_PROBE" = "true" ]; then
+            ARGS+=(--skip-tor-probe)
+          fi
+          if [ "$DO_LIVE" != "true" ] && [ "$DO_TOR" = "true" ]; then
+            ARGS+=(--tor-only)
+          elif [ "$DO_LIVE" = "true" ] && [ "$DO_TOR" != "true" ]; then
+            ARGS+=(--skip-tor)
+          fi
+          python3 Scripts/sync_mirror.py "${ARGS[@]}" 
+
+      - name: Stage live-feed files (excluding SNI & configs handled by dedicated jobs)
+        run: |
+          mkdir -p /tmp/live_feeds
+          for f in Mirror/*; do
+            base=$(basename "$f")
+            case "$base" in
+              clean.txt|cloudflare.txt|warp.txt|stats.json|sni.txt) continue ;;
+              *) cp -r "$f" "/tmp/live_feeds/$base" ;;
+            esac
+          done
+
+      - name: Upload live-feeds artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: mirror-live-feeds
+          path: /tmp/live_feeds/*
+          if-no-files-found: warn
+
+  publish-mirror:
+    name: 4. Merge, Validate, Commit, Push & Purge CDN
+    needs: [update-sni, update-configs-warp, update-live-feeds]
+    if: always() && (needs.update-sni.result == 'success' || needs.update-configs-warp.result == 'success' || needs.update-live-feeds.result == 'success')
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          fetch-depth: 0
+
+      - name: Set up Python 3.11
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+
+      - name: Download all updated Mirror artifacts
+        uses: actions/download-artifact@v4
+        with:
+          path: /tmp/mirror_artifacts
+
+      - name: Merge artifacts, finalize manifest & validate Mirror/
+        run: |
+          set -e
+          git fetch origin main
+          git checkout -B main origin/main
+          for sub in mirror-live-feeds mirror-configs mirror-sni; do
+            if [ -d "/tmp/mirror_artifacts/$sub" ]; then
+              cp -rf "/tmp/mirror_artifacts/$sub/." Mirror/
+            fi
+          done
+          python3 Scripts/sync_mirror.py --finalize-only
+          python3 - << 'PY'
+          import glob, json
+          for p in sorted(glob.glob("Mirror/*.json")):
+              with open(p, encoding="utf-8") as f:
+                  json.load(f)
+              print("Valid JSON:", p)
+          with open("Mirror/psiphon-countries.json", encoding="utf-8") as pf:
+              pdata = json.load(pf)
+              assert len(pdata.get("places", [])) >= 40, f"Expected >=40 Psiphon countries, got {len(pdata.get('places', []))}"
+          with open("Mirror/tor-bridges.json", encoding="utf-8") as tf:
+              tdata = json.load(tf)
+              assert len(tdata.get("settings", [])) >= 3, "tor-bridges.json missing transport groups"
+          with open("Mirror/tor-bridges.txt", encoding="utf-8") as ttf:
+              tlines = [l for l in ttf.read().splitlines() if l.strip() and not l.strip().startswith("#")]
+              assert len(tlines) >= 20, f"Expected >=20 Tor bridges in tor-bridges.txt, got {len(tlines)}"
+          with open("Mirror/tor-countries.json", encoding="utf-8") as tcf:
+              tcdata = json.load(tcf)
+              assert len(tcdata.get("places", [])) >= 25, f"Expected >=25 Tor exit countries, got {len(tcdata.get('places', []))}"
+          with open("Mirror/mirror-manifest.json", encoding="utf-8") as mf:
+              mdata = json.load(mf)
+              assert len(mdata.get("files", [])) >= 15, "Manifest missing files"
+              print("Manifest counts:", json.dumps(mdata.get("counts", {}), indent=2))
+          PY
+
+      - name: Commit and push once (with rebase retry)
+        run: |
+          set -e
+          git config user.name "OryvexVPN Mirror Bot"
+          git config user.email "bot@oryvexvpn.local"
+          git add Mirror/
+          if git diff --cached --quiet; then
+            echo "No changes in Mirror/."
+            exit 0
+          fi
+          git commit -m "chore(mirror): unified update for SNI, configs, WARP, Tor bridges & live feeds [skip ci]"
+          for attempt in 1 2 3; do
+            if git push origin main; then
+              echo "Pushed Mirror/ successfully on attempt $attempt"
+              exit 0
+            fi
+            echo "Push conflict on attempt $attempt; rebasing on origin/main..."
+            git fetch origin main
+            git rebase -X theirs origin/main || { git rebase --abort; exit 1; }
+            sleep 2
+          done
+          exit 1
+
+      - name: Purge jsDelivr CDN cache for all Mirror files
+        if: ${{ github.event_name != 'workflow_dispatch' || inputs.purge_cdn == true }}
+        continue-on-error: true
+        run: |
+          for f in Mirror/*; do
+            [ -f "$f" ] || continue
+            base=$(basename "$f")
+            curl -fsS "https://purge.jsdelivr.net/gh/${{ github.repository }}@main/Mirror/${base}" >/dev/null || true
+          done
+          echo "Purged jsDelivr CDN cache for all Mirror files."

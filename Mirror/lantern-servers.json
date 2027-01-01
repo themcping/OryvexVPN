@@ -1,0 +1,50 @@
+{
+  "updatedAt": "2027-01-01T10:06:05Z",
+  "engine": "lantern",
+  "schemaVersion": 2,
+  "count": 6,
+  "servers": [
+    {
+      "tag": "hysteria2-out-hysteria2-oci-free-vps-c00a3b36-4b55-4cf4-994a-338345344471",
+      "type": "lantern",
+      "countryCode": "CANADA",
+      "country": "CANADA",
+      "city": "Toronto"
+    },
+    {
+      "tag": "shadowsocks-out-ss2022-frankfurt-oci-free-vps-73278e89-de8b-4899-98db-903702002f19",
+      "type": "lantern",
+      "countryCode": "GERMANY",
+      "country": "GERMANY",
+      "city": "Frankfurt"
+    },
+    {
+      "tag": "vless-out-vless-reality-global-2b115f5c-4bdd-4ba7-9900-2b1309cb4dbb",
+      "type": "lantern",
+      "countryCode": "FRANCE",
+      "country": "FRANCE",
+      "city": "Marseille"
+    },
+    {
+      "tag": "vless-out-vless-reality-free-vps-737ff3f5-2648-4b3f-afb1-fcc27fe6d5f8",
+      "type": "lantern",
+      "countryCode": "NETHERLANDS",
+      "country": "NETHERLANDS",
+      "city": "Amsterdam"
+    },
+    {
+      "tag": "shadowsocks-out-ss2022-phx-oci-free-vps-b3fdb0be-b8d4-4815-b6cf-231d2eca77f6",
+      "type": "lantern",
+      "countryCode": "U.S.A.",
+      "country": "U.S.A.",
+      "city": "Phoenix"
+    },
+    {
+      "tag": "unbounded-out-unbounded-linode-free-ef4d0b69-bbb9-4991-b9a5-828ca2da65ad",
+      "type": "lantern",
+      "countryCode": "U.S.A.",
+      "country": "U.S.A.",
+      "city": "Newark"
+    }
+  ]
+}

@@ -1,0 +1,82 @@
+appId: com.muvixo.oryvexvpn
+productName: OryvexVPN
+copyright: Copyright (C) 2026 Muvixo. All Rights Reserved.
+directories:
+  output: dist
+files:
+  - out/main/**/*
+  - out/preload/**/*
+  - out/renderer/**/*
+  - package.json
+electronLanguages:
+  - en-US
+  - fa
+  - ru
+  - zh-CN
+compression: maximum
+extraResources:
+  - from: resources/core
+    to: core
+  - from: resources/xray
+    to: xray
+  - from: resources/aether
+    to: aether
+  - from: resources/fox
+    to: fox
+  - from: resources/rules
+    to: rules
+  - from: resources/perapp
+    to: perapp
+  - from: resources/hello
+    to: hello
+  - from: resources/free
+    to: free
+  - from: resources/tor
+    to: tor
+  - from: resources/lantern
+    to: lantern
+  - from: resources/proton
+    to: proton
+  - from: resources/ownways
+    to: ownways
+  - from: ../Assets/brand/oryvex-icon.png
+    to: icon.png
+  - from: ../Assets/fonts
+    to: fonts
+  - from: ../Mirror/sni.txt
+    to: sni.txt
+  - from: ../Mirror/tor-bridges.json
+    to: tor/tor-bridges.json
+  - from: ../Mirror/tor-bridges.txt
+    to: tor/tor-bridges.txt
+  - from: ../Mirror/tor-countries.json
+    to: tor/tor-countries.json
+win:
+  target:
+    - nsis
+  icon: ../Assets/icons/windows/app_icon.ico
+  requestedExecutionLevel: requireAdministrator
+nsis:
+  oneClick: false
+  perMachine: false
+  allowToChangeInstallationDirectory: true
+  createDesktopShortcut: true
+  createStartMenuShortcut: true
+  runAfterFinish: true
+  deleteAppDataOnUninstall: false
+  displayLanguageSelector: true
+  # Note: NSIS 3.0.4.1 in electron-builder maps fa_IR -> Persian.nlf which does not exist (NSIS uses Farsi.nlf).
+  installerLanguages:
+    - en_US
+    - ru_RU
+    - zh_CN
+  installerIcon: ../Assets/icons/windows/app_icon.ico
+  uninstallerIcon: ../Assets/icons/windows/app_icon.ico
+  installerHeaderIcon: ../Assets/icons/windows/app_icon.ico
+  installerSidebar: build/installerSidebar.bmp
+  uninstallerSidebar: build/installerSidebar.bmp
+  installerHeader: build/installerHeader.bmp
+  include: build/installer.nsh
+  shortcutName: OryvexVPN
+  uninstallDisplayName: OryvexVPN
+  artifactName: OryvexVPN-Update-${version}.${ext}
