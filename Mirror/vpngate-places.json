@@ -1,12 +1,12 @@
 {
-  "updatedAt": "2027-01-01T12:28:30Z",
+  "updatedAt": "2027-01-01T13:17:50Z",
   "engine": "vpngate",
-  "serverCount": 99,
+  "serverCount": 95,
   "places": [
     {
-      "code": "AU",
-      "country": "AU",
-      "name": "Australia"
+      "code": "FR",
+      "country": "FR",
+      "name": "France"
     },
     {
       "code": "JP",
@@ -19,6 +19,11 @@
       "name": "Korea Republic of"
     },
     {
+      "code": "PH",
+      "country": "PH",
+      "name": "Philippines"
+    },
+    {
       "code": "RO",
       "country": "RO",
       "name": "Romania"
@@ -27,11 +32,6 @@
       "code": "TH",
       "country": "TH",
       "name": "Thailand"
-    },
-    {
-      "code": "US",
-      "country": "US",
-      "name": "United States"
     }
   ]
 }
