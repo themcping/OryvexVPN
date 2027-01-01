@@ -210,7 +210,6 @@ export function App() {
     update,
     run,
     go: (p: Page, t?: string) => {
-      setVisitedPages((prev) => (prev.includes(p) ? prev : [...prev, p]))
       setPage(p)
       setTab(t)
     },
