@@ -686,7 +686,7 @@
     <string name="unit_ms">میلی‌ثانیه</string>
     <string name="progress_warp_scanning_candidates">در حال اسکن اندپوینت‌های WARP (%1$s کاندیدا)…</string>
     <string name="progress_warp_found_candidates">در حال اسکن WARP (%1$s مورد سالم · بهترین %2$s)…</string>
-    <string name="progress_warp_edge">در حال اتصال به لبه WARP (%1$s)…</string>
+    <string name="progress_warp_edge">در حال اتصال امن به سرور WARP (%1$s)…</string>
     <string name="logs_auto_translate">ترجمه خودکار</string>
 
     <!-- Settings Redesign, Discord RPC, Scanner & Fixes -->

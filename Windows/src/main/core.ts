@@ -198,7 +198,7 @@ class Cancelled extends Error {
 
 const MAX_LOGS = 50_000
 /** How long one WARP method may take to find a gateway and prove the tunnel works. */
-const WARP_ATTEMPT_MS = 22_000
+const WARP_ATTEMPT_MS = 12_000
 /** How long a saved config's gateway gets to answer before OryvexVPN scans for another. */
 const WARP_PEER_MS = 12_000
 /** Once another method works, how long Auto still waits for Gool (whose exit is outside Iran). */
@@ -273,7 +273,7 @@ const WARP_HANDOFF_STANDIN_MS = 30_000
 /** Once HTTP/2 works, how long Auto still waits for HTTP/3 (about twice as fast). */
 const WARP_PREFER_H3_MS = 5_000
 /** How long a tunnel that just opened gets for its first answers (see Core.proven). */
-const WARP_PROOF_MS = 15_000
+const WARP_PROOF_MS = 8_000
 /** How long a gateway that held a tunnel's traffic is left alone. */
 const WARP_CHOKED_MS = 10 * 60_000
 /** How long the ways known to work here go before the others start beside them. */
@@ -843,32 +843,67 @@ export class Core extends EventEmitter {
    * launchWarp on a gateway that no other tunnel has: one, then another, and what time is left on
    * the ones Aether's scan finds. A hidden name is tried the other way round on the second.
    */
+  /**
+   * SNI Spoofer Direct pre-probe: tests 12 diverse Cloudflare :443 gateways in parallel (1.6s cap)
+   * so we never waste 10–60s handshaking with dead/filtered IPs sequentially.
+   */
+  private async probeFastWarpGateways(count = 12, timeoutMs = 1_600): Promise<string[]> {
+    const candidates: string[] = []
+    const seen = new Set<string>()
+    for (let i = 0; i < count * 2 && candidates.length < count; i++) {
+      const gw = takeGateway(this.gatewaysUsed)
+      if (!seen.has(gw)) {
+        seen.add(gw)
+        candidates.push(gw)
+      }
+    }
+    const results = await Promise.all(
+      candidates.map(async (gw) => {
+        const [ip, portStr] = gw.split(':')
+        const ms = await connectTime(ip, Number(portStr) || 443, undefined, timeoutMs).catch(() => -1)
+        return { gw, ms }
+      })
+    )
+    return results.filter((r) => r.ms > 0).sort((a, b) => a.ms - b.ms).map((r) => r.gw)
+  }
+
   private async launchWarpApart(method: WarpMethod, port: number, opts: WarpLaunch = {}): Promise<WarpWinner> {
     if (opts.halt?.()) throw new Cancelled()
     const style = opts.style ?? this.helloStyle
     // Not with a handshake made abroad, which takes its time.
     if (method === 'h3' && !opts.peer && (opts.fresh || !this.handoff)) {
-      for (const peer of h3Gateways(opts.fresh ? undefined : this.wonWarp?.peer)) {
-        if (opts.halt?.()) throw new Cancelled()
+      const peers = h3Gateways(opts.fresh ? undefined : this.wonWarp?.peer)
+      if (peers.length > 0) {
         try {
-          return await this.launchWarp(method, port, { ...opts, peer, timeoutMs: WARP_H3_GATEWAY_MS })
+          return await Promise.any(
+            peers.map(async (peer, idx) => {
+              const p = idx === 0 ? port : await freePort()
+              return this.launchWarp(method, p, { ...opts, peer, timeoutMs: WARP_H3_GATEWAY_MS })
+            })
+          )
         } catch (e) {
-          if (opts.halt?.()) throw e
+          if (opts.halt?.()) throw new Cancelled()
         }
       }
     }
     if (opts.halt?.()) throw new Cancelled()
     if (opts.peer || !takesGateway(method)) return this.launchWarp(method, port, { ...opts, style })
     const until = Date.now() + (opts.timeoutMs ?? WARP_ATTEMPT_MS)
-    for (const s of [style, style === 0 ? 1 : 0] as HelloStyle[]) {
-      if (opts.halt?.()) throw new Cancelled()
-      try {
-        return await this.launchWarp(method, port, { ...opts, style: s, peer: takeGateway(this.gatewaysUsed), timeoutMs: WARP_OWN_GATEWAY_MS })
-      } catch (e) {
-        if (opts.halt?.()) throw e
-      }
-    }
+    // SNI Spoofer Direct fast-path: pre-probe 12 gateways in parallel (<=1.6s) and race top 2 live IPs simultaneously!
+    const livePeers = await this.probeFastWarpGateways(12, 1_600)
     if (opts.halt?.()) throw new Cancelled()
+    const racePeers = livePeers.length >= 2 ? livePeers.slice(0, 2) : [livePeers[0] ?? takeGateway(this.gatewaysUsed), takeGateway(this.gatewaysUsed)]
+    const styles: HelloStyle[] = [style, style === 0 ? 1 : 0]
+    try {
+      return await Promise.any(
+        racePeers.map(async (peer, idx) => {
+          const p = idx === 0 ? port : await freePort()
+          return this.launchWarp(method, p, { ...opts, style: styles[idx % 2], peer, timeoutMs: WARP_OWN_GATEWAY_MS })
+        })
+      )
+    } catch {
+      if (opts.halt?.()) throw new Cancelled()
+    }
     return this.launchWarp(method, port, { ...opts, style, timeoutMs: Math.max(WARP_OWN_GATEWAY_MS, until - Date.now()) })
   }
 

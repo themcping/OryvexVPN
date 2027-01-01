@@ -86,7 +86,7 @@ object PersianDigits {
         return when {
             forceFa || lang == "fa" -> "${format(ms, true)} میلی‌ثانیه"
             lang == "ru" -> "${format(ms, false)} мс"
-            lang == "zh" -> "${format(ms, false)} 毫秒"
+            lang == "zh" -> "${format(ms, false)} 毫毫秒"
             else -> "${format(ms, false)}ms"
         }
     }
@@ -96,7 +96,7 @@ object PersianDigits {
         return when (lang) {
             "fa" -> "${format(ms, true)} میلی‌ثانیه"
             "ru" -> "${format(ms, false)} мс"
-            "zh" -> "${format(ms, false)} 毫秒"
+            "zh" -> "${format(ms, false)} 毫毫秒"
             else -> "${format(ms, false)}ms"
         }
     }

@@ -1,7 +1,8 @@
 import { useEffect, useState } from 'react'
 import { Check, Loader2, Radio, Globe, AlertCircle, Shield, Waypoints } from 'lucide-react'
 import type { CoreStatus, ServerProfile } from '../../../shared/types'
-import { t, toLocalizedDigits } from '../i18n'
+import { isRtl, t, toLocalizedDigits } from '../i18n'
+import { msText } from '../format'
 import { progressText as translateProgress } from '../pages/Home'
 import { cn } from '../lib/utils'
 
@@ -24,7 +25,6 @@ function parseTorPercent(progress?: string): number | undefined {
 }
 
 function isDirectMode(status: CoreStatus, server?: ServerProfile): boolean {
-  // Only treat as WARP Direct when the selected/connecting server IS WARP (never bleed onto VPN Gate or other ways)
   if (server) {
     return server.protocol === 'warp' || server.engine === 'aether'
   }
@@ -79,22 +79,24 @@ export function ConnectionProcessCard({ status, server }: Props) {
   const connected = status.state === 'running'
   const progressText = status.progress || ''
   const torPct = tor ? (connected ? 100 : (parseTorPercent(progressText) ?? 10)) : undefined
+  const latencyLabel = status.health?.server?.latency ? msText(status.health.server.latency) : undefined
+  const pctSuffix = isRtl() ? '٪' : '%'
 
   const directSteps: StepItem[] = [
     {
       id: 'cache',
       label: t('Checking saved endpoints'),
-      state: connected || /scan|connect|race|verify|fast-track|edge|handshake|h2|h3|wireguard/i.test(progressText) ? 'done' : 'active',
+      state: connected || /scan|connect|race|verify|fast-track|edge|handshake|h2|h3|wireguard|sni|probe/i.test(progressText) ? 'done' : 'active',
     },
     {
       id: 'scan',
       label: t('Parallel endpoint scan & race'),
-      meta: status.health?.server?.latency ? `${toLocalizedDigits(status.health.server.latency)} ms` : undefined,
+      meta: latencyLabel,
       state: connected
         ? 'done'
         : /verify|handshake|ready|core|tunnel/i.test(progressText)
           ? 'done'
-          : /scan|auto-test|race|looking|trying|fast-track|edge|h2|h3|wireguard/i.test(progressText)
+          : /scan|auto-test|race|looking|trying|fast-track|edge|h2|h3|wireguard|sni|probe/i.test(progressText)
             ? 'active'
             : 'pending',
     },
@@ -129,7 +131,7 @@ export function ConnectionProcessCard({ status, server }: Props) {
     {
       id: 'bootstrap',
       label: t('Bootstrapping directory & circuits'),
-      meta: torPct !== undefined ? `${toLocalizedDigits(torPct)}%` : undefined,
+      meta: torPct !== undefined ? `${toLocalizedDigits(torPct)}${pctSuffix}` : undefined,
       state: torBootstrapDone ? 'done' : torPreScanDone ? 'active' : 'pending',
     },
     {
@@ -152,7 +154,7 @@ export function ConnectionProcessCard({ status, server }: Props) {
     {
       id: 'route',
       label: t('Preparing route & relay'),
-      meta: status.health?.server?.latency ? `${toLocalizedDigits(status.health.server.latency)} ms` : undefined,
+      meta: latencyLabel,
       state: genericRouteDone ? 'done' : progressText.length > 0 ? 'active' : 'pending',
     },
     {
@@ -175,80 +177,130 @@ export function ConnectionProcessCard({ status, server }: Props) {
   return (
     <div
       className={cn(
-        'rounded-xl border border-border bg-card p-4 text-start transition-colors',
+        'relative overflow-hidden rounded-2xl border bg-[#07090F]/95 p-4 text-start transition-colors duration-300',
+        connected ? 'border-success/35' : 'border-white/[0.09]',
         exiting ? 'oryvex-card-exit' : 'oryvex-card-enter'
       )}
     >
+      {/* Header */}
       <div className="mb-3 flex items-center justify-between gap-3">
-        <div className="flex min-w-0 items-center gap-2">
-          {direct ? (
-            <Shield className="size-4 shrink-0 text-brand" />
-          ) : tor ? (
-            <Radio className="size-4 shrink-0 text-brand" />
-          ) : (
-            <Waypoints className="size-4 shrink-0 text-brand" />
-          )}
-          <span className="truncate text-xs font-semibold text-foreground">
+        <div className="flex min-w-0 items-center gap-2.5">
+          <span
+            className={cn(
+              'grid size-7 shrink-0 place-items-center rounded-lg border',
+              connected
+                ? 'border-success/35 bg-success/12 text-success'
+                : 'border-brand/30 bg-primary/12 text-brand'
+            )}
+          >
+            {direct ? (
+              <Shield className="size-3.5" />
+            ) : tor ? (
+              <Radio className="size-3.5" />
+            ) : (
+              <Waypoints className="size-3.5" />
+            )}
+          </span>
+          <span className="truncate text-[12.5px] font-bold text-foreground">
             {t('Connection progress')}
           </span>
         </div>
-        <span className="shrink-0 rounded-md border border-border bg-muted px-2 py-0.5 font-mono text-[11px] font-medium text-foreground">
-          {toLocalizedDigits(pct)}%
+        <span
+          className={cn(
+            'shrink-0 rounded-full border px-2.5 py-0.5 text-[11px] font-bold tabular-nums',
+            connected
+              ? 'border-success/35 bg-success/12 text-success'
+              : 'border-brand/30 bg-primary/12 text-brand'
+          )}
+        >
+          {toLocalizedDigits(pct)}{pctSuffix}
         </span>
       </div>
 
-      {/* Crisp flat progress bar */}
-      <div className="mb-3 h-1.5 w-full overflow-hidden rounded-full bg-muted">
+      {/* Smooth gradient progress rail */}
+      <div className="mb-3.5 h-1.5 w-full overflow-hidden rounded-full bg-white/[0.06]">
         <div
           className={cn(
             'h-full rounded-full transition-[width] duration-300 ease-out',
-            connected ? 'bg-success' : 'bg-primary'
+            connected
+              ? 'bg-gradient-to-r from-[#059669] to-[#34D399]'
+              : 'bg-gradient-to-r from-primary to-brand'
           )}
           style={{ width: `${pct}%` }}
         />
       </div>
 
-      {/* Step-by-step live process rows */}
-      <div className="space-y-2">
-        {steps.map((step) => (
-          <div key={step.id} className="flex items-center justify-between gap-2 text-xs">
-            <div className="flex min-w-0 items-center gap-2">
-              {step.state === 'done' ? (
-                <span className="flex size-4 shrink-0 items-center justify-center rounded-full border border-success/40 bg-success/15 text-success">
-                  <Check className="size-2.5" />
-                </span>
-              ) : step.state === 'active' ? (
-                <Loader2 className="size-4 shrink-0 animate-spin text-brand" />
-              ) : step.state === 'error' ? (
-                <AlertCircle className="size-4 shrink-0 text-destructive" />
-              ) : (
-                <span className="size-4 shrink-0 rounded-full border border-border bg-muted/50" />
+      {/* Modern vertical timeline stepper */}
+      <div className="relative space-y-1.5">
+        {steps.map((step, idx) => {
+          const isLast = idx === steps.length - 1
+          const isActive = step.state === 'active'
+          const isDone = step.state === 'done'
+          return (
+            <div
+              key={step.id}
+              className={cn(
+                'relative flex items-center justify-between gap-2 rounded-xl px-2.5 py-1.5 text-xs transition-colors duration-200',
+                isActive && 'border border-brand/25 bg-primary/[0.07]'
               )}
-              <span
-                className={cn(
-                  'truncate',
-                  step.state === 'done'
-                    ? 'text-foreground'
-                    : step.state === 'active'
-                      ? 'font-medium text-foreground'
-                      : 'text-muted-foreground'
+            >
+              {/* Connecting vertical track line */}
+              {!isLast && (
+                <span
+                  aria-hidden="true"
+                  className={cn(
+                    'pointer-events-none absolute start-[19px] top-[26px] h-[16px] w-[1.5px] rounded-full transition-colors duration-300',
+                    isDone ? 'bg-success/55' : 'bg-white/[0.08]'
+                  )}
+                />
+              )}
+              <div className="flex min-w-0 items-center gap-2.5">
+                {isDone ? (
+                  <span className="relative z-10 flex size-[18px] shrink-0 items-center justify-center rounded-full border border-success/50 bg-success/18 text-success">
+                    <Check className="size-2.5" strokeWidth={2.8} />
+                  </span>
+                ) : isActive ? (
+                  <span className="relative z-10 flex size-[18px] shrink-0 items-center justify-center rounded-full border border-brand/50 bg-primary/20">
+                    <Loader2 className="size-3 animate-spin text-brand" />
+                  </span>
+                ) : step.state === 'error' ? (
+                  <AlertCircle className="relative z-10 size-[18px] shrink-0 text-destructive" />
+                ) : (
+                  <span className="relative z-10 size-[18px] shrink-0 rounded-full border border-white/12 bg-white/[0.03]" />
                 )}
-              >
-                {step.label}
-              </span>
+                <span
+                  className={cn(
+                    'truncate text-[12px]',
+                    isDone
+                      ? 'text-slate-200'
+                      : isActive
+                        ? 'font-semibold text-white'
+                        : 'text-slate-500'
+                  )}
+                >
+                  {step.label}
+                </span>
+              </div>
+              {step.meta && (
+                <span
+                  className={cn(
+                    'shrink-0 rounded-md border px-2 py-0.5 text-[10.5px] font-semibold tabular-nums',
+                    isDone
+                      ? 'border-success/30 bg-success/10 text-success'
+                      : 'border-white/10 bg-white/[0.05] text-slate-300'
+                  )}
+                >
+                  {step.meta}
+                </span>
+              )}
             </div>
-            {step.meta && (
-              <span className="shrink-0 rounded-md border border-border bg-muted px-1.5 py-0.5 font-mono text-[10px] text-muted-foreground">
-                {step.meta}
-              </span>
-            )}
-          </div>
-        ))}
+          )
+        })}
       </div>
 
       {!connected && footerLine && (
-        <div className="mt-3 flex items-center gap-2 border-t border-border/60 pt-2.5 text-[11px] text-muted-foreground">
-          <Globe className="size-3.5 shrink-0 text-brand/80" />
+        <div className="mt-3 flex items-center gap-2 rounded-xl border border-white/[0.06] bg-white/[0.025] px-3 py-2 text-[11px] text-slate-300">
+          <Globe className="size-3.5 shrink-0 text-brand" />
           <span className="truncate">{footerLine}</span>
         </div>
       )}

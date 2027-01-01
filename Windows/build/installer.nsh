@@ -1,14 +1,25 @@
-﻿; OryvexVPN's additions to electron-builder's installer: an optional page that installs the Per-App
-; driver (Windows Packet Filter, see src/main/perapp.ts) along with OryvexVPN, so Per-App works like
-; Proxifier from the first connection, and its removal when OryvexVPN is uninstalled. Offline: the
-; files come with OryvexVPN. Saved as UTF-8 with a BOM, which NSIS needs to read the Persian text.
+﻿; OryvexVPN Modern Windows Setup Script (NSIS + electron-builder)
+; Saved as UTF-8 with BOM so NSIS renders Persian strings cleanly.
 
 !include nsDialogs.nsh
+
+; Modernized branding & wizard presentation
+!define MUI_HEADERIMAGE_RIGHT
+!define MUI_WELCOMEPAGE_TITLE "OryvexVPN  |  نصب OryvexVPN"
+!define MUI_WELCOMEPAGE_TITLE_3LINES
+!define MUI_WELCOMEPAGE_TEXT "Fast, open-source anti-censorship VPN with multi-protocol routing, SNI Spoofer Direct, Smart Tor, and Per-App tunneling.$\r$\n$\r$\nنصب‌کننده مدرن OryvexVPN برای ویندوز با پشتیبانی از مسیریابی هوشمند، تونل مستقیم ضدسانسور و حالت برنامه‌محور.$\r$\n$\r$\n$_CLICK"
+!define MUI_FINISHPAGE_TITLE "OryvexVPN is Ready  |  نصب کامل شد"
+!define MUI_FINISHPAGE_TITLE_3LINES
+!define MUI_FINISHPAGE_TEXT "OryvexVPN has been installed on your computer. Click Finish to launch it now.$\r$\n$\r$\nOryvexVPN با موفقیت روی سیستم شما نصب شد. برای اجرا روی Finish کلیک کنید."
+!define MUI_FINISHPAGE_LINK "Join @OryvexProjects on Telegram"
+!define MUI_FINISHPAGE_LINK_LOCATION "https://t.me/OryvexProjects"
+!define MUI_FINISHPAGE_LINK_COLOR "3B82F6"
 
 ; The uninstaller is built from this file too, without these pages.
 !ifndef BUILD_UNINSTALLER
   Var installDriver
   Var driverCheckbox
+  Var driverHeadingFont
 !endif
 
 !macro customInit
@@ -41,18 +52,33 @@
     ${andIfNot} ${Errors}
       Abort
     ${endif}
-    !insertmacro MUI_HEADER_TEXT "Per-App driver  |  درایور برنامه‌محور" "Optional, recommended for Per-App mode  |  اختیاری، برای حالت برنامه‌محور پیشنهاد می‌شود"
+    !insertmacro MUI_HEADER_TEXT "Per-App Engine  |  موتور برنامه‌محور" "Recommended for Per-App & Gaming Mode  |  پیشنهادی برای حالت برنامه‌محور و گیم"
     nsDialogs::Create 1018
     Pop $0
-    ${NSD_CreateLabel} 0 0 100% 40u "With this driver, Per-App works like Proxifier: only the apps you choose are sent to the VPN, so connecting, disconnecting or switching servers never interrupts other apps, such as games. It comes with OryvexVPN, nothing is downloaded and no other app is installed; Windows asks for permission once."
+
+    CreateFont $driverHeadingFont "Segoe UI" 10 700
+
+    ${NSD_CreateLabel} 0 2u 100% 14u "Per-App Tunnel Driver (Windows Packet Filter)"
     Pop $0
-    ${NSD_CreateLabel} 0 42u 100% 40u "با این درایور، حالت برنامه‌محور مثل Proxifier کار می‌کند: فقط برنامه‌هایی که انتخاب می‌کنید به VPN فرستاده می‌شوند، پس وصل شدن، قطع شدن یا عوض کردن سرور برنامه‌های دیگر مثل بازی‌ها را قطع نمی‌کند. همراه OryvexVPN است، چیزی دانلود نمی‌شود و برنامه‌ی دیگری نصب نمی‌شود؛ ویندوز یک بار اجازه می‌خواهد."
+    SendMessage $0 ${WM_SETFONT} $driverHeadingFont 0
+
+    ${NSD_CreateLabel} 0 18u 100% 34u "Route only selected apps through OryvexVPN without interrupting games, calls, or local apps when switching servers. Bundled offline — zero extra downloads."
     Pop $0
-    ${NSD_CreateCheckbox} 0 86u 100% 12u "Install the Per-App driver  |  درایور برنامه‌محور نصب شود"
+
+    ${NSD_CreateLabel} 0 54u 100% 34u "با نصب این درایور، فقط برنامه‌های انتخابی شما از VPN عبور می‌کنند و هنگام اتصال یا تغییر سرور، بازی‌ها و برنامه‌های دیگر قطع نمی‌شوند. کاملاً آفلاین و همراه برنامه است."
+    Pop $0
+
+    ${NSD_CreateHLine} 0 90u 100% 1u
+    Pop $0
+
+    ${NSD_CreateCheckbox} 0 96u 100% 14u "Install Per-App driver (recommended)  |  نصب درایور برنامه‌محور (پیشنهادی)"
     Pop $driverCheckbox
+    SendMessage $driverCheckbox ${WM_SETFONT} $driverHeadingFont 0
     ${NSD_Check} $driverCheckbox
-    ${NSD_CreateLabel} 0 102u 100% 36u "Installs Windows Packet Filter (NT KERNEL, free for non-commercial use, under its EULA, in OryvexVPN's resources\perapp folder); OryvexVPN's uninstaller removes it. You can also install it later from the Apps page.  |  بعداً هم از صفحه‌ی برنامه‌ها می‌شود نصبش کرد؛ با حذف OryvexVPN پاک می‌شود."
+
+    ${NSD_CreateLabel} 0 113u 100% 28u "Installs Windows Packet Filter (NT KERNEL, free non-commercial) from resources\perapp and removes it cleanly when OryvexVPN is uninstalled.  |  با حذف OryvexVPN به‌صورت خودکار پاک می‌شود."
     Pop $0
+
     nsDialogs::Show
   FunctionEnd
 
@@ -64,17 +90,12 @@
 !macro customInstall
   ${if} $installDriver == ${BST_CHECKED}
     DetailPrint "Installing the Per-App driver (Windows Packet Filter)..."
-    ; OryvexVPN installs for this user without admin rights; the driver needs them, so this one step
-    ; asks Windows. The script checks the file's hash and logs to %TEMP%\oryvex-install-driver.log.
-    ; Sysnative: the 64-bit PowerShell, since this installer is 32-bit (the script also checks).
     ExecShellWait "runas" "$WINDIR\Sysnative\WindowsPowerShell\v1.0\powershell.exe" '-NoProfile -ExecutionPolicy Bypass -File "$INSTDIR\resources\perapp\install-driver.ps1"' SW_HIDE
     DetailPrint "Per-App driver step finished"
   ${endif}
 !macroend
 
 !macro customUnInstall
-  ; Updating runs the old uninstaller too; the driver stays then. Otherwise it goes with OryvexVPN, but
-  ; only when OryvexVPN installed it (install-driver.ps1 notes that in the 64-bit registry).
   ${ifNot} ${isUpdated}
     SetRegView 64
     ReadRegStr $0 HKLM "SOFTWARE\OryvexVPN\PerApp" "DriverProductCode"

@@ -224,11 +224,11 @@ class WarpRunner(private val context: Context, private val log: File, private va
         } catch (_: WarpException) {
             checkCancelled()
             // Bounded fast fallback scan (max 35s) with anti-DPI noise — never freezes on 7,112-candidate thorough scans.
-            note("OryvexVPN Direct: fast gateways timed out; running bounded quick scan (max 35s, --noize ${effectiveNoize ?: "gfw"})")
+            note("OryvexVPN Direct: fast gateways timed out; running SNI-spoofed quick scan (max 15s, --noize ${effectiveNoize ?: "gfw"})")
             val deepMethods = (activeMethods + listOf(Warp.Method.H2_FRAGMENT, Warp.Method.H2, Warp.Method.H3, Warp.Method.WIREGUARD)).distinct()
                 .filter { it != Warp.Method.H2_IPV6 || ipv6Ready }
             val t0 = System.currentTimeMillis()
-            val res = race(deepMethods, psiphon, region, progress, sni, peer = null, timeoutMs = 30_000L, fresh = true, scanMode = "fast", noize = effectiveNoize ?: "gfw", skipHardcodedGateways = true)
+            val res = race(deepMethods, psiphon, region, progress, sni, peer = null, timeoutMs = 15_000L, fresh = true, scanMode = "turbo", noize = effectiveNoize ?: "gfw", skipHardcodedGateways = true)
             if (store.endpointCacheEnabled && !res.gateway.isNullOrBlank()) {
                 val measuredMs = res.rttMs ?: (System.currentTimeMillis() - t0).toInt().coerceAtMost(5_000)
                 endpointCache.recordSuccess(networkKey, res.gateway, res.method.name, measuredMs)
@@ -483,7 +483,7 @@ class WarpRunner(private val context: Context, private val log: File, private va
             // 3. Fallback to Aether's native built-in thorough endpoint scanner + GFW obfuscation.
             note("Free WARP (via-WARP chain): engaging Aether built-in thorough scanner (--scan thorough --no-quick-reconnect --noize ${userNoize ?: "gfw"})")
             val deepMethods = (selectedMethods + listOf(Warp.Method.H2, Warp.Method.H2_FRAGMENT, Warp.Method.H3, Warp.Method.WIREGUARD)).distinct()
-            race(deepMethods, false, null, {}, sni, peer = null, timeoutMs = 30_000L, fresh = true, scanMode = "fast", noize = userNoize ?: "gfw", skipHardcodedGateways = true)
+            race(deepMethods, false, null, {}, sni, peer = null, timeoutMs = 15_000L, fresh = true, scanMode = "turbo", noize = userNoize ?: "gfw", skipHardcodedGateways = true)
         }
         saveWay(Warp.Way(won.method, won.gateway, won.style))
         note("Free WARP (via-WARP chain): ready via ${won.method.label}${won.gateway?.let { " on $it" } ?: ""} (local SOCKS ${won.port})")

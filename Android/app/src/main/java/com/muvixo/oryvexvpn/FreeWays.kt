@@ -763,8 +763,8 @@ class FreeWays(private val context: Context, private val note: (String) -> Unit)
             Thread {
                 val baseDelay = when (way) {
                     TorWay.Direct, TorWay.Bridges -> 0L
-                    TorWay.Snowflake -> 6_000L
-                    TorWay.Meek -> 18_000L
+                    TorWay.Snowflake -> 2_500L
+                    TorWay.Meek -> 9_000L
                 }
                 val wait = if (last == null || way == last) baseDelay else minOf(4_000L, TOR_LAST_ALONE_MS) + baseDelay
                 // Doesn't wait once one of them is out.
@@ -855,7 +855,7 @@ class FreeWays(private val context: Context, private val note: (String) -> Unit)
         for ((idx, wave) in waves.withIndex()) {
             if (o.cancelled() || System.currentTimeMillis() >= deadline) break
             val remaining = deadline - System.currentTimeMillis()
-            val waveBudget = if (idx == waves.lastIndex) remaining else minOf(remaining, if (idx == 0) 28_000L else 32_000L)
+            val waveBudget = if (idx == waves.lastIndex) remaining else minOf(remaining, if (idx == 0) 16_000L else 18_000L)
             if (waveBudget < 8_000L) break
             note("Tor: wave ${wave.waveNumber}/${waves.size} — racing ${wave.bridges.size} bridge(s) (WebTunnel=${wave.webtunnel.size}, obfs4=${wave.obfs4.size}, Snowflake=${wave.snowflake.size})")
             VpnState.progressDetail(context.getString(R.string.progress_tor_wave, PersianDigits.format("${wave.waveNumber}"), PersianDigits.format("${waves.size}"), PersianDigits.format("${wave.bridges.size}")))

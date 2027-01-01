@@ -31,6 +31,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
@@ -53,8 +54,9 @@ private data class ProcessStep(
 )
 
 /**
- * Live Connection Process Card for OryvexVPN Direct (WARP + Aether) and Smart Tor.
- * Flat matte border design with smooth AnimatedVisibility enter/exit transitions.
+ * Live Connection Process Card for OryvexVPN Direct (WARP) and Smart Tor.
+ * Modern vertical timeline stepper with gradient progress rail, active stage highlight,
+ * and smooth AnimatedVisibility enter/exit transitions.
  */
 @Composable
 fun ConnectionProcessCard(model: AppModel, modifier: Modifier = Modifier) {
@@ -72,6 +74,7 @@ fun ConnectionProcessCard(model: AppModel, modifier: Modifier = Modifier) {
     ) {
         val connected = status == VpnState.Status.Running
         val progressMsg = model.progressDetail.orEmpty()
+        val pctSuffix = if (PersianDigits.isPersian()) "٪" else "%"
         val torPct = if (isTor) {
             if (connected) 100
             else Regex("(\\d{1,3})%").find(progressMsg)?.groupValues?.getOrNull(1)?.toIntOrNull()?.coerceIn(0, 100) ?: 15
@@ -101,7 +104,7 @@ fun ConnectionProcessCard(model: AppModel, modifier: Modifier = Modifier) {
                 ProcessStep(
                     label = stringResource(R.string.process_verify_exit),
                     state = if (connected && model.health.exit != null) ProcessStepState.DONE else if (connected) ProcessStepState.ACTIVE else ProcessStepState.PENDING,
-                    meta = model.health.exit?.country,
+                    meta = model.health.exit?.country?.let { countryName(it) },
                 ),
             )
         } else if (isTor) {
@@ -119,12 +122,12 @@ fun ConnectionProcessCard(model: AppModel, modifier: Modifier = Modifier) {
                 ProcessStep(
                     label = stringResource(R.string.process_tor_bootstrap),
                     state = if (connected || torPct >= 100) ProcessStepState.DONE else if (preScanDone) ProcessStepState.ACTIVE else ProcessStepState.PENDING,
-                    meta = "${PersianDigits.format(torPct)}%",
+                    meta = "${PersianDigits.format(torPct)}$pctSuffix",
                 ),
                 ProcessStep(
                     label = stringResource(R.string.process_tor_circuit),
                     state = if (connected && model.health.exit != null) ProcessStepState.DONE else if (connected || torPct >= 90) ProcessStepState.ACTIVE else ProcessStepState.PENDING,
-                    meta = model.health.exit?.country,
+                    meta = model.health.exit?.country?.let { countryName(it) },
                 ),
             )
         } else {
@@ -151,7 +154,7 @@ fun ConnectionProcessCard(model: AppModel, modifier: Modifier = Modifier) {
                 ProcessStep(
                     label = stringResource(R.string.process_step_verify),
                     state = if (connected && model.health.exit != null) ProcessStepState.DONE else if (connected) ProcessStepState.ACTIVE else ProcessStepState.PENDING,
-                    meta = model.health.exit?.country,
+                    meta = model.health.exit?.country?.let { countryName(it) },
                 ),
             )
         }
@@ -169,59 +172,101 @@ fun ConnectionProcessCard(model: AppModel, modifier: Modifier = Modifier) {
             label = "processProgress",
         )
 
+        val borderColor = if (connected) Oryvex.success.copy(alpha = 0.36f) else Color.White.copy(alpha = 0.09f)
+
         Surface(
-            shape = RoundedCornerShape(14.dp),
-            color = Oryvex.card,
-            border = BorderStroke(1.dp, Oryvex.border),
+            shape = RoundedCornerShape(16.dp),
+            color = Color(0xFF07090F),
+            border = BorderStroke(1.dp, borderColor),
             tonalElevation = 0.dp,
-                        modifier = Modifier.fillMaxWidth(),
+            modifier = Modifier.fillMaxWidth(),
         ) {
-            Column(Modifier.padding(12.dp)) {
+            Column(Modifier.padding(14.dp)) {
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.SpaceBetween,
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    Text(
-                        text = stringResource(when { isDirect -> R.string.process_title_direct; isTor -> R.string.process_title_tor; else -> R.string.process_title_generic }),
-                        style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.SemiBold),
-                        color = Oryvex.foreground,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
                         modifier = Modifier.weight(1f),
-                    )
+                    ) {
+                        Box(
+                            modifier = Modifier
+                                .size(26.dp)
+                                .clip(RoundedCornerShape(8.dp))
+                                .background((if (connected) Oryvex.success else Oryvex.primary).copy(alpha = 0.14f))
+                                .border(1.dp, (if (connected) Oryvex.success else Oryvex.brand).copy(alpha = 0.35f), RoundedCornerShape(8.dp)),
+                            contentAlignment = Alignment.Center,
+                        ) {
+                            Icon(
+                                imageVector = if (connected) Icons.ShieldCheck else Icons.Shield,
+                                contentDescription = null,
+                                modifier = Modifier.size(14.dp),
+                                tint = if (connected) Oryvex.success else Oryvex.brand,
+                            )
+                        }
+                        Text(
+                            text = stringResource(when { isDirect -> R.string.process_title_direct; isTor -> R.string.process_title_tor; else -> R.string.process_title_generic }),
+                            style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Bold, fontSize = 12.5.sp),
+                            color = Oryvex.foreground,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                    }
                     Text(
-                        text = "${PersianDigits.format((targetPct * 100).toInt())}%",
-                        style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Medium),
-                        color = Oryvex.mutedForeground,
-                    )
-                }
-
-                Spacer(Modifier.height(8.dp))
-
-                // Crisp flat progress bar
-                Box(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .height(5.dp)
-                        .clip(RoundedCornerShape(99.dp))
-                        .background(Oryvex.muted),
-                ) {
-                    Box(
+                        text = "${PersianDigits.format((targetPct * 100).toInt())}$pctSuffix",
+                        style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold, fontSize = 11.sp),
+                        color = if (connected) Oryvex.success else Oryvex.brand,
                         modifier = Modifier
-                            .fillMaxWidth(animatedProgress.coerceIn(0f, 1f))
-                            .height(5.dp)
-                            .clip(RoundedCornerShape(99.dp))
-                            .background(if (connected) Oryvex.success else Oryvex.primary),
+                            .clip(CircleShape)
+                            .background((if (connected) Oryvex.success else Oryvex.primary).copy(alpha = 0.14f))
+                            .border(1.dp, (if (connected) Oryvex.success else Oryvex.brand).copy(alpha = 0.32f), CircleShape)
+                            .padding(horizontal = 8.dp, vertical = 2.dp),
                     )
                 }
 
                 Spacer(Modifier.height(10.dp))
 
-                Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                // Smooth gradient progress rail
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(5.dp)
+                        .clip(CircleShape)
+                        .background(Color.White.copy(alpha = 0.06f)),
+                ) {
+                    Box(
+                        modifier = Modifier
+                            .fillMaxWidth(animatedProgress.coerceIn(0f, 1f))
+                            .height(5.dp)
+                            .clip(CircleShape)
+                            .background(
+                                Brush.horizontalGradient(
+                                    if (connected) listOf(Color(0xFF059669), Color(0xFF34D399))
+                                    else listOf(Oryvex.primary, Oryvex.brand),
+                                ),
+                            ),
+                    )
+                }
+
+                Spacer(Modifier.height(10.dp))
+
+                Column(verticalArrangement = Arrangement.spacedBy(5.dp)) {
                     steps.forEach { step ->
+                        val isActive = step.state == ProcessStepState.ACTIVE
+                        val isDone = step.state == ProcessStepState.DONE
                         Row(
-                            modifier = Modifier.fillMaxWidth(),
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .clip(RoundedCornerShape(10.dp))
+                                .background(if (isActive) Oryvex.primary.copy(alpha = 0.08f) else Color.Transparent)
+                                .then(
+                                    if (isActive) Modifier.border(1.dp, Oryvex.brand.copy(alpha = 0.25f), RoundedCornerShape(10.dp))
+                                    else Modifier,
+                                )
+                                .padding(horizontal = 8.dp, vertical = 5.dp),
                             horizontalArrangement = Arrangement.SpaceBetween,
                             verticalAlignment = Alignment.CenterVertically,
                         ) {
@@ -233,31 +278,48 @@ fun ConnectionProcessCard(model: AppModel, modifier: Modifier = Modifier) {
                                 when (step.state) {
                                     ProcessStepState.DONE -> Box(
                                         modifier = Modifier
-                                            .size(16.dp)
+                                            .size(17.dp)
                                             .clip(CircleShape)
-                                            .background(Oryvex.success.copy(alpha = 0.16f))
-                                            .border(1.dp, Oryvex.success.copy(alpha = 0.45f), CircleShape),
+                                            .background(Oryvex.success.copy(alpha = 0.18f))
+                                            .border(1.dp, Oryvex.success.copy(alpha = 0.50f), CircleShape),
                                         contentAlignment = Alignment.Center,
                                     ) {
                                         Icon(Icons.Check, null, Modifier.size(10.dp), tint = Oryvex.success)
                                     }
-                                    ProcessStepState.ACTIVE -> CircularProgressIndicator(
-                                        modifier = Modifier.size(15.dp),
-                                        strokeWidth = 1.8.dp,
-                                        color = Oryvex.primary,
-                                        trackColor = Oryvex.border,
-                                    )
+                                    ProcessStepState.ACTIVE -> Box(
+                                        modifier = Modifier
+                                            .size(17.dp)
+                                            .clip(CircleShape)
+                                            .background(Oryvex.primary.copy(alpha = 0.18f))
+                                            .border(1.dp, Oryvex.brand.copy(alpha = 0.48f), CircleShape),
+                                        contentAlignment = Alignment.Center,
+                                    ) {
+                                        CircularProgressIndicator(
+                                            modifier = Modifier.size(11.dp),
+                                            strokeWidth = 1.6.dp,
+                                            color = Oryvex.brand,
+                                            trackColor = Color.Transparent,
+                                        )
+                                    }
                                     ProcessStepState.PENDING -> Box(
                                         modifier = Modifier
-                                            .size(15.dp)
+                                            .size(17.dp)
                                             .clip(CircleShape)
-                                            .border(1.dp, Oryvex.border, CircleShape),
+                                            .background(Color.White.copy(alpha = 0.03f))
+                                            .border(1.dp, Color.White.copy(alpha = 0.12f), CircleShape),
                                     )
                                 }
                                 Text(
                                     text = step.label,
-                                    style = MaterialTheme.typography.bodySmall.copy(fontSize = 11.5.sp),
-                                    color = if (step.state == ProcessStepState.PENDING) Oryvex.mutedForeground else Oryvex.foreground,
+                                    style = MaterialTheme.typography.bodySmall.copy(
+                                        fontSize = 11.5.sp,
+                                        fontWeight = if (isActive) FontWeight.SemiBold else FontWeight.Normal,
+                                    ),
+                                    color = when {
+                                        isActive -> Color.White
+                                        isDone -> Color(0xFFE2E8F0)
+                                        else -> Color(0xFF64748B)
+                                    },
                                     maxLines = 2,
                                     overflow = TextOverflow.Ellipsis,
                                 )
@@ -265,16 +327,39 @@ fun ConnectionProcessCard(model: AppModel, modifier: Modifier = Modifier) {
                             if (!step.meta.isNullOrBlank()) {
                                 Text(
                                     text = step.meta,
-                                    style = MaterialTheme.typography.labelSmall.copy(fontSize = 10.5.sp),
-                                    color = Oryvex.mutedForeground,
+                                    style = MaterialTheme.typography.labelSmall.copy(fontSize = 10.5.sp, fontWeight = FontWeight.SemiBold),
+                                    color = if (isDone) Oryvex.success else Color(0xFFCBD5E1),
                                     modifier = Modifier
                                         .clip(RoundedCornerShape(6.dp))
-                                        .background(Oryvex.muted)
-                                        .border(1.dp, Oryvex.border, RoundedCornerShape(6.dp))
+                                        .background(if (isDone) Oryvex.success.copy(alpha = 0.10f) else Color.White.copy(alpha = 0.05f))
+                                        .border(1.dp, if (isDone) Oryvex.success.copy(alpha = 0.30f) else Color.White.copy(alpha = 0.10f), RoundedCornerShape(6.dp))
                                         .padding(horizontal = 6.dp, vertical = 2.dp),
                                 )
                             }
                         }
+                    }
+                }
+
+                if (!connected && progressMsg.isNotBlank()) {
+                    Spacer(Modifier.height(8.dp))
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clip(RoundedCornerShape(10.dp))
+                            .background(Color.White.copy(alpha = 0.03f))
+                            .border(1.dp, Color.White.copy(alpha = 0.06f), RoundedCornerShape(10.dp))
+                            .padding(horizontal = 10.dp, vertical = 6.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    ) {
+                        Icon(Icons.Globe, null, Modifier.size(13.dp), tint = Oryvex.brand)
+                        Text(
+                            text = progressMsg,
+                            style = MaterialTheme.typography.labelSmall.copy(fontSize = 10.5.sp),
+                            color = Color(0xFFCBD5E1),
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                        )
                     }
                 }
             }

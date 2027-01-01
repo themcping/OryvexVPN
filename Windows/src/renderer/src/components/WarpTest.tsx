@@ -4,7 +4,7 @@
 import { useEffect, useState } from 'react'
 import { Check, CircleDashed, Copy, Gauge, LoaderCircle, Minus, Play, RotateCcw, Search, Square, Stethoscope, X } from 'lucide-react'
 import type { WarpCheck, WarpDiagnosis, WarpMethod, WarpNameResult, WarpNames, WarpSpeedFind, WarpSpeedTry } from '../../../shared/types'
-import { mbps } from '../format'
+import { mbps, msText } from '../format'
 import { api, type PageProps } from '../App'
 import { cn } from '@/lib/utils'
 import { t } from '@/i18n'
@@ -481,7 +481,7 @@ function speedText(x: WarpSpeedTry, finished: boolean): string {
   if (x.state === 'running') return x.mbps ? mbps(x.mbps) : x.peer ? t('Measuring…') : t('Connecting…')
   if (x.state === 'no-tunnel') return t("Doesn't connect")
   if (x.state === 'cut') return x.mbps ? t('{speed}, then cut', { speed: mbps(x.mbps) }) : t('Connects, but no traffic gets through')
-  return x.pingMs ? `${mbps(x.mbps ?? 0)} · ${x.pingMs} ms` : mbps(x.mbps ?? 0)
+  return x.pingMs ? `${mbps(x.mbps ?? 0)} · ${msText(x.pingMs)}` : mbps(x.mbps ?? 0)
 }
 
 /**

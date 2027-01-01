@@ -1451,7 +1451,7 @@ export const fa: Record<string, string> = {
   'Scanning endpoints in parallel across all lanes…': 'در حال اسکن هم‌زمان نقاط اتصال در تمام مسیرها…',
   'Found {n} healthy endpoints (best {ms}ms)…': '{n} نقطه اتصال سالم پیدا شد (بهترین {ms} میلی‌ثانیه)…',
   'Connecting to endpoint {endpoint} ({ms}ms)…': 'در حال اتصال به نقطه {endpoint} ({ms} میلی‌ثانیه)…',
-  'Handshaking with edge {endpoint}…': 'در حال برقراری دست‌دادن امن با لبه {endpoint}…',
+  'Handshaking with edge {endpoint}…': 'در حال اتصال امن به سرور {endpoint}…',
   'Tor: pre-scanning {n} bridges in parallel…': 'Tor: در حال پیش‌اسکن هم‌زمان {n} پل…',
   'Tor: wave {wave}/{total} ({n} bridges)…': 'Tor: موج {wave} از {total} ({n} پل)…',
   'Tor: pre-scanning & racing parallel bridge waves…': 'Tor: پیش‌اسکن و تست هم‌زمان موج‌های پل…',

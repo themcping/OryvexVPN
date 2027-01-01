@@ -2,6 +2,7 @@ import { memo, useId } from 'react'
 import { Flag, countryName } from '@/components/common'
 import { RollingNumber } from '@/components/RollingNumber'
 import { t, toLocalizedDigits } from '@/i18n'
+import { msText } from '@/format'
 import { cn } from '@/lib/utils'
 
 interface OryvexRouteMapProps {
@@ -393,7 +394,7 @@ export const OryvexRouteMap = memo(function OryvexRouteMap({ connected, connecti
           </span>
           {connected && delayMs !== undefined && delayMs > 0 && (
             <RollingNumber
-              value={toLocalizedDigits(`${delayMs} ms`)}
+              value={msText(delayMs)}
               className={cn('font-mono text-[11px] font-semibold', delayMs >= 800 ? 'text-destructive' : delayMs >= 300 ? 'text-amber-400' : 'text-[#34D399]')}
             />
           )}

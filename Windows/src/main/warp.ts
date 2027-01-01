@@ -279,7 +279,7 @@ export const WARP_GATEWAYS: string[] = [
 /** A gateway isn't given to another tunnel for this long, while others are left. */
 const GATEWAY_REST_MS = 30 * 60 * 1000
 /** How long a tunnel gets on a gateway of its own before the next one, and finally Aether's scan. */
-export const WARP_OWN_GATEWAY_MS = 10_000
+export const WARP_OWN_GATEWAY_MS = 5_500
 
 /** A gateway no other tunnel used lately, marked as used in `used`. */
 export function takeGateway(used: Map<string, number>, now = Date.now(), random = Math.random): string {
@@ -297,7 +297,7 @@ export function takeGateway(used: Map<string, number>, now = Date.now(), random 
 export const WARP_H3_ADDRESSES = ['162.159.198.2', '162.159.199.1']
 export const WARP_H3_PORTS = [443, 8443, 4500, 500, 1701, 4443, 8095]
 /** How long HTTP/3 gets on each of two such gateways before the scan. */
-export const WARP_H3_GATEWAY_MS = 4_000
+export const WARP_H3_GATEWAY_MS = 3_200
 /** Two gateways for HTTP/3, one on each address, on different ports; last the address of `inUse`, the gateway of the tunnel that is up. */
 export function h3Gateways(inUse?: string, random = Math.random): string[] {
   const ports = WARP_H3_PORTS.filter((p) => !inUse?.endsWith(`:${p}`))
@@ -652,7 +652,7 @@ export interface WarpWay {
 /** How long a tunnel has to last before OryvexVPN remembers its way: the firewall's cut comes within about 20 s. */
 export const WARP_WAY_PROVEN_MS = 60_000
 /** How long the remembered way gets to answer before every way is raced. */
-export const WARP_WAY_MS = 10_000
+export const WARP_WAY_MS = 6_000
 const WARP_NETWORKS_MAX = 12
 
 /** The way that last worked on this network, if it is one of `methods` and its name wasn't cut since. */

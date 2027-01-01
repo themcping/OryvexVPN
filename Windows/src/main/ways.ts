@@ -104,9 +104,9 @@ const FREE_READY_MS = 75_000
 const TOR_READY_MS = 150_000
 const TOR_INSIDE_MS = 90_000
 /** When each way into Tor starts, if none is known to work here: the straight one is the fastest and the most often blocked. */
-const TOR_STARTS: Record<TorWay, number> = { direct: 0, bridges: 0, snowflake: 6_000, meek: 18_000 }
+const TOR_STARTS: Record<TorWay, number> = { direct: 0, bridges: 0, snowflake: 2_500, meek: 9_000 }
 /** How long the way that worked last is tried alone. */
-const TOR_LAST_ALONE_MS = 12_000
+const TOR_LAST_ALONE_MS = 3_000
 const TOR_BRIDGES_WANTED = 5
 const BRIDGES_FRESH_MS = 24 * 3600_000
 /** The Tor Project's own service for this: the bridges it suggests for a country. */
@@ -735,7 +735,7 @@ export class FreeWays {
     const scanTargets = [...pool.webtunnel, ...pool.obfs4]
     if (scanTargets.length && !o.cancelled()) {
       o.progress?.(`Tor: pre-scanning ${Math.min(24, scanTargets.length)} bridges in parallel…`)
-      const live = await preScanBridges(scanTargets, { maxProbe: 24, timeoutMs: 3_500, concurrency: 12, cancelled: o.cancelled })
+      const live = await preScanBridges(scanTargets, { maxProbe: 32, timeoutMs: 1_900, concurrency: 24, cancelled: o.cancelled })
       if (o.cancelled()) throw new Error('Cancelled')
       if (live.length) {
         this.log(`Tor: pre-scan found ${live.length}/${Math.min(24, scanTargets.length)} reachable bridge(s) (best ${live[0].ms}ms)`)
@@ -750,7 +750,7 @@ export class FreeWays {
       if (o.cancelled() || Date.now() >= deadline) break
       const wave = waves[idx]
       const remaining = deadline - Date.now()
-      const waveBudget = idx === waves.length - 1 ? remaining : Math.min(remaining, idx === 0 ? 28_000 : 32_000)
+      const waveBudget = idx === waves.length - 1 ? remaining : Math.min(remaining, idx === 0 ? 16_000 : 18_000)
       if (waveBudget < 8_000) break
       this.log(`Tor: wave ${wave.waveNumber}/${waves.length} — racing ${wave.bridges.length} bridge(s) (WebTunnel=${wave.webtunnel.length}, obfs4=${wave.obfs4.length}, Snowflake=${wave.snowflake.length})`)
       o.progress?.(`Tor: wave ${wave.waveNumber}/${waves.length} (${wave.bridges.length} bridges)…`)

@@ -656,17 +656,16 @@ fun ConnectKey(
                     ),
                 contentAlignment = Alignment.Center,
             ) {
-                // Specular top glass highlight
+                // Seamless circular top-rim sheen (conforms to CircleShape with zero boxy edge)
                 Box(
                     Modifier
-                        .align(Alignment.TopCenter)
-                        .padding(top = (8 * k).dp, start = (22 * k).dp, end = (22 * k).dp)
-                        .fillMaxWidth()
-                        .height((26 * k).dp)
+                        .fillMaxSize()
                         .clip(CircleShape)
                         .background(
                             Brush.verticalGradient(
-                                listOf(Color.White.copy(alpha = if (on) 0.26f else 0.14f), Color.Transparent),
+                                0.0f to Color.White.copy(alpha = if (on) 0.18f else 0.09f),
+                                0.42f to Color.Transparent,
+                                1.0f to Color.Transparent,
                             ),
                         ),
                 )
