@@ -1,22 +1,22 @@
 {
-  "updatedAt": "2027-01-01T10:06:05Z",
+  "updatedAt": "2027-01-01T12:28:27Z",
   "engine": "lantern",
-  "totalServers": 6,
+  "totalServers": 8,
   "places": [
-    {
-      "code": "CA",
-      "country": "CA",
-      "name": "Toronto"
-    },
     {
       "code": "DE",
       "country": "DE",
       "name": "Frankfurt"
     },
     {
-      "code": "FR",
-      "country": "FR",
-      "name": "Marseille"
+      "code": "GB",
+      "country": "GB",
+      "name": "Cardiff"
+    },
+    {
+      "code": "IT",
+      "country": "IT",
+      "name": "Milan"
     },
     {
       "code": "NL",
@@ -26,30 +26,23 @@
     {
       "code": "US",
       "country": "US",
-      "name": "Newark"
+      "name": "Ashburn"
     }
   ],
   "countries": [
     {
       "code": "U.S.A.",
       "country": "U.S.A.",
-      "name": "Phoenix",
+      "name": "Ashburn",
       "countryName": "U.S.A.",
+      "servers": 3
+    },
+    {
+      "code": "NETHERLANDS",
+      "country": "NETHERLANDS",
+      "name": "Amsterdam",
+      "countryName": "NETHERLANDS",
       "servers": 2
-    },
-    {
-      "code": "CANADA",
-      "country": "CANADA",
-      "name": "Toronto",
-      "countryName": "CANADA",
-      "servers": 1
-    },
-    {
-      "code": "FRANCE",
-      "country": "FRANCE",
-      "name": "Marseille",
-      "countryName": "FRANCE",
-      "servers": 1
     },
     {
       "code": "GERMANY",
@@ -59,10 +52,17 @@
       "servers": 1
     },
     {
-      "code": "NETHERLANDS",
-      "country": "NETHERLANDS",
-      "name": "Amsterdam",
-      "countryName": "NETHERLANDS",
+      "code": "ITALY",
+      "country": "ITALY",
+      "name": "Milan",
+      "countryName": "ITALY",
+      "servers": 1
+    },
+    {
+      "code": "UNITED KINGDOM",
+      "country": "UNITED KINGDOM",
+      "name": "Cardiff",
+      "countryName": "UNITED KINGDOM",
       "servers": 1
     }
   ]

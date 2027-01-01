@@ -1,10 +1,10 @@
 {
-  "updatedAt": "2027-01-01T10:06:18Z",
+  "updatedAt": "2027-01-01T12:28:47Z",
   "engine": "tor",
   "schemaVersion": 1,
   "source": "onionoo.torproject.org",
   "totalCountries": 52,
-  "totalExits": 3069,
+  "totalExits": 3060,
   "codes": [
     "US",
     "NL",
@@ -26,8 +26,8 @@
     "IT",
     "HK",
     "BG",
-    "HU",
     "GB",
+    "HU",
     "ZA",
     "ID",
     "CA",
@@ -65,8 +65,8 @@
       "country": "US",
       "name": "United States of America",
       "flag": "🇺🇸",
-      "exits": 1219,
-      "bandwidth": 11193238572
+      "exits": 1212,
+      "bandwidth": 11156949401
     },
     {
       "code": "NL",
@@ -74,7 +74,7 @@
       "name": "Netherlands",
       "flag": "🇳🇱",
       "exits": 670,
-      "bandwidth": 18558364847
+      "bandwidth": 18552569082
     },
     {
       "code": "DE",
@@ -82,7 +82,7 @@
       "name": "Germany",
       "flag": "🇩🇪",
       "exits": 381,
-      "bandwidth": 11521558218
+      "bandwidth": 11520585755
     },
     {
       "code": "SE",
@@ -90,7 +90,7 @@
       "name": "Sweden",
       "flag": "🇸🇪",
       "exits": 193,
-      "bandwidth": 3528881341
+      "bandwidth": 3528812014
     },
     {
       "code": "AT",
@@ -106,7 +106,7 @@
       "name": "France",
       "flag": "🇫🇷",
       "exits": 66,
-      "bandwidth": 1515464405
+      "bandwidth": 1514523851
     },
     {
       "code": "NO",
@@ -114,7 +114,7 @@
       "name": "Norway",
       "flag": "🇳🇴",
       "exits": 46,
-      "bandwidth": 1044200287
+      "bandwidth": 1045316363
     },
     {
       "code": "RO",
@@ -122,7 +122,7 @@
       "name": "Romania",
       "flag": "🇷🇴",
       "exits": 43,
-      "bandwidth": 637032247
+      "bandwidth": 639812588
     },
     {
       "code": "CH",
@@ -130,7 +130,7 @@
       "name": "Switzerland",
       "flag": "🇨🇭",
       "exits": 40,
-      "bandwidth": 1063406066
+      "bandwidth": 1063141298
     },
     {
       "code": "PL",
@@ -138,7 +138,7 @@
       "name": "Poland",
       "flag": "🇵🇱",
       "exits": 33,
-      "bandwidth": 237074025
+      "bandwidth": 236203786
     },
     {
       "code": "SG",
@@ -146,7 +146,7 @@
       "name": "Singapore",
       "flag": "🇸🇬",
       "exits": 27,
-      "bandwidth": 150417041
+      "bandwidth": 150416470
     },
     {
       "code": "FI",
@@ -154,7 +154,7 @@
       "name": "Finland",
       "flag": "🇫🇮",
       "exits": 18,
-      "bandwidth": 242914646
+      "bandwidth": 242908846
     },
     {
       "code": "DK",
@@ -202,7 +202,7 @@
       "name": "Italy",
       "flag": "🇮🇹",
       "exits": 12,
-      "bandwidth": 284858735
+      "bandwidth": 283450264
     },
     {
       "code": "HK",
@@ -210,7 +210,7 @@
       "name": "Hong Kong",
       "flag": "🇭🇰",
       "exits": 12,
-      "bandwidth": 156139319
+      "bandwidth": 159089318
     },
     {
       "code": "BG",
@@ -221,28 +221,28 @@
       "bandwidth": 126613252
     },
     {
-      "code": "HU",
-      "country": "HU",
-      "name": "Hungary",
-      "flag": "🇭🇺",
-      "exits": 10,
-      "bandwidth": 154380757
-    },
-    {
       "code": "GB",
       "country": "GB",
       "name": "United Kingdom of Great Britain and Northern Ireland",
       "flag": "🇬🇧",
       "exits": 10,
-      "bandwidth": 128232066
+      "bandwidth": 129200464
+    },
+    {
+      "code": "HU",
+      "country": "HU",
+      "name": "Hungary",
+      "flag": "🇭🇺",
+      "exits": 9,
+      "bandwidth": 143177007
     },
     {
       "code": "ZA",
       "country": "ZA",
       "name": "South Africa",
       "flag": "🇿🇦",
-      "exits": 10,
-      "bandwidth": 103823450
+      "exits": 9,
+      "bandwidth": 100692037
     },
     {
       "code": "ID",
@@ -282,7 +282,7 @@
       "name": "Serbia",
       "flag": "🇷🇸",
       "exits": 4,
-      "bandwidth": 90931596
+      "bandwidth": 94622386
     },
     {
       "code": "MY",
@@ -306,7 +306,7 @@
       "name": "Croatia",
       "flag": "🇭🇷",
       "exits": 3,
-      "bandwidth": 29152198
+      "bandwidth": 29253995
     },
     {
       "code": "VN",
@@ -386,7 +386,7 @@
       "name": "Taiwan",
       "flag": "🇹🇼",
       "exits": 2,
-      "bandwidth": 10409385
+      "bandwidth": 10487470
     },
     {
       "code": "JP",
@@ -483,8 +483,8 @@
       "country": "US",
       "name": "United States of America",
       "flag": "🇺🇸",
-      "exits": 1219,
-      "bandwidth": 11193238572
+      "exits": 1212,
+      "bandwidth": 11156949401
     },
     {
       "code": "NL",
@@ -492,7 +492,7 @@
       "name": "Netherlands",
       "flag": "🇳🇱",
       "exits": 670,
-      "bandwidth": 18558364847
+      "bandwidth": 18552569082
     },
     {
       "code": "DE",
@@ -500,7 +500,7 @@
       "name": "Germany",
       "flag": "🇩🇪",
       "exits": 381,
-      "bandwidth": 11521558218
+      "bandwidth": 11520585755
     },
     {
       "code": "SE",
@@ -508,7 +508,7 @@
       "name": "Sweden",
       "flag": "🇸🇪",
       "exits": 193,
-      "bandwidth": 3528881341
+      "bandwidth": 3528812014
     },
     {
       "code": "AT",
@@ -524,7 +524,7 @@
       "name": "France",
       "flag": "🇫🇷",
       "exits": 66,
-      "bandwidth": 1515464405
+      "bandwidth": 1514523851
     },
     {
       "code": "NO",
@@ -532,7 +532,7 @@
       "name": "Norway",
       "flag": "🇳🇴",
       "exits": 46,
-      "bandwidth": 1044200287
+      "bandwidth": 1045316363
     },
     {
       "code": "RO",
@@ -540,7 +540,7 @@
       "name": "Romania",
       "flag": "🇷🇴",
       "exits": 43,
-      "bandwidth": 637032247
+      "bandwidth": 639812588
     },
     {
       "code": "CH",
@@ -548,7 +548,7 @@
       "name": "Switzerland",
       "flag": "🇨🇭",
       "exits": 40,
-      "bandwidth": 1063406066
+      "bandwidth": 1063141298
     },
     {
       "code": "PL",
@@ -556,7 +556,7 @@
       "name": "Poland",
       "flag": "🇵🇱",
       "exits": 33,
-      "bandwidth": 237074025
+      "bandwidth": 236203786
     },
     {
       "code": "SG",
@@ -564,7 +564,7 @@
       "name": "Singapore",
       "flag": "🇸🇬",
       "exits": 27,
-      "bandwidth": 150417041
+      "bandwidth": 150416470
     },
     {
       "code": "FI",
@@ -572,7 +572,7 @@
       "name": "Finland",
       "flag": "🇫🇮",
       "exits": 18,
-      "bandwidth": 242914646
+      "bandwidth": 242908846
     },
     {
       "code": "DK",
@@ -620,7 +620,7 @@
       "name": "Italy",
       "flag": "🇮🇹",
       "exits": 12,
-      "bandwidth": 284858735
+      "bandwidth": 283450264
     },
     {
       "code": "HK",
@@ -628,7 +628,7 @@
       "name": "Hong Kong",
       "flag": "🇭🇰",
       "exits": 12,
-      "bandwidth": 156139319
+      "bandwidth": 159089318
     },
     {
       "code": "BG",
@@ -639,28 +639,28 @@
       "bandwidth": 126613252
     },
     {
-      "code": "HU",
-      "country": "HU",
-      "name": "Hungary",
-      "flag": "🇭🇺",
-      "exits": 10,
-      "bandwidth": 154380757
-    },
-    {
       "code": "GB",
       "country": "GB",
       "name": "United Kingdom of Great Britain and Northern Ireland",
       "flag": "🇬🇧",
       "exits": 10,
-      "bandwidth": 128232066
+      "bandwidth": 129200464
+    },
+    {
+      "code": "HU",
+      "country": "HU",
+      "name": "Hungary",
+      "flag": "🇭🇺",
+      "exits": 9,
+      "bandwidth": 143177007
     },
     {
       "code": "ZA",
       "country": "ZA",
       "name": "South Africa",
       "flag": "🇿🇦",
-      "exits": 10,
-      "bandwidth": 103823450
+      "exits": 9,
+      "bandwidth": 100692037
     },
     {
       "code": "ID",
@@ -700,7 +700,7 @@
       "name": "Serbia",
       "flag": "🇷🇸",
       "exits": 4,
-      "bandwidth": 90931596
+      "bandwidth": 94622386
     },
     {
       "code": "MY",
@@ -724,7 +724,7 @@
       "name": "Croatia",
       "flag": "🇭🇷",
       "exits": 3,
-      "bandwidth": 29152198
+      "bandwidth": 29253995
     },
     {
       "code": "VN",
@@ -804,7 +804,7 @@
       "name": "Taiwan",
       "flag": "🇹🇼",
       "exits": 2,
-      "bandwidth": 10409385
+      "bandwidth": 10487470
     },
     {
       "code": "JP",
