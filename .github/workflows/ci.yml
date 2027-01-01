@@ -301,6 +301,7 @@ jobs:
               check(pfile.exists() and "stat_days_left" in pfile.read_text(encoding="utf-8"), f"Android plurals.xml present & valid for {ploc}")
           check(Path("Android/app/src/main/java/com/muvixo/oryvexvpn/DiscordRpcManager.kt").exists() and Path("Android/app/src/main/java/com/muvixo/oryvexvpn/ui/DiscordRpcSheet.kt").exists(), "Android Discord RPC manager & UI sheet present")
           check(Path("Android/app/src/main/java/com/muvixo/oryvexvpn/ui/MarkdownText.kt").exists() and Path("Windows/src/renderer/src/components/MarkdownNotes.tsx").exists(), "GitHub Markdown release notes renderers present on Windows & Android")
+          check("bytecodePlugin" in Path("Windows/electron.vite.config.ts").read_text(encoding="utf-8") and "enableEmbeddedAsarIntegrityValidation: true" in Path("Windows/electron-builder.yml").read_text(encoding="utf-8") and "onlyLoadAppFromAsar: true" in Path("Windows/electron-builder.yml").read_text(encoding="utf-8"), "Windows Electron V8 bytecode + ASAR integrity fuses configured")
 
           if errors:
               print(f"\nCI AUDIT FAILED ({len(errors)} issue(s)):")

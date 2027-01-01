@@ -423,6 +423,19 @@ jobs:
         run: node scripts/check-resources.mjs
       - name: Build Electron app and Windows Setup installer
         run: npm run dist
+      - name: Verify Electron V8 Bytecode & Source Protection
+        run: |
+          if (!(Test-Path "out/main/index.jsc") -or (Get-Item "out/main/index.jsc").Length -lt 1024) {
+            throw "Missing or empty V8 bytecode: out/main/index.jsc"
+          }
+          if (!(Test-Path "out/preload/index.jsc") -or (Get-Item "out/preload/index.jsc").Length -lt 256) {
+            throw "Missing or empty V8 bytecode: out/preload/index.jsc"
+          }
+          $maps = Get-ChildItem -Path "out" -Recurse -Filter "*.map" -ErrorAction SilentlyContinue
+          if ($maps) {
+            throw "Unexpected source maps found in production build: $($maps.FullName -join ', ')"
+          }
+          Write-Host "Verified V8 Bytecode (.jsc) and zero source maps in Windows/out."
       - name: Generate SHA-256 checksums for Windows outputs
         run: |
           Push-Location dist

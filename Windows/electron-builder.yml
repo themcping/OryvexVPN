@@ -14,6 +14,14 @@ electronLanguages:
   - ru
   - zh-CN
 compression: maximum
+asar: true
+electronFuses:
+  runAsNode: false
+  enableCookieEncryption: true
+  enableNodeOptionsEnvironmentVariable: false
+  enableNodeCliInspectArguments: false
+  enableEmbeddedAsarIntegrityValidation: true
+  onlyLoadAppFromAsar: true
 extraResources:
   - from: resources/core
     to: core
