@@ -1,57 +1,50 @@
 {
-  "updatedAt": "2026-12-30T23:30:08Z",
+  "updatedAt": "2027-01-01T00:16:00Z",
   "engine": "lantern",
   "schemaVersion": 2,
-  "count": 7,
+  "count": 6,
   "servers": [
     {
-      "tag": "hysteria2-out-hysteria2-oci-free-vps-ae4402f2-ced6-456c-848d-7f401b86b659",
-      "type": "lantern",
-      "countryCode": "CANADA",
-      "country": "CANADA",
-      "city": "Toronto"
-    },
-    {
-      "tag": "shadowsocks-out-ss2022-triangle-alicloud-us1-us-free-3b61a01d-eae8-43d1-86fa-abe0e5fe2720",
+      "tag": "samizdat-out-samizdat-free-oci-v2-e2b64d6d-a2de-45ac-924f-1fcfbe48849b",
       "type": "lantern",
       "countryCode": "GERMANY",
       "country": "GERMANY",
       "city": "Frankfurt"
     },
     {
-      "tag": "vless-out-vless-reality-global-da346648-f296-4939-ab9f-40581c5bbcf7",
-      "type": "lantern",
-      "countryCode": "GERMANY",
-      "country": "GERMANY",
-      "city": "Frankfurt"
-    },
-    {
-      "tag": "vless-out-vless-reality-global-2133f3d1-accc-49e7-86d6-153ff78a2b16",
+      "tag": "vless-out-vless-reality-global-cee37788-2cb7-4835-b2fe-861b371aa6a2",
       "type": "lantern",
       "countryCode": "FRANCE",
       "country": "FRANCE",
       "city": "Marseille"
     },
     {
-      "tag": "samizdat-out-samizdat-free-oci-v2-36dc0cdd-b707-4988-9407-870208acc1b2",
+      "tag": "vless-out-vless-reality-free-vps-4f6212e8-46b7-44ba-8d76-9fd9b73ab57c",
       "type": "lantern",
       "countryCode": "NETHERLANDS",
       "country": "NETHERLANDS",
       "city": "Amsterdam"
     },
     {
-      "tag": "samizdat-out-samizdat-free-oci-v2-a8159bbb-e58a-47de-b063-fc32422229a9",
+      "tag": "vless-out-vless-reality-global-edefe815-d4d6-4cd4-8380-f39c8a5d217a",
+      "type": "lantern",
+      "countryCode": "SWEDEN",
+      "country": "SWEDEN",
+      "city": "Stockholm"
+    },
+    {
+      "tag": "hysteria2-out-hysteria2-linode-free-3b760d38-9689-4645-a7d3-0f0b6a139a5a",
+      "type": "lantern",
+      "countryCode": "U.S.A.",
+      "country": "U.S.A.",
+      "city": "Los Angeles"
+    },
+    {
+      "tag": "samizdat-out-samizdat-free-oci-v2-f8636cdc-ee9c-479c-aa24-063c69165534",
       "type": "lantern",
       "countryCode": "U.S.A.",
       "country": "U.S.A.",
       "city": "Phoenix"
-    },
-    {
-      "tag": "unbounded-out-unbounded-linode-free-ef4d0b69-bbb9-4991-b9a5-828ca2da65ad",
-      "type": "lantern",
-      "countryCode": "U.S.A.",
-      "country": "U.S.A.",
-      "city": "Newark"
     }
   ]
 }
