@@ -1,8 +1,8 @@
 {
-  "updatedAt": "2027-01-01T16:03:13Z",
+  "updatedAt": "2027-01-01T17:42:00Z",
   "engine": "lantern",
   "schemaVersion": 2,
-  "count": 10,
+  "count": 6,
   "servers": [
     {
       "tag": "hysteria2-out-hysteria2-oci-free-vps-c00a3b36-4b55-4cf4-994a-338345344471",
@@ -12,67 +12,39 @@
       "city": "Toronto"
     },
     {
-      "tag": "samizdat-out-samizdat-free-oci-v2-e50775b0-f7d7-43a7-adb3-93ef5e09c87e",
+      "tag": "shadowsocks-out-ss2022-cardiff-oci-free-vps-2920a9ab-d101-4ed9-99f7-307a0d70fc52",
       "type": "lantern",
-      "countryCode": "GERMANY",
-      "country": "GERMANY",
-      "city": "Frankfurt"
+      "countryCode": "UNITED KINGDOM",
+      "country": "UNITED KINGDOM",
+      "city": "Cardiff"
     },
     {
-      "tag": "shadowsocks-out-ss2022-triangle-alicloud-us1-us-free-655421c9-aa74-496c-a95f-3828e99aff98",
-      "type": "lantern",
-      "countryCode": "GERMANY",
-      "country": "GERMANY",
-      "city": "Frankfurt"
-    },
-    {
-      "tag": "vless-out-vless-reality-global-f0299c5b-926e-47a5-9b02-2843e1f9b053",
-      "type": "lantern",
-      "countryCode": "GERMANY",
-      "country": "GERMANY",
-      "city": "Frankfurt"
-    },
-    {
-      "tag": "vless-out-vless-reality-global-54296fa2-ce11-40bf-9c72-6a24d6efad40",
-      "type": "lantern",
-      "countryCode": "FRANCE",
-      "country": "FRANCE",
-      "city": "Marseille"
-    },
-    {
-      "tag": "vless-out-vless-reality-global-90af60d3-bd1d-4055-aa63-2a98444341e4",
-      "type": "lantern",
-      "countryCode": "ITALY",
-      "country": "ITALY",
-      "city": "Milan"
-    },
-    {
-      "tag": "samizdat-out-samizdat-free-oci-v2-a1d8ec21-592f-4415-9802-494327eb2f1a",
+      "tag": "samizdat-out-samizdat-free-oci-v2-feafeee5-bfa7-4a38-9b8d-fa5548ea7934",
       "type": "lantern",
       "countryCode": "NETHERLANDS",
       "country": "NETHERLANDS",
       "city": "Amsterdam"
     },
     {
-      "tag": "shadowsocks-out-ss2022-amsterdam-oci-free-vps-a0273561-ab99-4843-8427-b98c015cf96d",
+      "tag": "vless-out-vless-reality-global-84f247b0-5d3e-4076-8548-300eb86fc5f3",
       "type": "lantern",
-      "countryCode": "NETHERLANDS",
-      "country": "NETHERLANDS",
-      "city": "Amsterdam"
+      "countryCode": "SWEDEN",
+      "country": "SWEDEN",
+      "city": "Stockholm"
     },
     {
-      "tag": "samizdat-out-samizdat-free-oci-v2-a8159bbb-e58a-47de-b063-fc32422229a9",
+      "tag": "shadowsocks-out-ss2022-phx-oci-free-vps-149e6ea8-c5a9-4644-839f-ec9ea823f34d",
       "type": "lantern",
       "countryCode": "U.S.A.",
       "country": "U.S.A.",
       "city": "Phoenix"
     },
     {
-      "tag": "unbounded-out-unbounded-linode-free-ef4d0b69-bbb9-4991-b9a5-828ca2da65ad",
+      "tag": "vless-out-vless-reality-global-3a135af4-f5f6-4534-812f-b29485d6f341",
       "type": "lantern",
       "countryCode": "U.S.A.",
       "country": "U.S.A.",
-      "city": "Newark"
+      "city": "Ashburn"
     }
   ]
 }
