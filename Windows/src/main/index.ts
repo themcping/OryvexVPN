@@ -1878,7 +1878,7 @@ ipcMain.handle('win:hideToTray', () => { win?.hide() })
 ipcMain.handle('win:quitFull', async () => {
   quitting = true
   try { await core.stop() } catch {}
-  try { await clearSystemProxy(store.state.settings.mixedPort) } catch {}
+  try { await clearSystemProxy() } catch {}
   try { await flushDns() } catch {}
   app.quit()
 })

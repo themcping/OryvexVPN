@@ -1,7 +1,7 @@
 import { toLocalizedDigits } from '../i18n'
 import { useEffect, useId, useRef, useState, type ReactNode } from 'react'
 import { AppWindow, ArrowRight, ArrowDown, ArrowUp, Copy, Globe, LifeBuoy, MonitorCog, MonitorSmartphone, Plug, Plus, Power, RefreshCw, ShieldAlert, ShieldCheck, SlidersHorizontal, Sparkles, Split, TriangleAlert, Wifi, X, Zap } from 'lucide-react'
-import { AUTO_SERVER, HEALTH_INTERVAL_MS, usesTun, type AppRule, type AppState, type ConnectionMode, type CoreStatus, type HealthCheck, type ServerProfile, type TrafficStats, type WarpFirefox } from '../../../shared/types'
+import { AUTO_SERVER, HEALTH_INTERVAL_MS, usesTun, warpFullSpeedRegion, type AppRule, type AppState, type ConnectionMode, type CoreStatus, type HealthCheck, type ServerProfile, type TrafficStats, type WarpFirefox } from '../../../shared/types'
 import { api, connectionSummary, type PageProps } from '../App'
 import { ago, bytes, duration, speed } from '../format'
 import { cn } from '@/lib/utils'
@@ -861,8 +861,8 @@ function ServerPicker({
   // Every free way is always here, used before or not, and says which country was picked for it.
   const free = (['warp', ...FREE_KINDS, 'firefox'] as const).map((kind) => {
     const s = servers.find((x) => (kind === 'warp' ? isWarp(x) && !x.warp?.peer : x.protocol === kind))
-    const place = kind === 'warp' ? warpLocation(psiphon) : kind === 'firefox' ? s?.firefox?.location : kind === 'onevpn' ? undefined : s?.way?.hops[0]?.location?.slice(0, 2).toUpperCase()
-    return { id: s?.id ?? NOT_ADDED + kind, icon: <WayIcon kind={kind} />, color: COLOR[kind], name: kind === 'warp' ? t('Free WARP') : WAY_NAMES[kind], place, end: place && <RoundFlag code={place} className="size-4 shrink-0" /> }
+    const place = kind === 'warp' ? (warpFullSpeedRegion(psiphon) ?? (psiphon === 'IR' ? psiphon : undefined)) : kind === 'firefox' ? s?.firefox?.location : kind === 'onevpn' ? undefined : s?.way?.hops[0]?.location?.slice(0, 2).toUpperCase()
+    return { id: s?.id ?? NOT_ADDED + kind, icon: <WayIcon kind={kind} />, color: COLOR[kind], name: kind === 'warp' ? t('Free WARP') : WAY_NAMES[kind], end: place && <RoundFlag code={place} className="size-4" /> }
   })
   const emergency = {
     id: servers.find((s) => s.protocol === 'emergency')?.id ?? `${NOT_ADDED}emergency`,
@@ -909,7 +909,7 @@ function ServerPicker({
           {auto ? (
             <PickerLine icon={<Zap className="text-brand size-5" />} name={t('Auto')} note={picked?.name ?? t('Best ping, switches if a server fails')} end={picked && <LatencyPill ms={picked.latency} pinging={pinging?.includes(picked.id)} />} />
           ) : (
-            shown && <PickerLine icon={shown.icon} color={shown.color} name={shown.name} note={'note' in shown ? shown.note : ('place' in shown && shown.place ? `${t('Free')} · ${countryName(shown.place)}` : t('Free'))} end={shown.end} />
+            shown && <PickerLine icon={shown.icon} color={shown.color} name={shown.name} note={'note' in shown ? shown.note : t('Free')} end={shown.end} />
           )}
         </SelectValue>
       </SelectTrigger>

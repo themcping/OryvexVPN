@@ -126,7 +126,6 @@ export function App() {
     current: ''
   })
   const [showUpdateModal, setShowUpdateModal] = useState(false)
-  const [closeModalOpen, setCloseModalOpen] = useState(false)
   const [langLoader, setLangLoader] = useState<{ target: Lang; exiting: boolean } | null>(null)
   const langTimerRef = useRef<number[]>([])
 
@@ -395,18 +394,6 @@ export function App() {
           if (update.update?.version) setDismissedUpdateVer(update.update.version)
         }}
         onInstall={() => void run(() => api.installUpdate())}
-      />
-      <CloseConfirmModal
-        open={closeModalOpen}
-        connected={status.state === 'running' || status.state === 'starting'}
-        onCancel={() => setCloseModalOpen(false)}
-        onMinimizeToTray={() => {
-          setCloseModalOpen(false)
-          void (window.oryvex as any).winHideToTray?.()
-        }}
-        onQuitCompletely={async () => {
-          await (window.oryvex as any).winQuitFull?.()
-        }}
       />
       {langLoader && <LanguageSwitchOverlay target={langLoader.target} exiting={langLoader.exiting} />}
     </TooltipProvider>

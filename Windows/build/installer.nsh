@@ -4,57 +4,53 @@
 !include nsDialogs.nsh
 
 ; Modernized branding & wizard presentation
+!ifdef MUI_WELCOMEPAGE_TITLE
+  !undef MUI_WELCOMEPAGE_TITLE
+!endif
+!define MUI_WELCOMEPAGE_TITLE "OryvexVPN  |  نصب OryvexVPN"
+!ifndef MUI_WELCOMEPAGE_TITLE_3LINES
+  !define MUI_WELCOMEPAGE_TITLE_3LINES
+!endif
+!ifdef MUI_WELCOMEPAGE_TEXT
+  !undef MUI_WELCOMEPAGE_TEXT
+!endif
+!define MUI_WELCOMEPAGE_TEXT "Fast, open-source anti-censorship VPN with multi-protocol routing, SNI Spoofer Direct, Smart Tor, and Per-App tunneling.$\r$\n$\r$\nنصب‌کننده مدرن OryvexVPN برای ویندوز با پشتیبانی از مسیریابی هوشمند، تونل مستقیم ضدسانسور و حالت برنامه‌محور.$\r$\n$\r$\n$_CLICK"
+!ifdef MUI_FINISHPAGE_TITLE
+  !undef MUI_FINISHPAGE_TITLE
+!endif
+!define MUI_FINISHPAGE_TITLE "OryvexVPN is Ready  |  نصب کامل شد"
+!ifndef MUI_FINISHPAGE_TITLE_3LINES
+  !define MUI_FINISHPAGE_TITLE_3LINES
+!endif
+!ifdef MUI_FINISHPAGE_TEXT
+  !undef MUI_FINISHPAGE_TEXT
+!endif
+!define MUI_FINISHPAGE_TEXT "OryvexVPN has been installed on your computer. Click Finish to launch it now.$\r$\n$\r$\nOryvexVPN با موفقیت روی سیستم شما نصب شد. برای اجرا روی Finish کلیک کنید."
+!ifdef MUI_FINISHPAGE_LINK
+  !undef MUI_FINISHPAGE_LINK
+!endif
+!define MUI_FINISHPAGE_LINK "Join @OryvexProjects on Telegram"
+!ifdef MUI_FINISHPAGE_LINK_LOCATION
+  !undef MUI_FINISHPAGE_LINK_LOCATION
+!endif
+!define MUI_FINISHPAGE_LINK_LOCATION "https://t.me/OryvexProjects"
+!ifdef MUI_FINISHPAGE_LINK_COLOR
+  !undef MUI_FINISHPAGE_LINK_COLOR
+!endif
+!define MUI_FINISHPAGE_LINK_COLOR "3B82F6"
+
+!ifdef MUI_FINISHPAGE_RUN
+  !undef MUI_FINISHPAGE_RUN
+!endif
+!define MUI_FINISHPAGE_RUN
+!ifdef MUI_FINISHPAGE_RUN_FUNCTION
+  !undef MUI_FINISHPAGE_RUN_FUNCTION
+!endif
+!define MUI_FINISHPAGE_RUN_FUNCTION "launchOryvexAfterInstall"
+
 !ifndef BUILD_UNINSTALLER
-  !ifdef MUI_WELCOMEPAGE_TITLE
-    !undef MUI_WELCOMEPAGE_TITLE
-  !endif
-  !define MUI_WELCOMEPAGE_TITLE "OryvexVPN  |  نصب OryvexVPN"
-  !ifndef MUI_WELCOMEPAGE_TITLE_3LINES
-    !define MUI_WELCOMEPAGE_TITLE_3LINES
-  !endif
-  !ifdef MUI_WELCOMEPAGE_TEXT
-    !undef MUI_WELCOMEPAGE_TEXT
-  !endif
-  !define MUI_WELCOMEPAGE_TEXT "Fast, open-source anti-censorship VPN with multi-protocol routing, SNI Spoofer Direct, Smart Tor, and Per-App tunneling.$\r$\n$\r$\nنصب‌کننده مدرن OryvexVPN برای ویندوز با پشتیبانی از مسیریابی هوشمند، تونل مستقیم ضدسانسور و حالت برنامه‌محور.$\r$\n$\r$\n$_CLICK"
-  !ifdef MUI_FINISHPAGE_TITLE
-    !undef MUI_FINISHPAGE_TITLE
-  !endif
-  !define MUI_FINISHPAGE_TITLE "OryvexVPN is Ready  |  نصب کامل شد"
-  !ifndef MUI_FINISHPAGE_TITLE_3LINES
-    !define MUI_FINISHPAGE_TITLE_3LINES
-  !endif
-  !ifdef MUI_FINISHPAGE_TEXT
-    !undef MUI_FINISHPAGE_TEXT
-  !endif
-  !define MUI_FINISHPAGE_TEXT "OryvexVPN has been installed on your computer. Click Finish to launch it now.$\r$\n$\r$\nOryvexVPN با موفقیت روی سیستم شما نصب شد. برای اجرا روی Finish کلیک کنید."
-  !ifdef MUI_FINISHPAGE_LINK
-    !undef MUI_FINISHPAGE_LINK
-  !endif
-  !define MUI_FINISHPAGE_LINK "Join @OryvexProjects on Telegram"
-  !ifdef MUI_FINISHPAGE_LINK_LOCATION
-    !undef MUI_FINISHPAGE_LINK_LOCATION
-  !endif
-  !define MUI_FINISHPAGE_LINK_LOCATION "https://t.me/OryvexProjects"
-  !ifdef MUI_FINISHPAGE_LINK_COLOR
-    !undef MUI_FINISHPAGE_LINK_COLOR
-  !endif
-  !define MUI_FINISHPAGE_LINK_COLOR "3B82F6"
-
-  !ifdef MUI_FINISHPAGE_RUN
-    !undef MUI_FINISHPAGE_RUN
-  !endif
-  !define MUI_FINISHPAGE_RUN
-  !ifdef MUI_FINISHPAGE_RUN_TEXT
-    !undef MUI_FINISHPAGE_RUN_TEXT
-  !endif
-  !define MUI_FINISHPAGE_RUN_TEXT "Launch OryvexVPN  |  اجرای OryvexVPN"
-  !ifdef MUI_FINISHPAGE_RUN_FUNCTION
-    !undef MUI_FINISHPAGE_RUN_FUNCTION
-  !endif
-  !define MUI_FINISHPAGE_RUN_FUNCTION "launchOryvexAfterInstall"
-
   Function launchOryvexAfterInstall
-    ExecShell "open" "$INSTDIR\OryvexVPN.exe"
+    ExecShell "" "$INSTDIR\OryvexVPN.exe"
   FunctionEnd
 !endif
 
