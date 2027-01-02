@@ -1,25 +1,25 @@
 {
-  "updatedAt": "2027-01-02T07:20:42Z",
+  "updatedAt": "2027-01-02T09:55:56Z",
   "engine": "lantern",
   "schemaVersion": 2,
   "count": 6,
   "servers": [
     {
-      "tag": "shadowsocks-out-ss2022-triangle-alicloud-us1-us-free-3b61a01d-eae8-43d1-86fa-abe0e5fe2720",
+      "tag": "samizdat-out-samizdat-free-oci-v2-2df335d1-024c-4799-b6bb-92fa31ebf160",
       "type": "lantern",
       "countryCode": "GERMANY",
       "country": "GERMANY",
       "city": "Frankfurt"
     },
     {
-      "tag": "vless-out-vless-reality-global-a1d957df-8d88-4a38-93f2-de7e8da1df0a",
+      "tag": "vless-out-vless-reality-global-cb2355af-92b7-4ce1-9951-724038a0fb4a",
       "type": "lantern",
       "countryCode": "FRANCE",
       "country": "FRANCE",
       "city": "Marseille"
     },
     {
-      "tag": "shadowsocks-out-ss2022-cardiff-oci-free-vps-2920a9ab-d101-4ed9-99f7-307a0d70fc52",
+      "tag": "shadowsocks-out-ss2022-cardiff-oci-free-vps-3ce1e88f-98ef-4c0a-83f4-6960d35c2d0e",
       "type": "lantern",
       "countryCode": "UNITED KINGDOM",
       "country": "UNITED KINGDOM",
@@ -33,18 +33,18 @@
       "city": "Milan"
     },
     {
-      "tag": "samizdat-out-samizdat-free-oci-v2-a760a6b9-d812-4333-afb8-cd85171a3f24",
+      "tag": "vless-out-vless-reality-free-vps-71afdf8f-f114-4e97-9575-888fa0836c23",
       "type": "lantern",
       "countryCode": "NETHERLANDS",
       "country": "NETHERLANDS",
       "city": "Amsterdam"
     },
     {
-      "tag": "samizdat-out-samizdat-free-oci-v2-f8636cdc-ee9c-479c-aa24-063c69165534",
+      "tag": "samizdat-out-samizdat-free-oci-v2-2eca0412-ab9f-45be-8fb9-8c93460faff1",
       "type": "lantern",
       "countryCode": "U.S.A.",
       "country": "U.S.A.",
-      "city": "Phoenix"
+      "city": "Ashburn"
     }
   ]
 }
