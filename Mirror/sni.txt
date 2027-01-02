@@ -440,7 +440,6 @@ www.zendesk.com
 www.fiverr.com
 www.namecheap.com
 shopify.com
-www.alibaba.com
 aliexpress.com
 www.trendyol.com
 jquery.com

@@ -1,60 +1,60 @@
 {
-  "updatedAt": "2027-01-02T01:24:10Z",
+  "updatedAt": "2027-01-02T04:05:22Z",
   "engine": "lantern",
   "schemaVersion": 2,
   "count": 9,
   "servers": [
     {
-      "tag": "hysteria2-out-hysteria2-linode-free-75d3ed5c-1db8-4c25-88de-5de53c884ad8",
+      "tag": "hysteria2-out-hysteria2-linode-free-f937286e-ee13-4e2e-b636-8cd53e840650",
       "type": "lantern",
       "countryCode": "CANADA",
       "country": "CANADA",
       "city": "Toronto"
     },
     {
-      "tag": "samizdat-out-samizdat-free-oci-v2-e50775b0-f7d7-43a7-adb3-93ef5e09c87e",
+      "tag": "vless-out-vless-reality-global-3b670303-9778-40a1-b848-b049ef3207bb",
       "type": "lantern",
       "countryCode": "GERMANY",
       "country": "GERMANY",
       "city": "Frankfurt"
     },
     {
-      "tag": "shadowsocks-out-ss2022-triangle-alicloud-us1-us-free-3b61a01d-eae8-43d1-86fa-abe0e5fe2720",
-      "type": "lantern",
-      "countryCode": "GERMANY",
-      "country": "GERMANY",
-      "city": "Frankfurt"
-    },
-    {
-      "tag": "vless-out-vless-reality-global-b432101c-d30e-4dcc-b3eb-f6d0822d9eab",
+      "tag": "vless-out-vless-reality-global-a1d957df-8d88-4a38-93f2-de7e8da1df0a",
       "type": "lantern",
       "countryCode": "FRANCE",
       "country": "FRANCE",
       "city": "Marseille"
     },
     {
-      "tag": "shadowsocks-out-ss2022-cardiff-oci-free-vps-2920a9ab-d101-4ed9-99f7-307a0d70fc52",
+      "tag": "shadowsocks-out-ss2022-cardiff-oci-free-vps-9aaebb6a-2826-4ee2-b236-e98acdd7fe6d",
       "type": "lantern",
       "countryCode": "UNITED KINGDOM",
       "country": "UNITED KINGDOM",
       "city": "Cardiff"
     },
     {
-      "tag": "vless-out-vless-reality-global-e34ff5f9-f7f7-42fc-bce3-f44cf157b76e",
+      "tag": "vless-out-vless-reality-global-90af60d3-bd1d-4055-aa63-2a98444341e4",
       "type": "lantern",
-      "countryCode": "MEXICO",
-      "country": "MEXICO",
-      "city": "Monterrey"
+      "countryCode": "ITALY",
+      "country": "ITALY",
+      "city": "Milan"
     },
     {
-      "tag": "hysteria2-out-hysteria2-linode-free-ce64200d-0536-4ad2-9933-81b02b965484",
+      "tag": "vless-out-vless-reality-global-b41966c4-ba1b-4207-9c01-653d4020f435",
+      "type": "lantern",
+      "countryCode": "SWEDEN",
+      "country": "SWEDEN",
+      "city": "Stockholm"
+    },
+    {
+      "tag": "samizdat-out-samizdat-free-oci-v2-2d87468d-9867-4fc2-bf1c-186b2235f895",
       "type": "lantern",
       "countryCode": "U.S.A.",
       "country": "U.S.A.",
-      "city": "Los Angeles"
+      "city": "Ashburn"
     },
     {
-      "tag": "samizdat-out-samizdat-free-oci-v2-a8159bbb-e58a-47de-b063-fc32422229a9",
+      "tag": "samizdat-out-samizdat-free-oci-v2-f8636cdc-ee9c-479c-aa24-063c69165534",
       "type": "lantern",
       "countryCode": "U.S.A.",
       "country": "U.S.A.",
