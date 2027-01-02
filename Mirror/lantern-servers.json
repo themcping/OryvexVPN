@@ -1,25 +1,46 @@
 {
-  "updatedAt": "2027-01-01T21:51:59Z",
+  "updatedAt": "2027-01-02T01:24:10Z",
   "engine": "lantern",
   "schemaVersion": 2,
-  "count": 6,
+  "count": 9,
   "servers": [
     {
-      "tag": "vless-out-vless-reality-global-a1d957df-8d88-4a38-93f2-de7e8da1df0a",
+      "tag": "hysteria2-out-hysteria2-linode-free-75d3ed5c-1db8-4c25-88de-5de53c884ad8",
+      "type": "lantern",
+      "countryCode": "CANADA",
+      "country": "CANADA",
+      "city": "Toronto"
+    },
+    {
+      "tag": "samizdat-out-samizdat-free-oci-v2-e50775b0-f7d7-43a7-adb3-93ef5e09c87e",
+      "type": "lantern",
+      "countryCode": "GERMANY",
+      "country": "GERMANY",
+      "city": "Frankfurt"
+    },
+    {
+      "tag": "shadowsocks-out-ss2022-triangle-alicloud-us1-us-free-3b61a01d-eae8-43d1-86fa-abe0e5fe2720",
+      "type": "lantern",
+      "countryCode": "GERMANY",
+      "country": "GERMANY",
+      "city": "Frankfurt"
+    },
+    {
+      "tag": "vless-out-vless-reality-global-b432101c-d30e-4dcc-b3eb-f6d0822d9eab",
       "type": "lantern",
       "countryCode": "FRANCE",
       "country": "FRANCE",
       "city": "Marseille"
     },
     {
-      "tag": "shadowsocks-out-ss2022-cardiff-oci-free-vps-9aaebb6a-2826-4ee2-b236-e98acdd7fe6d",
+      "tag": "shadowsocks-out-ss2022-cardiff-oci-free-vps-2920a9ab-d101-4ed9-99f7-307a0d70fc52",
       "type": "lantern",
       "countryCode": "UNITED KINGDOM",
       "country": "UNITED KINGDOM",
       "city": "Cardiff"
     },
     {
-      "tag": "vless-out-vless-reality-global-6bdb2054-ae90-4acc-ac75-429e83cb6565",
+      "tag": "vless-out-vless-reality-global-e34ff5f9-f7f7-42fc-bce3-f44cf157b76e",
       "type": "lantern",
       "countryCode": "MEXICO",
       "country": "MEXICO",
@@ -33,18 +54,18 @@
       "city": "Los Angeles"
     },
     {
-      "tag": "samizdat-out-samizdat-free-oci-v2-2d87468d-9867-4fc2-bf1c-186b2235f895",
-      "type": "lantern",
-      "countryCode": "U.S.A.",
-      "country": "U.S.A.",
-      "city": "Ashburn"
-    },
-    {
-      "tag": "samizdat-out-samizdat-free-oci-v2-f8636cdc-ee9c-479c-aa24-063c69165534",
+      "tag": "samizdat-out-samizdat-free-oci-v2-a8159bbb-e58a-47de-b063-fc32422229a9",
       "type": "lantern",
       "countryCode": "U.S.A.",
       "country": "U.S.A.",
       "city": "Phoenix"
+    },
+    {
+      "tag": "unbounded-out-unbounded-linode-free-ef4d0b69-bbb9-4991-b9a5-828ca2da65ad",
+      "type": "lantern",
+      "countryCode": "U.S.A.",
+      "country": "U.S.A.",
+      "city": "Newark"
     }
   ]
 }

@@ -1,12 +1,27 @@
 {
-  "updatedAt": "2027-01-01T21:52:03Z",
+  "updatedAt": "2027-01-02T01:24:23Z",
   "engine": "vpngate",
-  "serverCount": 98,
+  "serverCount": 95,
   "places": [
     {
-      "code": "AU",
-      "country": "AU",
-      "name": "Australia"
+      "code": "BD",
+      "country": "BD",
+      "name": "Bangladesh"
+    },
+    {
+      "code": "BY",
+      "country": "BY",
+      "name": "Belarus"
+    },
+    {
+      "code": "GE",
+      "country": "GE",
+      "name": "Georgia"
+    },
+    {
+      "code": "GR",
+      "country": "GR",
+      "name": "Greece"
     },
     {
       "code": "JP",
@@ -14,24 +29,14 @@
       "name": "Japan"
     },
     {
-      "code": "KZ",
-      "country": "KZ",
-      "name": "Kazakhstan"
-    },
-    {
       "code": "KR",
       "country": "KR",
       "name": "Korea Republic of"
     },
     {
-      "code": "PL",
-      "country": "PL",
-      "name": "Poland"
-    },
-    {
-      "code": "RO",
-      "country": "RO",
-      "name": "Romania"
+      "code": "MX",
+      "country": "MX",
+      "name": "Mexico"
     },
     {
       "code": "TH",
@@ -39,9 +44,9 @@
       "name": "Thailand"
     },
     {
-      "code": "TR",
-      "country": "TR",
-      "name": "Turkey"
+      "code": "GB",
+      "country": "GB",
+      "name": "United Kingdom"
     },
     {
       "code": "US",
