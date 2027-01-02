@@ -1,13 +1,8 @@
 {
-  "updatedAt": "2027-01-02T04:05:22Z",
+  "updatedAt": "2027-01-02T07:20:42Z",
   "engine": "lantern",
-  "totalServers": 9,
+  "totalServers": 6,
   "places": [
-    {
-      "code": "CA",
-      "country": "CA",
-      "name": "Toronto"
-    },
     {
       "code": "DE",
       "country": "DE",
@@ -29,9 +24,9 @@
       "name": "Milan"
     },
     {
-      "code": "SE",
-      "country": "SE",
-      "name": "Stockholm"
+      "code": "NL",
+      "country": "NL",
+      "name": "Amsterdam"
     },
     {
       "code": "US",
@@ -40,20 +35,6 @@
     }
   ],
   "countries": [
-    {
-      "code": "U.S.A.",
-      "country": "U.S.A.",
-      "name": "Ashburn",
-      "countryName": "U.S.A.",
-      "servers": 3
-    },
-    {
-      "code": "CANADA",
-      "country": "CANADA",
-      "name": "Toronto",
-      "countryName": "CANADA",
-      "servers": 1
-    },
     {
       "code": "FRANCE",
       "country": "FRANCE",
@@ -76,10 +57,17 @@
       "servers": 1
     },
     {
-      "code": "SWEDEN",
-      "country": "SWEDEN",
-      "name": "Stockholm",
-      "countryName": "SWEDEN",
+      "code": "NETHERLANDS",
+      "country": "NETHERLANDS",
+      "name": "Amsterdam",
+      "countryName": "NETHERLANDS",
+      "servers": 1
+    },
+    {
+      "code": "U.S.A.",
+      "country": "U.S.A.",
+      "name": "Phoenix",
+      "countryName": "U.S.A.",
       "servers": 1
     },
     {

@@ -1,18 +1,11 @@
 {
-  "updatedAt": "2027-01-02T04:05:22Z",
+  "updatedAt": "2027-01-02T07:20:42Z",
   "engine": "lantern",
   "schemaVersion": 2,
-  "count": 9,
+  "count": 6,
   "servers": [
     {
-      "tag": "hysteria2-out-hysteria2-linode-free-f937286e-ee13-4e2e-b636-8cd53e840650",
-      "type": "lantern",
-      "countryCode": "CANADA",
-      "country": "CANADA",
-      "city": "Toronto"
-    },
-    {
-      "tag": "vless-out-vless-reality-global-3b670303-9778-40a1-b848-b049ef3207bb",
+      "tag": "shadowsocks-out-ss2022-triangle-alicloud-us1-us-free-3b61a01d-eae8-43d1-86fa-abe0e5fe2720",
       "type": "lantern",
       "countryCode": "GERMANY",
       "country": "GERMANY",
@@ -26,7 +19,7 @@
       "city": "Marseille"
     },
     {
-      "tag": "shadowsocks-out-ss2022-cardiff-oci-free-vps-9aaebb6a-2826-4ee2-b236-e98acdd7fe6d",
+      "tag": "shadowsocks-out-ss2022-cardiff-oci-free-vps-2920a9ab-d101-4ed9-99f7-307a0d70fc52",
       "type": "lantern",
       "countryCode": "UNITED KINGDOM",
       "country": "UNITED KINGDOM",
@@ -40,18 +33,11 @@
       "city": "Milan"
     },
     {
-      "tag": "vless-out-vless-reality-global-b41966c4-ba1b-4207-9c01-653d4020f435",
+      "tag": "samizdat-out-samizdat-free-oci-v2-a760a6b9-d812-4333-afb8-cd85171a3f24",
       "type": "lantern",
-      "countryCode": "SWEDEN",
-      "country": "SWEDEN",
-      "city": "Stockholm"
-    },
-    {
-      "tag": "samizdat-out-samizdat-free-oci-v2-2d87468d-9867-4fc2-bf1c-186b2235f895",
-      "type": "lantern",
-      "countryCode": "U.S.A.",
-      "country": "U.S.A.",
-      "city": "Ashburn"
+      "countryCode": "NETHERLANDS",
+      "country": "NETHERLANDS",
+      "city": "Amsterdam"
     },
     {
       "tag": "samizdat-out-samizdat-free-oci-v2-f8636cdc-ee9c-479c-aa24-063c69165534",
@@ -59,13 +45,6 @@
       "countryCode": "U.S.A.",
       "country": "U.S.A.",
       "city": "Phoenix"
-    },
-    {
-      "tag": "unbounded-out-unbounded-linode-free-ef4d0b69-bbb9-4991-b9a5-828ca2da65ad",
-      "type": "lantern",
-      "countryCode": "U.S.A.",
-      "country": "U.S.A.",
-      "city": "Newark"
     }
   ]
 }
